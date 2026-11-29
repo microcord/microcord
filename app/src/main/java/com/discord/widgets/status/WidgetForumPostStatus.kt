@@ -10,6 +10,7 @@ import com.discord.R
 import com.discord.api.channel.Channel
 import com.discord.api.message.reaction.MessageReaction
 import com.discord.databinding.WidgetForumPostStatusBinding
+import com.discord.utilities.color.ColorCompat
 import com.discord.stores.StoreStream
 import com.discord.widgets.forums.messageCountText
 import rx.Observable
@@ -33,6 +34,8 @@ class WidgetForumPostStatus : AppFragment(R.layout.widget_forum_post_status) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val binding = WidgetForumPostStatusBinding.bind(view).also { this.binding = it }
+        // The bar sits over the post's messages; a client theme's clear surface would leave it unreadable.
+        view.setBackgroundColor(ColorCompat.getOpaqueSurfaceColor(view.context, R.attr.colorBackgroundSecondary))
         binding.followingContainer.setOnClickListener {
             val valid = viewModel.viewState as? WidgetForumPostStatusViewModel.ViewState.Valid ?: return@setOnClickListener
             viewModel.onFollowPress(
