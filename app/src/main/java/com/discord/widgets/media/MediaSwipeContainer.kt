@@ -24,8 +24,12 @@ class MediaSwipeContainer @JvmOverloads constructor(
         return mode == VERTICAL
     }
 
+    // Touches no child takes (a video's letterbox bars) land here. Its own tap is a click, so the
+    // click listener toggles the chrome; a drag or a blocked gesture is not.
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val tap = event.actionMasked == MotionEvent.ACTION_UP && mode == NONE
         process(event)
+        if (tap) performClick()
         return true
     }
 
