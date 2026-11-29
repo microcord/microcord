@@ -67,11 +67,14 @@ class TextBackgroundSpan(@ColorInt color: Int) : LineBackgroundSpan {
 
     /**
      * How wide [from]..[to] is drawn. `Layout.getDesiredWidth` measures the run as a paragraph of
-     * its own and adds that paragraph's indentation, which the line has already been given.
+     * its own and adds that paragraph's first-line indentation, which the line has already been
+     * given. It is always the first-line margin, even for a run on a later line: a reply preview's
+     * margin clears its header on the first line only, and subtracting the rest margin (zero) left
+     * a wrapped mention as wide as the header.
      */
     private fun runWidth(text: Spanned, from: Int, to: Int): Float {
         if (to <= from) return 0f
-        val indent = text.getSpans(from, to, LeadingMarginSpan::class.java).sumOf { it.getLeadingMargin(false) }
+        val indent = text.getSpans(from, to, LeadingMarginSpan::class.java).sumOf { it.getLeadingMargin(true) }
         return Layout.getDesiredWidth(text, from, to, measure) - indent
     }
 
