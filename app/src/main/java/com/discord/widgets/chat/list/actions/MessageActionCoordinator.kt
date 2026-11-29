@@ -14,7 +14,12 @@ class MessageActionCoordinator(private val callbacks: Callbacks) {
         /** Channel, message, emoji route, removing, burst (a super reaction), done. */
         val toggleReactionRemote: (Long, Long, String, Boolean, Boolean, (Result<Unit>) -> Unit) -> Unit,
         val setPinnedRemote: (Long, Long, Boolean, (Result<Unit>) -> Unit) -> Unit,
-        val messageUpdated: (Message) -> Unit,
+        /**
+         * Channel, message, change. The change runs against the store's current copy, never the
+         * caller's snapshot: replacing the message with a snapshot would throw away every reaction
+         * that arrived since the screen last drew it.
+         */
+        val messageUpdated: (Long, Long, (Message) -> Message) -> Unit,
         val messageDeleted: (Long, Long) -> Unit,
         val createPendingReply: (Channel, Message, Boolean, Boolean) -> Unit,
         val retryLocal: (Message) -> Unit,
@@ -32,7 +37,7 @@ class MessageActionCoordinator(private val callbacks: Callbacks) {
 
     fun edit(message: Message, content: String, completed: (Result<Unit>) -> Unit = {}) {
         callbacks.editRemote(message.channelId, message.id, content) { result ->
-            if (result.isSuccess) callbacks.messageUpdated(message.copy(content = content))
+            if (result.isSuccess) callbacks.messageUpdated(message.channelId, message.id) { it.copy(content = content) }
             completed(result)
         }
     }
@@ -47,28 +52,28 @@ class MessageActionCoordinator(private val callbacks: Callbacks) {
         burst: Boolean = false,
         completed: (Result<Unit>) -> Unit = {},
     ) {
-        val previous = message.reactions
-        val existing = previous.orEmpty().firstOrNull { sameEmoji(it.emoji, emoji) }
+        val existing = message.reactions.orEmpty().firstOrNull { sameEmoji(it.emoji, emoji) }
         val removing = existing != null && (if (burst) existing.meBurst else existing.me)
         // The store applies the gateway echo with the same rules, so the echo of this is a no-op.
-        val updated = if (removing) StoreMessagesHolder.removeReaction(message, emoji, isMe = true, burst = burst)
-        else StoreMessagesHolder.addReaction(message, emoji, isMe = true, burst = burst)
-        callbacks.messageUpdated(updated)
+        val apply: (Message) -> Message = { StoreMessagesHolder.addReaction(it, emoji, isMe = true, burst = burst) }
+        val undo: (Message) -> Message = { StoreMessagesHolder.removeReaction(it, emoji, isMe = true, burst = burst) }
+        callbacks.messageUpdated(message.channelId, message.id, if (removing) undo else apply)
         // Scored here rather than at each button: this is the one place every added reaction passes
         // through, whether it came from the picker, a tap on an existing one, or another screen.
         // A custom emoji is keyed by id and a Unicode one by its surrogates, which is exactly what
         // the reaction carries.
         if (!removing) callbacks.reactionAdded(emoji.id ?: emoji.name.orEmpty())
         callbacks.toggleReactionRemote(message.channelId, message.id, reactionRoute(emoji), removing, burst) { result ->
-            if (result.isFailure) callbacks.messageUpdated(message.copy(reactions = previous))
+            // Reverting only our own reaction keeps everyone else's that landed meanwhile.
+            if (result.isFailure) callbacks.messageUpdated(message.channelId, message.id, if (removing) apply else undo)
             completed(result)
         }
     }
 
     fun setPinned(message: Message, pinned: Boolean, completed: (Result<Unit>) -> Unit = {}) {
-        callbacks.messageUpdated(message.copy(pinned = pinned))
+        callbacks.messageUpdated(message.channelId, message.id) { it.copy(pinned = pinned) }
         callbacks.setPinnedRemote(message.channelId, message.id, pinned) { result ->
-            if (result.isFailure) callbacks.messageUpdated(message)
+            if (result.isFailure) callbacks.messageUpdated(message.channelId, message.id) { it.copy(pinned = message.pinned) }
             completed(result)
         }
     }

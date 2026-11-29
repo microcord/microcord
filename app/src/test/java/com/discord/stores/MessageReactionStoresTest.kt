@@ -150,6 +150,41 @@ class MessageReactionStoresTest {
         assertEquals(listOf("heart"), keys)
     }
 
+    /**
+     * A fast-climbing count must never fall back to an older snapshot: neither a MESSAGE_UPDATE
+     * carrying the reactions the server had earlier, nor a reaction tap made against the message
+     * as the screen last drew it.
+     */
+    @Test
+    fun olderSnapshotsDoNotKnockLiveCountBack() {
+        val holder = holder()
+        val drawn = holder.getMessages(CHANNEL).single()
+        repeat(20) { holder.updateReactions(listOf(update(OTHER + it, THUMBS_UP)), add = true) }
+
+        val stale = listOf(MessageReaction(5, THUMBS_UP, false, MessageReaction.CountDetails(5, 0)))
+        holder.updateMessages(com.discord.api.message.Message(id = MESSAGE, channelId = CHANNEL, reactions = stale))
+        assertEquals(20, holder.getMessages(CHANNEL).single().reactions.orEmpty().single().count)
+
+        val coordinator = com.discord.widgets.chat.list.actions.MessageActionCoordinator(
+            com.discord.widgets.chat.list.actions.MessageActionCoordinator.Callbacks(
+                deleteRemote = { _, _, _ -> },
+                editRemote = { _, _, _, _ -> },
+                toggleReactionRemote = { _, _, _, _, _, done -> done(Result.failure(IllegalStateException())) },
+                setPinnedRemote = { _, _, _, _ -> },
+                messageUpdated = { channelId, messageId, change -> holder.updateMessage(channelId, messageId, change) },
+                messageDeleted = { _, _ -> },
+                createPendingReply = { _, _, _, _ -> },
+                retryLocal = {},
+                cancelLocal = {},
+            ),
+        )
+        var counts = emptyList<Int>()
+        holder.observeMessages().subscribe { all -> counts = counts + all[CHANNEL].orEmpty().single().reactions.orEmpty().single().count }
+        // The request fails, so the tap is applied and then reverted.
+        coordinator.toggleReaction(drawn, THUMBS_UP)
+        assertEquals(listOf(20, 21, 20), counts)
+    }
+
     /** Without a REST client the user list stays in its loading state rather than failing. */
     @Test
     fun reactionUsersDefaultToLoading() {

@@ -181,7 +181,11 @@ data class Message(
         mentionRoles = new.mentionRoles ?: mentionRoles,
         attachments = new.attachments ?: attachments,
         embeds = new.embeds ?: embeds,
-        reactions = new.reactions ?: reactions,
+        // Deliberate divergence from 126.21 (`new.reactions ?: reactions`), matching RN's
+        // `updateMessageRecord` (`existing ?? new`): the live counts are kept by the reaction events,
+        // and an update's reactions can be an older snapshot, which would knock a fast-climbing
+        // count back until the next one. The update's list is only taken when none is cached.
+        reactions = reactions ?: new.reactions,
         nonce = new.nonce ?: nonce,
         pinned = new.pinned ?: pinned,
         webhookId = new.webhookId ?: webhookId,

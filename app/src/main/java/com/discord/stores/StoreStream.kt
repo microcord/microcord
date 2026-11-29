@@ -1441,8 +1441,8 @@ class StoreStream private constructor(
                         {}, { completed(Result.failure(it)) }, { completed(Result.success(Unit)) },
                     )
                 },
-                messageUpdated = { message -> dispatcher.schedule {
-                    messages.handleMessageUpdate(message.channelId, message.id) { message }
+                messageUpdated = { channelId, messageId, change -> dispatcher.schedule {
+                    messages.handleMessageUpdate(channelId, messageId, change)
                 } },
                 messageDeleted = { channelId, messageId -> dispatcher.schedule {
                     messages.handleMessageDelete(channelId, messageId)
