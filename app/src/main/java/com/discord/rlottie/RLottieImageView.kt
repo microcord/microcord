@@ -38,7 +38,13 @@ open class RLottieImageView(context: Context, attrs: AttributeSet?) : AppCompatI
     }
 
     fun setRLottieDrawable(drawable: RLottieDrawable) {
-        rlottieDrawable?.removeParentView(this)
+        // A new drawable starts stopped. Keeping `playing` from the old one made a recycled sticker
+        // view auto-start the next sticker on attach, whatever the animation setting said.
+        playing = false
+        rlottieDrawable?.let {
+            it.stop()
+            it.removeParentView(this)
+        }
         rlottieDrawable = drawable
         if (attachedToWindow) drawable.addParentView(this)
         setImageDrawable(drawable)

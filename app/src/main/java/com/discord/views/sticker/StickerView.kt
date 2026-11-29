@@ -37,6 +37,10 @@ class StickerView @JvmOverloads constructor(
     private var sticker: BaseSticker? = null
     private var subscription: Subscription? = null
     private var apngDrawable: ApngDrawable? = null
+    private var localSetting: Int? = null
+
+    /** Set when a detach cut the setting subscription short; the next attach picks it up again. */
+    private var resumeOnAttach = false
 
     init {
         LayoutInflater.from(context).inflate(R.layout.sticker_view, this)
@@ -51,7 +55,9 @@ class StickerView @JvmOverloads constructor(
     fun d(sticker: BaseSticker, stickerAnimationSettings: Int? = null) {
         if (this.sticker?.getStickerId() == sticker.getStickerId() && subscription?.isUnsubscribed == false) return
         clearWork()
+        resumeOnAttach = false
         this.sticker = sticker
+        localSetting = stickerAnimationSettings
         resetViews()
         when (sticker.formatType) {
             StickerFormatType.PNG -> showStatic(sticker)
@@ -77,7 +83,7 @@ class StickerView @JvmOverloads constructor(
         placeholder.visibility = View.GONE
         imageView.contentDescription = contentDescription(sticker)
         imageView.hierarchy.setActualImageScaleType(ScalingUtils.ScaleType.FIT_CENTER)
-        MGImages.setImage(imageView, StickerUtils.getCDNAssetUrl(sticker), useSmallCache = true)
+        MGImages.setImage(imageView, StickerUtils.getCDNAssetUrl(sticker), useSmallCache = true, autoPlayAnimations = false)
     }
 
     private fun loadAnimated(sticker: BaseSticker, localSetting: Int?) {
@@ -193,21 +199,29 @@ class StickerView @JvmOverloads constructor(
             StickerUtils.ALWAYS_ANIMATE ->
                 MGImages.setImage(imageView, animatedUrl, useSmallCache = false, autoPlayAnimations = true)
             StickerUtils.ANIMATE_ON_INTERACTION -> {
-                MGImages.setImage(imageView, stillImageUrl(sticker), useSmallCache = true)
+                showStill(sticker)
                 imageView.setOnLongClickListener {
                     MGImages.setImage(imageView, animatedUrl, useSmallCache = false, autoPlayAnimations = true)
                     true
                 }
             }
             StickerUtils.NEVER_ANIMATE -> {
-                MGImages.setImage(imageView, stillImageUrl(sticker), useSmallCache = true)
+                showStill(sticker)
                 imageView.setOnLongClickListener(null)
             }
         }
     }
 
-    private fun stillImageUrl(sticker: BaseSticker) =
-        StickerUtils.getCDNAssetUrl(sticker, passthrough = false)
+    /**
+     * The proxy still returns an animated file for a `.gif` sticker, and [MGImages.setImage] autoplays
+     * by default (Vito starts it even on a memory-cache hit), so a still must opt out explicitly.
+     */
+    private fun showStill(sticker: BaseSticker) = MGImages.setImage(
+        imageView,
+        StickerUtils.getCDNAssetUrl(sticker, passthrough = false),
+        useSmallCache = true,
+        autoPlayAnimations = false,
+    )
 
     private fun contentDescription(sticker: BaseSticker): String? {
         val value = when (sticker) {
@@ -225,7 +239,7 @@ class StickerView @JvmOverloads constructor(
         apngDrawable = null
         imageView.setImageDrawable(null)
         imageView.setOnLongClickListener(null)
-        lottieView.rlottieDrawable?.stop()
+        lottieView.stopAnimation()
         lottieView.setImageDrawable(null)
         lottieView.clearAnimation()
         lottieView.setOnLongClickListener(null)
@@ -249,7 +263,15 @@ class StickerView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        if (subscription?.isUnsubscribed == false) resumeOnAttach = true
         clearWork()
+    }
+
+    // A list detached and reattached without rebinding (leaving the chat and coming back) would
+    // otherwise keep showing the sticker under whatever animation setting it was drawn with.
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (resumeOnAttach) sticker?.let { d(it, localSetting) }
     }
 
     @Suppress("DEPRECATION")
