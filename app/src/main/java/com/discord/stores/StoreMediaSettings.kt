@@ -182,8 +182,10 @@ class StoreMediaSettings(
     @Synchronized
     fun setSelfMuted(isMuted: Boolean): SelfMuteFailure? {
         if (!hasMicrophonePermission()) {
-            // Latch the raw mute even while deafened, so undeafening can never open the mic.
-            voiceConfiguration = voiceConfiguration.copy(isSelfMuted = true)
+            // Latch the raw mute even while deafened, so undeafening can never open the mic. Callers
+            // repeat this on every call-state update; only a real change is published and persisted.
+            val muted = voiceConfiguration.copy(isSelfMuted = true)
+            if (muted != voiceConfiguration) voiceConfiguration = muted
             return if (isMuted) null else SelfMuteFailure.MICROPHONE_PERMISSION_DENIED
         }
         // The comparison is against the *implied* mute value (`isSelfMuted()`, i.e. muted-or-

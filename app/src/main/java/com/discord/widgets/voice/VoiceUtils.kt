@@ -1,7 +1,9 @@
 package com.discord.widgets.voice
 
 import android.content.Context
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
+import com.discord.R
 import com.discord.api.channel.Channel
 import com.discord.api.channel.isGuildVocalChannel
 import com.discord.api.channel.isPrivate
@@ -11,6 +13,7 @@ import com.discord.app.AppBottomSheet
 import com.discord.app.AppComponent
 import com.discord.app.AppFragment
 import com.discord.app.AppPermissionsRequests
+import com.discord.app.AppToast
 import com.discord.stores.StoreMediaSettings
 import com.discord.stores.StoreStream
 import com.discord.utilities.guilds.MemberVerificationUtils
@@ -44,6 +47,8 @@ object VoiceUtils {
     ) {
         appPermissionsRequests.requestMicrophone(
             onFailure = {
+                // A non-null onFailure replaces the denial toast; still tell the user why they're muted.
+                (appPermissionsRequests as? Fragment)?.let { AppToast.show(it, R.string.permission_microphone_denied) }
                 mediaSettings.setSelfMuted(true)
                 onJoin()
             },

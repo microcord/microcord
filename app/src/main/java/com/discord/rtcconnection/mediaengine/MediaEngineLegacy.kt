@@ -41,6 +41,9 @@ class MediaEngineLegacy(
 
     private var nativeEngine: Discord? = null
     private var audioInputEnabled: Boolean = false
+
+    /** What the native engine was last told about audio input, so a settings change sends only a real change. */
+    private var sentAudioInput: Boolean? = null
     private var localVoiceStatusListener: ((MediaEngine.LocalVoiceStatus) -> Unit)? = null
 
     /** `null` until the device's video codecs have been enumerated; that is what "prepared" means. */
@@ -111,8 +114,9 @@ class MediaEngineLegacy(
         AppLog.d(TAG, "updateVoiceConfig: $voiceConfig")
         val engine = nativeEngine
 
-        // Refresh permission on settings changes, including unmuting after a receive-only join.
-        engine?.setAudioInputEnabled((audioInputEnabled || localVoiceTesting) && hasMicrophonePermission())
+        // Refresh permission on settings changes, including unmuting after a receive-only join. A
+        // slider drag emits dozens of configs, so the engine only hears about an actual change.
+        if (engine != null && wantedAudioInput() != sentAudioInput) engine.pushAudioInput()
 
         // The engine takes 0..1; settings expose 0..300 so a quiet speaker can be boosted.
         engine?.setSpeakerVolume(voiceConfig.outputVolume.coerceIn(0f, MAX_OUTPUT_VOLUME) / MAX_VOLUME_PERCENT)
@@ -198,10 +202,18 @@ class MediaEngineLegacy(
         Manifest.permission.RECORD_AUDIO,
     ) == PackageManager.PERMISSION_GRANTED
 
+    /** The requested state, but never asking WebRTC to open an unpermitted microphone. */
+    private fun wantedAudioInput() = (audioInputEnabled || localVoiceTesting) && hasMicrophonePermission()
+
+    private fun Discord.pushAudioInput() {
+        val enabled = wantedAudioInput()
+        sentAudioInput = enabled
+        setAudioInputEnabled(enabled)
+    }
+
     override fun setAudioInputEnabled(enabled: Boolean) {
-        // Keep the requested state, but never ask WebRTC to open an unpermitted microphone.
         audioInputEnabled = enabled
-        nativeEngine?.setAudioInputEnabled((enabled || localVoiceTesting) && hasMicrophonePermission())
+        nativeEngine?.pushAudioInput()
     }
 
     @Volatile
@@ -212,7 +224,7 @@ class MediaEngineLegacy(
         localVoiceTesting = enabled
         if (enabled) ensureNativeEngine()
         val engine = nativeEngine ?: return
-        engine.setAudioInputEnabled((enabled || audioInputEnabled) && hasMicrophonePermission())
+        engine.pushAudioInput()
         if (enabled) {
             engine.applyLocalVoiceStatusListener()
         } else if (connections.isEmpty()) {
@@ -345,7 +357,7 @@ class MediaEngineLegacy(
                     }
                 }
             }
-            engine.setAudioInputEnabled((audioInputEnabled || localVoiceTesting) && hasMicrophonePermission())
+            engine.pushAudioInput()
             engine.applyLocalVoiceStatusListener()
             nativeEngine = engine
         } catch (e: ExceptionInInitializerError) {
