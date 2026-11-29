@@ -3,10 +3,12 @@ package com.discord.widgets.guilds.invite
 import com.discord.api.channel.Channel
 import com.discord.api.channel.isStageVoiceChannel
 import com.discord.api.channel.isVoiceChannel
+import com.discord.api.guild.Guild
 import com.discord.api.guild.GuildFeature
 import com.discord.api.guildjoinrequest.GuildJoinRequest
 import com.discord.app.AppFragment
 import com.discord.models.domain.ModelInvite
+import com.discord.models.member.GuildMemberFlags
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
 import com.discord.utilities.error.RestApiError
@@ -118,6 +120,18 @@ object InviteJoinHelper {
             invite.requiresApplication()
     }
 
+    /**
+     * The Joined button on an invite embed accepts the invite again; a member who has finished
+     * onboarding goes straight to the guild instead of through it a second time. A fresh join has
+     * no member record yet, so it gets onboarding. Same gate as `WidgetHome`'s resume check.
+     */
+    private fun needsOnboarding(guild: Guild): Boolean {
+        if (GuildFeature.GUILD_ONBOARDING !in guild.features) return false
+        if (StoreStream.getGuildOnboarding().get(guild.id).completed) return false
+        val member = StoreStream.getGuilds().getMember(guild.id, StoreStream.getUsers().getMe().id) ?: return true
+        return !GuildMemberFlags.has(member.flags, GuildMemberFlags.COMPLETED_ONBOARDING)
+    }
+
     private fun completeJoin(
         fragment: AppFragment,
         invite: ModelInvite,
@@ -137,7 +151,7 @@ object InviteJoinHelper {
         val channel = invite.channel
         if (channel == null) {
             navigateToGuild(invite)
-            invite.guild?.takeIf { GuildFeature.GUILD_ONBOARDING in it.features }?.let {
+            invite.guild?.takeIf(::needsOnboarding)?.let {
                 WidgetGuildOnboarding.launch(fragment.requireContext(), it.id)
             }
             onInviteFlowFinished(invite)
@@ -168,7 +182,7 @@ object InviteJoinHelper {
                 errorClass = InviteJoinHelper::class.java,
                 errorHandler = { onInviteFlowFinished(invite) },
             ) { (resolvedChannel, joinRequest) ->
-                if (guild != null && GuildFeature.GUILD_ONBOARDING in guild.features) {
+                if (guild != null && needsOnboarding(guild)) {
                     resolvedChannel?.let { invite.channel = it }
                     navigateToGuild(invite)
                     resolvedChannel?.let { navigateToChannel(invite) }
