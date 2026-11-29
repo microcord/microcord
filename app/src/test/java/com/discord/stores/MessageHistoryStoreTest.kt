@@ -24,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import rx.Observable
+import rx.plugins.RxJavaHooks
 import rx.schedulers.TestScheduler
 import rx.subjects.BehaviorSubject
 
@@ -253,6 +254,57 @@ class MessageHistoryStoreTest {
         assertEquals(1, attempts)
         scheduler.advanceTimeBy(2, TimeUnit.MILLISECONDS)
         assertEquals(2, attempts)
+    }
+
+    /**
+     * Scrolling to the top reads the oldest held message before paging. If that read times out
+     * (a busy store thread), the channel must leave the loading state instead of spinning forever.
+     */
+    @Test
+    fun adjacentPageAnchorTimeoutClearsLoading() {
+        val compute = TestScheduler()
+        RxJavaHooks.setOnComputationScheduler { compute }
+        try {
+            val loader = StoreMessagesLoader(
+                loader = { _, callback -> callback(Result.success((1L..50L).map(::message))) },
+                scheduler = compute,
+                retryJitter = { 0 },
+            ).apply { handleBackgrounded(false) }
+            val chatScheduler = TestScheduler()
+            val dispatcher = Dispatcher(chatScheduler)
+            val deck = ObservationDeck()
+            val chat = StoreChat(dispatcher, deck)
+            dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(chat), deck))
+            loader.init(
+                chat,
+                StoreMessages(deck),
+                StoreMessagesLoader.Dependencies(
+                    observeChannelMessages = { Observable.never() },
+                    observeMessage = { _, _ -> Observable.just(null) },
+                    observeChannel = { Observable.never() },
+                    getChannel = { null },
+                    observeConnectionOpen = { Observable.never() },
+                    selectChannel = {},
+                    meUserId = { 1L },
+                ),
+            )
+            val states = mutableListOf<StoreMessagesLoader.ChannelLoadedState>()
+            loader.getMessagesLoadedState(7).subscribe(states::add)
+            loader.handleAuthToken("token")
+            loader.handleChannelSelected(7)
+            compute.advanceTimeBy(1_500, TimeUnit.MILLISECONDS)
+
+            chat.setInteractionState(
+                StoreChat.InteractionState(7, 50, true, StoreChat.InteractionState.SCROLLED_TOP),
+            )
+            chatScheduler.triggerActions()
+            assertTrue(states.last().isLoadingMessages)
+
+            compute.advanceTimeBy(5_000, TimeUnit.MILLISECONDS)
+            assertFalse(states.last().isLoadingMessages)
+        } finally {
+            RxJavaHooks.reset()
+        }
     }
 
     /** Nothing is fetched while the app reports itself backgrounded. */

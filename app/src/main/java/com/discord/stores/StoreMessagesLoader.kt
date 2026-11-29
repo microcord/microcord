@@ -515,8 +515,10 @@ class StoreMessagesLoader @JvmOverloads constructor(
 
         val observeChannelMessages = dependencies?.observeChannelMessages ?: return
         channelLoadedStateUpdate(channelId) { it.copy(isLoadingMessages = true) }
+        // Must error on timeout, as the reference's does: a silent empty completion reaches neither
+        // callback, so the channel would stay "loading" and every later page request would bail.
         observeChannelMessages(channelId)
-            .takeSingleUntilTimeout(emitError = false)
+            .takeSingleUntilTimeout()
             .subscribe({ messages ->
                 synchronized(this) {
                     when {
