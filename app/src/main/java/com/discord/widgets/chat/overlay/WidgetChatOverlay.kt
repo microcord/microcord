@@ -1,9 +1,15 @@
 package com.discord.widgets.chat.overlay
 
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.Rect
 import android.os.Bundle
 import android.text.Spanned
 import android.view.View
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
 import com.discord.R
 import com.discord.app.AppFragment
@@ -21,6 +27,7 @@ import com.facebook.drawee.span.DraweeSpanStringBuilder
 import rx.Observable
 import rx.subscriptions.CompositeSubscription
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import com.discord.i18n.FormatUtils
 import com.discord.i18n.I18nSpans
 import com.discord.utilities.color.ColorCompat
@@ -71,6 +78,32 @@ class WidgetChatOverlay : AppFragment(R.layout.widget_chat_overlay) {
         _binding = WidgetChatOverlayBinding.bind(view)
         binding.chatOverlayOldMessagesFab.setOnClickListener {
             StoreStream.getMessagesLoader().requestNewestMessages()
+        }
+        // On a see-through theme surface (Nitro themes, Aliucord transparency) the button's shadow,
+        // cast from its 48dp touch target rather than the 40dp disc, shows as a second circle. As
+        // ThemeWallpaper does for app bars, it goes flat there, in the chat input's solid color with
+        // the outline ThemeWallpaper gives dialogs, so it reads as a button over the gradient.
+        // The layout tints it with app:backgroundTint, the FAB's own: the reference's android:backgroundTint
+        // is the View-level tint over the whole background, which a clear surface erased for good.
+        val fab = binding.chatOverlayOldMessagesFab
+        if (Color.alpha(ColorCompat.getThemedColor(view.context, R.attr.colorBackgroundTertiary)) < 0xFF) {
+            fab.backgroundTintList = ColorStateList.valueOf(
+                ColorCompat.getOpaqueSurfaceColor(view.context, R.attr.colorChatInputBackground),
+            )
+            fab.compatElevation = 0f
+            fab.compatPressedTranslationZ = 0f
+            fab.compatHoveredFocusedTranslationZ = 0f
+            val outline = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                val density = view.resources.displayMetrics.density
+                setStroke(density.roundToInt().coerceAtLeast(1), ColorCompat.getThemedColor(view.context, R.attr.colorBackgroundModifierAccent))
+            }
+            // Drawn around the disc only, not the touch target around it.
+            fab.doOnLayout {
+                val disc = Rect()
+                fab.getContentRect(disc)
+                fab.foreground = InsetDrawable(outline, disc.left, disc.top, fab.width - disc.right, fab.height - disc.bottom)
+            }
         }
     }
 

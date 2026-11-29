@@ -15,6 +15,7 @@ import androidx.annotation.ColorInt
 import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.discord.R
 
 /**
  * Colour resolution and status-bar tinting.
@@ -55,6 +56,21 @@ object ColorCompat {
         val typedValue = TypedValue()
         context?.theme?.resolveAttribute(attributeResourceId, typedValue, true)
         return typedValue.data
+    }
+
+    /**
+     * [attributeResourceId] for a view that floats over the chat (a button, a pinned bar). Client
+     * themes clear the canvas surfaces so the gradient shows through, and Aliucord transparency can
+     * too; over scrolling messages that is unreadable, and an elevated view shows its own shadow
+     * through. A see-through surface falls back to the theme's solid floating color.
+     */
+    @JvmStatic
+    @ColorInt
+    fun getOpaqueSurfaceColor(context: Context, @AttrRes attributeResourceId: Int): Int {
+        val color = getThemedColor(context, attributeResourceId)
+        if (Color.alpha(color) == 0xFF) return color
+        val floating = getThemedColor(context, R.attr.colorBackgroundFloating)
+        return if (Color.alpha(floating) == 0xFF) floating else color or 0xFF000000.toInt()
     }
 
     /**
