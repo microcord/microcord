@@ -29,6 +29,8 @@ import com.discord.stores.StoreStream
 import com.discord.utilities.channel.ChannelSelector
 import com.discord.utilities.analytics.AnalyticsTracker
 import com.discord.utilities.color.ColorCompat
+import com.discord.utilities.theme.ThemeWallpaper
+import android.graphics.drawable.ColorDrawable
 import com.discord.utilities.intent.AppIntentContract
 import com.discord.utilities.intent.DeepLinkRoute
 import com.discord.utilities.intent.LinkParseResult
@@ -111,7 +113,9 @@ class WidgetTabsHost : AppFragment(R.layout.widget_tabs_host) {
             bottomNavigation.visibility = View.GONE
             val panelWidth = resources.getDimensionPixelSize(R.dimen.nav_panel_width)
             nonFullscreenNavHost.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = panelWidth }
-            nonFullscreenNavHost.setBackgroundColor(ColorCompat.getThemedColor(this, R.attr.colorBackgroundTertiary))
+            // Home stays drawn underneath, so a theme's see-through surface needs the image, or opaque.
+            nonFullscreenNavHost.background = ThemeWallpaper.backdrop(resources)
+                ?: ColorDrawable(ColorCompat.getOpaqueSurfaceColor(requireContext(), R.attr.colorBackgroundTertiary))
             val besideListWidthDp = resources.configuration.screenWidthDp - (panelWidth / resources.displayMetrics.density).toInt()
             OverlappingPanelsLayout.applyDockedContentWidth(binding.widgetTabsHostMentions, besideListWidthDp)
             OverlappingPanelsLayout.applyDockedContentWidth(binding.widgetTabsHostUserSettings, besideListWidthDp)

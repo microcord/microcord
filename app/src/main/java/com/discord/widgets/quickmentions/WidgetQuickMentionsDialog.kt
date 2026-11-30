@@ -14,6 +14,7 @@ import com.discord.app.AppDialog
 import com.discord.app.appActivityViewModels
 import com.discord.stores.StoreStream
 import com.discord.utilities.rx.ui
+import com.discord.utilities.theme.ThemeWallpaper
 import com.discord.widgets.user.WidgetUserMentions
 import com.discord.widgets.user.search.WidgetGlobalSearch
 import com.discord.widgets.user.search.WidgetGlobalSearchDismissModel
@@ -49,7 +50,8 @@ class WidgetQuickMentionsDialog : AppDialog(R.layout.widget_quick_mentions_dialo
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            // A theme's see-through surfaces would show the app under this full-screen window.
+            setBackgroundDrawable(ThemeWallpaper.backdrop(resources) ?: ColorDrawable(Color.TRANSPARENT))
             setSoftInputMode(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                     WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
