@@ -35,6 +35,7 @@ import com.discord.plugins.PluginUiRegistry
 import com.discord.dialogs.useractions.UserActionsDialog
 import com.discord.app.AppLog
 import com.discord.app.appViewModels
+import com.discord.panels.OverlappingPanelsLayout
 import com.discord.i18n.i18nFormat
 import com.discord.i18n.i18nPlural
 import com.discord.i18n.i18nRender
@@ -187,6 +188,12 @@ class WidgetUserSheet : AppBottomSheet() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = WidgetUserSheetBinding.bind(view)
+        // Manticord: a docked (tablet) window opens the profile full height rather than at a peek,
+        // which leaves only the banner showing on a short landscape screen.
+        if (OverlappingPanelsLayout.isDocked(resources)) {
+            view.layoutParams = view.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT }
+            setBottomSheetCollapsedStateDisabled()
+        }
         binding.userSheetProfileHeaderView.paintsProfileSurface = false
         profileButtons().also { buttons ->
             defaultButtonBackgroundTints = buttons.associateWith(MaterialButton::getBackgroundTintList)
