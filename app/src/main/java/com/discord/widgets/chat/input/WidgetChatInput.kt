@@ -39,6 +39,9 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.widget.ImageViewCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
+import kotlinx.coroutines.launch
 import com.discord.R
 import com.discord.widgets.forums.WidgetAddMediaToOriginalPostSheet
 import com.discord.activities.EmbeddedActivityLauncher
@@ -367,7 +370,12 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
         })
 
         view.post {
-            if (isAdded && this.view === view) bindFlexInput()
+            // Binding commits the emoji tray fragment, which throws once the activity has saved its
+            // state. The view is rebuilt while stopped when the channel changes behind another
+            // screen (leaving the call screen selects the voice channel's chat), so wait for start.
+            if (isAdded && this.view === view) {
+                viewLifecycleOwner.lifecycleScope.launch { viewLifecycleOwner.withStarted { bindFlexInput() } }
+            }
         }
         fun applyBottomInset(bottom: Int) {
             view.rootView.findViewById<View>(R.id.widget_chat_bottom_space)
