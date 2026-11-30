@@ -59,6 +59,7 @@ import com.discord.utilities.user.UserUtils.discriminatorWithPadding
 import com.discord.utilities.textprocessing.node.EditedMessageNode
 import com.discord.widgets.search.SearchStoreProvider
 import com.discord.widgets.chat.managereactions.WidgetManageReactions
+import com.discord.widgets.chat.input.emoji.toReactionEmoji
 import com.discord.widgets.mobile_reports.WidgetMobileReports
 import com.discord.widgets.notice.WidgetNoticeDialog
 import com.discord.widgets.settings.themes.ThemeInstaller
@@ -415,13 +416,19 @@ class WidgetChatListActions : AppBottomSheet() {
     }
 
     private fun addReaction(emoji: Emoji) {
-        val model = currentModel ?: return
-        RestAPI.api.addReaction(model.message.channelId, model.message.id, emoji.getReactionKey())
-            .restSubscribeOn().ui(this)
-            .appSubscribe(WidgetChatListActions::class.java, context = context) {
-                StoreStream.getEmojis().onEmojiUsed(emoji, isReaction = true)
-                dismiss()
-            }
+        val message = currentModel?.message ?: return
+        // Optimistic, like the chat list's quick reactions: the coordinator shows the reaction now
+        // and reverts it if the request fails, so the sheet need not wait on the network.
+        val reaction = emoji.toReactionEmoji()
+        val alreadyReacted = message.reactions.orEmpty().any {
+            it.me && if (reaction.id != null) it.emoji.id == reaction.id else it.emoji.id == null && it.emoji.name == reaction.name
+        }
+        // The sheet only ever adds, as the reference's PUT did; a repeat tap is not a take-back.
+        if (!alreadyReacted) {
+            StoreStream.getEmojis().onEmojiUsed(emoji, isReaction = true)
+            host().messageActionCoordinator().toggleReaction(message, reaction)
+        }
+        dismiss()
     }
 
     private fun editMessage(model: Model) {

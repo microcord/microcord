@@ -52,15 +52,6 @@ class WidgetEmojiPickerSheet : AppBottomSheet() {
             .commit()
     }
 
-    /**
-     * A reaction is identified by `(id, name, animated)`; for a Unicode emoji the id is null and
-     * the "name" is the surrogate pair itself, which is what the reactions endpoint expects.
-     */
-    private fun Emoji.toReactionEmoji(): MessageReactionEmoji = when (this) {
-        is ModelEmojiCustom -> MessageReactionEmoji(idStr, name, isAnimated)
-        else -> MessageReactionEmoji(null, getMessageContentReplacement(), false)
-    }
-
     companion object {
         private const val SHEET_HEIGHT_RATIO = 0.9
 
@@ -89,4 +80,13 @@ class WidgetEmojiPickerSheet : AppBottomSheet() {
                 .show(manager, WidgetEmojiPickerSheet::class.java.simpleName)
         }
     }
+}
+
+/**
+ * A reaction is identified by `(id, name, animated)`; for a Unicode emoji the id is null and
+ * the "name" is the surrogate pair itself, which is what the reactions endpoint expects.
+ */
+fun Emoji.toReactionEmoji(): MessageReactionEmoji = when (this) {
+    is ModelEmojiCustom -> MessageReactionEmoji(idStr, name, isAnimated)
+    else -> MessageReactionEmoji(null, getMessageContentReplacement(), false)
 }

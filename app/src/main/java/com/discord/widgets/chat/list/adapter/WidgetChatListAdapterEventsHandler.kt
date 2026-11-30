@@ -28,13 +28,11 @@ import com.discord.api.channel.isArchivedThread
 import com.discord.api.guildscheduledevent.GuildScheduledEvent
 import com.discord.api.message.activity.MessageActivityType
 import com.discord.api.message.reaction.MessageReaction
-import com.discord.api.message.reaction.MessageReactionEmoji
 import com.discord.api.sticker.BaseSticker
 import com.discord.api.sticker.Sticker
 import com.discord.app.AppFragment
 import com.discord.databinding.ViewQuickMessageActionsBinding
 import com.discord.models.domain.emoji.Emoji
-import com.discord.models.domain.emoji.ModelEmojiCustom
 import com.discord.models.message.Message
 import com.discord.models.user.CoreUser
 import com.discord.restapi.RestAPIParams
@@ -55,6 +53,7 @@ import com.discord.utilities.uri.UriHandler
 import com.discord.widgets.channels.list.WidgetChannelsListItemThreadActions
 import com.discord.widgets.chat.input.AppFlexInputViewModel
 import com.discord.widgets.chat.input.emoji.WidgetEmojiPickerSheet
+import com.discord.widgets.chat.input.emoji.toReactionEmoji
 import com.discord.widgets.chat.input.sticker.StickerMessageSender
 import com.discord.widgets.chat.list.actions.MessageActionCoordinator
 import com.discord.widgets.chat.list.actions.MessageActions
@@ -510,10 +509,7 @@ class WidgetChatListAdapterEventsHandler(
     }
 
     private fun addQuickReaction(container: LinearLayout, message: Message, emoji: Emoji) {
-        val reactionEmoji = when (emoji) {
-            is ModelEmojiCustom -> MessageReactionEmoji(emoji.idStr, emoji.name, emoji.isAnimated)
-            else -> MessageReactionEmoji(null, emoji.getMessageContentReplacement(), false)
-        }
+        val reactionEmoji = emoji.toReactionEmoji()
         val reaction = message.reactions.orEmpty().firstOrNull { existing ->
             if (reactionEmoji.id != null) existing.emoji.id == reactionEmoji.id
             else existing.emoji.id == null && existing.emoji.name == reactionEmoji.name
