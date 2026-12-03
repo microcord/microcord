@@ -20,6 +20,7 @@ import com.discord.i18n.i18nPlural
 import com.discord.media_picker.MediaPicker
 import com.discord.models.guild.Guild
 import com.discord.models.user.MeUser
+import com.discord.nullserializable.NullSerializable
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreGuildProfiles
 import com.discord.stores.StoreStream
@@ -442,15 +443,17 @@ class WidgetServerSettingsOverview : AppFragment(R.layout.widget_server_settings
     }
 
     /**
-     * Commits every pending edit in one PATCH.
+     * Commits every pending edit in one PATCH, carrying only the fields that changed, as the web
+     * client does.
      *
-     * Fields the screen does not own are echoed back unchanged, exactly as the reference does —
-     * `PATCH /guilds` replaces what it is given, and omitting `features` in particular would drop
-     * them.
+     * Echoing the whole guild back stopped working: the API rejects the current icon's CDN URL as
+     * image data ("Invalid Form Body"), and the feature list fails for features this client does
+     * not know, which drop out of it and read as removals ("Missing Access"). The echo also nulled
+     * fields the screen never shows, such as the safety alerts channel.
      */
     private fun saveChanges(viewState: ServerSettingsOverviewViewModel.ViewState.Loaded) {
         val guild = viewState.guild
-        val api = RestAPI.apiSerializeNulls
+        val api = RestAPI.api
 
         // Only the bits this screen renders are rewritten; anything else the server set stays as it
         // was, which a rebuild-from-zero would silently clear.
@@ -463,39 +466,23 @@ class WidgetServerSettingsOverview : AppFragment(R.layout.widget_server_settings
                 systemChannelFlags or flag
             }
         }
+        val name = nameInput.getTextOrEmpty().trim()
+        val description = descriptionInput.getTextOrEmpty().trim()
 
         api.updateGuild(
             guild.id,
             RestAPIParams.UpdateGuild(
-                afkChannelId = state.get(afkChannel.id, viewState.afkChannel)?.id,
-                afkTimeout = state.get(afkTimeoutWrap.id, guild.afkTimeout),
-                systemChannelId = state.get(systemChannel.id, viewState.systemChannel)?.id,
-                defaultMessageNotifications = state.get(
-                    STATE_ID_NOTIFICATION_DEFAULT,
-                    guild.defaultMessageNotifications,
-                ),
-                icon = state.get(icon.id, IconUtils.getForGuild(guild, allowAnimation = false, size = ICON_SIZE_DP)),
-                name = nameInput.getTextOrEmpty().trim(),
-                verificationLevel = guild.verificationLevel,
-                explicitContentFilter = guild.explicitContentFilter,
-                splash = state.get(
-                    R.id.upload_splash,
-                    guild.splash,
-                ),
-                banner = state.get(
-                    R.id.upload_banner,
-                    guild.banner,
-                ),
-                systemChannelFlags = systemChannelFlags,
-                features = guild.features.toList(),
-                rulesChannelId = guild.rulesChannelId,
-                publicUpdatesChannelId = guild.publicUpdatesChannelId,
-                preferredLocale = guild.preferredLocale,
-                description = descriptionInput.getTextOrEmpty().trim(),
-                premiumProgressBarEnabled = state.get(
-                    premiumProgressBar.id,
-                    guild.premiumProgressBarEnabled,
-                ),
+                afkChannelId = changedChannel(afkChannel.id),
+                afkTimeout = state.getIfChanged(afkTimeoutWrap.id),
+                systemChannelId = changedChannel(systemChannel.id),
+                defaultMessageNotifications = state.getIfChanged(STATE_ID_NOTIFICATION_DEFAULT),
+                icon = changedImage(icon.id),
+                name = name.takeIf { it != guild.name },
+                splash = changedImage(R.id.upload_splash),
+                banner = changedImage(R.id.upload_banner),
+                systemChannelFlags = systemChannelFlags.takeIf { it != guild.systemChannelFlags },
+                description = description.takeIf { it != guild.description.orEmpty() },
+                premiumProgressBarEnabled = state.getIfChanged(premiumProgressBar.id),
             ),
         )
             .restSubscribeOn()
@@ -507,6 +494,18 @@ class WidgetServerSettingsOverview : AppFragment(R.layout.widget_server_settings
                 scroll.fullScroll(View.FOCUS_UP)
                 AppToast.show(this, R.string.server_settings_updated)
             }
+    }
+
+    /** A picked image as its data URL; a removed one (stored as "") as an explicit null. */
+    private fun changedImage(id: Int): NullSerializable<String>? {
+        if (!state.hasChanged(id)) return null
+        val value = state.getIfChanged<String>(id)
+        return if (value.isNullOrEmpty()) NullSerializable.Null() else NullSerializable.Value(value)
+    }
+
+    private fun changedChannel(id: Int): NullSerializable<Long>? {
+        if (!state.hasChanged(id)) return null
+        return state.getIfChanged<Channel>(id)?.let { NullSerializable.Value(it.id) } ?: NullSerializable.Null()
     }
 
     /** The AFK timeout picker. Every option is a fixed value Discord accepts. */

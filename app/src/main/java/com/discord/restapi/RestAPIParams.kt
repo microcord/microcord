@@ -1004,17 +1004,21 @@ object RestAPIParams {
             "TransferGuildOwnership(ownerId=$ownerId, code=<redacted>)"
     }
 
+    /**
+     * `PATCH /guilds/{id}`: a `null` field is left out, so only what is set changes. The clearable
+     * fields take [NullSerializable.Null] to remove the channel or image.
+     */
     class UpdateGuild(
-        val afkChannelId: Long? = null,
+        val afkChannelId: NullSerializable<Long>? = null,
         val afkTimeout: Int? = null,
-        val systemChannelId: Long? = null,
+        val systemChannelId: NullSerializable<Long>? = null,
         val defaultMessageNotifications: Int? = null,
-        val icon: String? = null,
+        val icon: NullSerializable<String>? = null,
         val name: String? = null,
         val verificationLevel: GuildVerificationLevel? = null,
         val explicitContentFilter: GuildExplicitContentFilter? = null,
-        val splash: String? = null,
-        val banner: String? = null,
+        val splash: NullSerializable<String>? = null,
+        val banner: NullSerializable<String>? = null,
         val systemChannelFlags: Int? = null,
         val features: List<GuildFeature>? = null,
         val rulesChannelId: Long? = null,
