@@ -124,11 +124,11 @@ object EmbedResourceUtils {
             url.substringBefore('?').substringAfterLast('.').lowercase(Locale.ROOT) in DIRECT_VIDEO_EXTENSIONS
         }
 
-    /** True for media that moves: a GIFV, or an image whose URL is a `.gif`. */
+    /** True for media that moves: a GIFV, or an image that is a `.gif` or an animated WebP/AVIF. */
     fun isAnimated(embedType: EmbedType?, previewImageUri: String?): Boolean = when (embedType) {
         EmbedType.GIFV -> true
-        EmbedType.IMAGE ->
-            previewImageUri?.lowercase(Locale.ROOT)?.contains(".gif") == true
+        EmbedType.IMAGE -> previewImageUri != null &&
+            (previewImageUri.lowercase(Locale.ROOT).contains(".gif") || MediaProxyUrl.requestsAnimation(previewImageUri))
         else -> false
     }
 
@@ -148,11 +148,13 @@ object EmbedResourceUtils {
         height: Int,
         shouldAnimate: Boolean = true,
     ): List<String> {
-        val sized = "$originalUrl${if ('?' in originalUrl) '&' else '?'}width=$width&height=$height"
+        // An animated WebP/AVIF asks for its frames in the URL; a still preview takes them back out.
+        val url = if (shouldAnimate) originalUrl else MediaProxyUrl.withoutAnimation(originalUrl)
+        val sized = "$url${if ('?' in url) '&' else '?'}width=$width&height=$height"
         // CDN URLs carry signed query strings (`...catsurf.gif?ex=…`), so the extension has to be
         // read from the path alone — an endsWith on the full URL never matched, every animated GIF
         // was downgraded to a still, and only the fullscreen viewer animated them.
-        val barePath = originalUrl.substringBefore('?').lowercase(Locale.ROOT)
+        val barePath = url.substringBefore('?').lowercase(Locale.ROOT)
         val animatedGif = shouldAnimate && barePath.endsWith(".gif")
         return if (animatedGif) {
             // A GIF resized by the proxy is still a GIF, every frame at full colour: RN asks for 30%
@@ -161,9 +163,9 @@ object EmbedResourceUtils {
             // bytes; the GIF stays as the fallback.
             val w = (width * GIF_SCALE).roundToInt().coerceAtLeast(1)
             val h = (height * GIF_SCALE).roundToInt().coerceAtLeast(1)
-            val small = "$originalUrl${if ('?' in originalUrl) '&' else '?'}width=$w&height=$h"
+            val small = "$url${if ('?' in url) '&' else '?'}width=$w&height=$h"
             listOf("$small&format=webp&animated=true", small)
-        } else if (shouldAnimate && originalUrl.startsWith(FILE_SCHEME)) {
+        } else if (shouldAnimate && url.startsWith(FILE_SCHEME)) {
             listOf(sized)
         } else {
             listOf("$sized&format=$STATIC_IMAGE_EXTENSION", sized)
@@ -286,10 +288,10 @@ object EmbedResourceUtils {
      * only one guaranteed to be reachable from a client behind a restrictive network.
      */
     internal fun EmbedImage.asRenderableEmbedMedia() =
-        RenderableEmbedMedia((proxyUrl?.takeIf(String::isNotBlank) ?: url)?.let(MediaProxyUrl::forMedia), width, height, placeholder)
+        RenderableEmbedMedia((proxyUrl?.takeIf(String::isNotBlank) ?: url)?.let { MediaProxyUrl.forMedia(it, isAnimated) }, width, height, placeholder)
 
     private fun EmbedThumbnail.asRenderableEmbedMedia() =
-        RenderableEmbedMedia((proxyUrl ?: url)?.let(MediaProxyUrl::forMedia), width, height, placeholder)
+        RenderableEmbedMedia((proxyUrl ?: url)?.let { MediaProxyUrl.forMedia(it, isAnimated) }, width, height, placeholder)
 
     private fun EmbedVideo.asRenderableEmbedMedia() =
         RenderableEmbedMedia(proxyUrl ?: url, width, height, placeholder)

@@ -58,6 +58,18 @@ class EmbedResourceUtilsTest {
     )
 
     @Test
+    fun `an animated webp embed plays unless gifs are paused`() {
+        val webp = "https://images-ext-1.discordapp.net/external/x/https/gif.fxtwitter.com/v.webp"
+        val subject = embed(EmbedType.IMAGE, thumbnail = EmbedThumbnail("u", webp, 1, 1, flags = 1 shl 5))
+        val preview = previewOf(subject)!!.url!!
+        assertTrue(EmbedResourceUtils.isAnimated(subject.type, preview))
+        assertTrue(EmbedResourceUtils.getPreviewUrls(preview, 10, 10).first().contains("animated=true"))
+        assertTrue(EmbedResourceUtils.getPreviewUrls(preview, 10, 10, shouldAnimate = false).all { "animated=false" in it })
+        val still = embed(EmbedType.IMAGE, thumbnail = EmbedThumbnail("u", webp, 1, 1))
+        assertFalse(EmbedResourceUtils.isAnimated(still.type, previewOf(still)!!.url))
+    }
+
+    @Test
     fun `a video previews from its thumbnail and falls back to the video`() {
         val thumb = EmbedThumbnail("t", "pt", 1, 2)
         val video = EmbedVideo("v", "pv", 3, 4)

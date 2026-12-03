@@ -36,7 +36,7 @@ object MediaProxyUrl {
         return result
     }
 
-    /** Same rewrite keyed off the filename, for embeds, which carry no attachment flags. */
+    /** Same rewrite keyed off the filename, for embed media, whose [animated] comes from its own flags. */
     @JvmStatic
     @JvmOverloads
     fun forMedia(url: String, animated: Boolean = false): String {
@@ -62,6 +62,14 @@ object MediaProxyUrl {
         val base = url.substring(0, queryStart)
         return if (kept.isEmpty()) base else base + "?" + kept.joinToString("&")
     }
+
+    /** Whether [url] asks the proxy for every frame, as [forMedia] and [forAttachment] do for an animated still. */
+    fun requestsAnimation(url: String): Boolean =
+        url.substringAfter('?', "").split('&').any { it == "$PARAM_ANIMATED=true" }
+
+    /** [url] asking for a single frame, for a preview that must not move. */
+    fun withoutAnimation(url: String): String =
+        if (requestsAnimation(url)) withParam(url, PARAM_ANIMATED, "false") else url
 
     fun isAvif(url: String): Boolean = hasExtension(url, "avif")
 
