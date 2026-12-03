@@ -19,6 +19,7 @@ import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.ViewGroup
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -222,6 +223,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     // Expression-tray smooth animation (see renderExpressionTray).
     private var panelAnimator: ValueAnimator? = null
     private var lastKnownKeyboardHeight = 0
+    private var windowFocusListener: ViewTreeObserver.OnWindowFocusChangeListener? = null
     private var panelSyncToken = 0
     private var pendingKeyboardSwap = false
     private data class PanelSwap(val container: View, val target: Int)
@@ -403,6 +405,16 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
             insets
         }
         ViewCompat.requestApplyInsets(view)
+        // A dialog or sheet opened over the chat (a user profile) takes the window focus, and the
+        // keyboard hides on its window: this window can miss the end of that animation and keep
+        // the keyboard's height as empty space. Closing the sheet neither pauses nor resumes this
+        // fragment, so have the insets dispatched again when the window gets focus back. Dispatched,
+        // not read off the window: when the window resizes for the keyboard itself (adjustResize),
+        // the keyboard never reaches the listener above, and applying it here as well doubled the
+        // gap after unlocking the phone with the keyboard up.
+        windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            if (hasFocus) ViewCompat.requestApplyInsets(view)
+        }.also(view.viewTreeObserver::addOnWindowFocusChangeListener)
         if (FeatureFlags.smoothKeyboardEnabled()) {
             // Drives widget_chat_bottom_space's height from every frame of the real IME animation
             // (not just its settled value), so the resize tracks the keyboard instead of jumping.
@@ -545,6 +557,8 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     }
 
     override fun onDestroyView() {
+        windowFocusListener?.let { view?.viewTreeObserver?.removeOnWindowFocusChangeListener(it) }
+        windowFocusListener = null
         panelAnimator?.cancel()
         panelAnimator = null
         panelSyncToken++
