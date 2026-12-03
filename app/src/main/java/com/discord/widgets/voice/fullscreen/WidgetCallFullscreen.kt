@@ -546,13 +546,16 @@ class WidgetCallFullscreen : AppFragment(R.layout.widget_call_fullscreen) {
     }
 
     private fun startDurationTicker(model: CallModel) {
-        durationTicker?.let(binding.privateCall.privateCallStatusDuration::removeCallbacks)
+        // A tick already queued can still run once the view is destroyed (leaving a DM call), when
+        // the binding is gone; it holds its own view instead, and dies with it once detached.
+        val duration = binding.privateCall.privateCallStatusDuration
+        durationTicker?.let(duration::removeCallbacks)
         durationTicker = object : Runnable {
             override fun run() {
-                binding.privateCall.privateCallStatusDuration.text = TimeUtils.toFriendlyString(model.timeConnectedMs)
-                binding.privateCall.privateCallStatusDuration.postDelayed(this, 1_000L)
+                duration.text = TimeUtils.toFriendlyString(model.timeConnectedMs)
+                duration.postDelayed(this, 1_000L)
             }
-        }.also { binding.privateCall.privateCallStatusDuration.post(it) }
+        }.also(duration::post)
     }
 
     private fun updateControlsPeekHeight(bottomInset: Int = 0) {
