@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.RelativeLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
@@ -68,7 +69,7 @@ class CheckedSetting(context: Context, attrs: AttributeSet?) : RelativeLayout(co
         container.setOnClickListener {
             if (viewType == ViewType.RADIO) button.isChecked = true else button.toggle()
         }
-        button.setOnCheckedChangeListener { _, checked -> checkedListener?.call(checked) }
+        button.setOnCheckedChangeListener { _, checked -> onChecked(checked) }
         ViewCompat.setAccessibilityDelegate(container, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -142,7 +143,8 @@ class CheckedSetting(context: Context, attrs: AttributeSet?) : RelativeLayout(co
             val listener = checkedListener
             button.setOnCheckedChangeListener(null)
             button.isChecked = checked
-            button.setOnCheckedChangeListener { _, value -> listener?.call(value) }
+            button.setOnCheckedChangeListener { _, value -> onChecked(value) }
+            syncSettingsButton()
         }
     }
 
@@ -150,7 +152,7 @@ class CheckedSetting(context: Context, attrs: AttributeSet?) : RelativeLayout(co
 
     fun setOnCheckedListener(listener: Action1<Boolean>?) {
         checkedListener = listener
-        button.setOnCheckedChangeListener { _, checked -> listener?.call(checked) }
+        button.setOnCheckedChangeListener { _, checked -> onChecked(checked) }
     }
 
     fun setButtonAlpha(alpha: Float) {
@@ -213,6 +215,51 @@ class CheckedSetting(context: Context, attrs: AttributeSet?) : RelativeLayout(co
     }
 
     fun setDisabledTooltip(messageRes: Int) = setDisabledTooltip(context.getText(messageRes))
+
+    private fun onChecked(checked: Boolean) {
+        syncSettingsButton()
+        checkedListener?.call(checked)
+    }
+
+    /** Added by [setSettingsButton]. */
+    private var settingsButton: ImageView? = null
+
+    /**
+     * Puts a gear before the switch that runs [onOpen], for a feature whose further settings live
+     * on a page of their own. It only works while the switch is on.
+     */
+    fun setSettingsButton(onOpen: OnClickListener) {
+        val density = resources.displayMetrics.density
+        val gear = ImageView(context).apply {
+            id = View.generateViewId()
+            setImageResource(R.drawable.ic_settings_grey_a60_24dp)
+            ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(ThemedColor.resolve(context, R.attr.colorInteractiveNormal)))
+            val pad = (12 * density).toInt()
+            setPadding(pad, pad, pad, pad)
+            setBackgroundResource(TypedValue().also {
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true)
+            }.resourceId)
+            contentDescription = context.getString(R.string.settings)
+            setOnClickListener(onOpen)
+        }
+        (container as ConstraintLayout).addView(gear, ConstraintLayout.LayoutParams(ConstraintLayout.LayoutParams.WRAP_CONTENT, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
+            endToStart = button.id
+            topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            marginEnd = (4 * density).toInt()
+        })
+        // The text stops at the gear instead of running under it to the switch.
+        (tag.layoutParams as ConstraintLayout.LayoutParams).endToStart = gear.id
+        (subtext.layoutParams as ConstraintLayout.LayoutParams).endToStart = gear.id
+        settingsButton = gear
+        syncSettingsButton()
+    }
+
+    private fun syncSettingsButton() {
+        val gear = settingsButton ?: return
+        gear.isEnabled = button.isChecked
+        gear.alpha = if (button.isChecked) 1f else 0.4f
+    }
 
     fun setContainerClickListener(listener: OnClickListener?) {
         container.setOnClickListener(listener)

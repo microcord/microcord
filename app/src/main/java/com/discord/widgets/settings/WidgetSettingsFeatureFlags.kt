@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.view.View
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import com.discord.R
 import com.discord.app.AppFragment
@@ -18,6 +19,7 @@ import com.discord.utilities.feature.ManticordSettingsBackup
 import com.discord.utilities.feature.ManticordSettingsBackupCodec
 import com.discord.utilities.feature.PluginSurfaceCustomization.Surface
 import com.discord.utilities.rest.RestAPI
+import com.discord.views.CheckedSetting
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
@@ -42,6 +44,7 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
         setActionBarTitle(R.string.feature_flags)
         setActionBarDisplayHomeAsUpEnabled()
         val binding = WidgetSettingsFeatureFlagsBinding.bind(view).also { this.binding = it }
+        bindPages(binding)
         binding.settingsFeatureCloudBackup.apply {
             isChecked = FeatureFlags.cloudSettingsBackupEnabled()
             setOnCheckedListener { enabled ->
@@ -64,17 +67,13 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
         }
         binding.settingsFeatureTapTap.apply {
             isChecked = FeatureFlags.tapTapEnabled()
-            setOnCheckedListener { enabled ->
-                FeatureFlags.setTapTapEnabled(enabled)
-                binding.settingsFeatureTapTapReplyOwn.visibility = if (enabled) View.VISIBLE else View.GONE
-            }
+            setOnCheckedListener(FeatureFlags::setTapTapEnabled)
         }
         binding.settingsFeatureNoReplyPing.apply {
             isChecked = FeatureFlags.noReplyPingEnabled()
             setOnCheckedListener(FeatureFlags::setNoReplyPingEnabled)
         }
         binding.settingsFeatureTapTapReplyOwn.apply {
-            visibility = if (FeatureFlags.tapTapEnabled()) View.VISIBLE else View.GONE
             isChecked = FeatureFlags.tapTapReplyOwnEnabled()
             setOnCheckedListener(FeatureFlags::setTapTapReplyOwnEnabled)
         }
@@ -230,13 +229,40 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
         }
     }
 
+    /**
+     * Related flags sit on their own page, opened from a row on the main one; a feature's own
+     * switch stays on that row, with a gear beside it that opens the page. Every page is this same screen and layout showing one group, so
+     * settings search still finds each flag.
+     */
+    private fun bindPages(binding: WidgetSettingsFeatureFlagsBinding) {
+        val open = arguments?.getInt(ARG_PAGE) ?: 0
+        binding.settingsFeatureMainPage.isVisible = open == 0
+        listOf(
+            Triple(binding.settingsFeatureCloudBackup, binding.settingsFeatureCloudBackupPage, R.string.cloud_settings_title),
+            Triple(binding.settingsFeatureTapTap, binding.settingsFeatureTapTapPage, R.string.feature_tap_tap),
+            Triple(binding.settingsFeatureGroupGifs, binding.settingsFeatureGifsPage, R.string.feature_group_gifs),
+            Triple(binding.settingsFeatureDataSaver, binding.settingsFeatureDataSaverPage, R.string.feature_data_saver),
+            Triple(binding.settingsFeatureChatboxCustomizations, binding.settingsFeatureChatboxPage, R.string.feature_chatbox_customizations),
+            Triple(binding.settingsFeatureHeaderCustomizations, binding.settingsFeatureHeaderPage, R.string.feature_header_customizations),
+            Triple(binding.settingsFeatureMessageCustomizations, binding.settingsFeatureMessagesPage, R.string.feature_message_customizations),
+        ).forEach { (row, page, title) ->
+            page.isVisible = page.id == open
+            if (page.id == open) setActionBarTitle(title)
+            val openPage = View.OnClickListener {
+                SettingsNavigation.push(this, WidgetSettingsFeatureFlags().apply { arguments = bundleOf(ARG_PAGE to page.id) })
+            }
+            if (row is CheckedSetting) row.setSettingsButton(openPage) else row.setOnClickListener(openPage)
+        }
+        if (open != 0) SettingsNavigation.bindBack(this)
+    }
+
     private fun configureBackup() {
         val bound = binding ?: return
         val enabled = FeatureFlags.cloudSettingsBackupEnabled()
+        // Shown even while backup is off, so its page is not empty; the switch is on the row before it.
         listOf(bound.settingsCloudSave, bound.settingsCloudRestore, bound.settingsCloudClear).forEach {
-            it.isVisible = enabled
-            it.isEnabled = !backupBusy
-            it.alpha = if (backupBusy) 0.5f else 1f
+            it.isEnabled = enabled && !backupBusy
+            it.alpha = if (it.isEnabled) 1f else 0.5f
         }
         bound.settingsCloudStatus.isVisible = enabled && backupBusy
     }
@@ -318,6 +344,11 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
         backupBusy = false
         binding = null
         super.onDestroyView()
+    }
+
+    private companion object {
+        /** The page container to show; absent for the main page. */
+        const val ARG_PAGE = "page"
     }
 }
 
