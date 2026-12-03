@@ -1,6 +1,7 @@
 package com.discord.views
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.ColorDrawable
@@ -8,7 +9,10 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.content.ContextCompat
+import com.discord.R
 import com.discord.utilities.icon.IconUtils
+import com.discord.utilities.images.DataSaver
 import com.discord.utilities.images.ThumbHash
 import com.facebook.drawee.controller.ControllerListener
 import com.facebook.drawee.drawable.ScalingUtils
@@ -66,6 +70,7 @@ open class VitoImageView : AppCompatImageView {
             setActualImageResource(resId)
             return
         }
+        if (holdForDataSaver(listOf(uri.toString())) { setImageURI(uri) }) return
         show(ImageSourceProvider.forUri(uri), imageOptions)
         shownUri = uri
     }
@@ -75,6 +80,8 @@ open class VitoImageView : AppCompatImageView {
     }
 
     fun setActualImageResource(resId: Int) {
+        releaseDataSaverHold()
+        stillPlaceholder = null
         setImageResource(resId)
         shownUri = null
         lastSource = null
@@ -90,7 +97,94 @@ open class VitoImageView : AppCompatImageView {
         imageOptions = imageOptions.extend().placeholder(drawable ?: ColorDrawable(Color.TRANSPARENT), scale).build()
     }
 
+    /** Drops any image and shows only [thumbHash], blurred, without downloading anything. */
+    fun showThumbHashOnly(thumbHash: String?) {
+        showStill(ThumbHash.toDrawable(resources, thumbHash))
+    }
+
+    /**
+     * A placeholder shown with no load behind it, stretched over the whole view as Vito draws its
+     * own placeholders. Given to the ImageView instead, a ThumbHash keeps its tiny bitmap's shape.
+     */
+    private var stillPlaceholder: Drawable? = null
+
+    private fun showStill(drawable: Drawable?) {
+        release()
+        setImageDrawable(null)
+        stillPlaceholder = drawable
+        invalidate()
+    }
+
+    /** The media viewer shows what was explicitly opened, so it never holds anything back. */
+    var dataSaverExempt = false
+
+    /** Loads the media data saving mode is holding back; null while nothing is held. */
+    private var heldLoad: (() -> Unit)? = null
+    private var appClickListener: OnClickListener? = null
+    private var clickableBeforeHold = false
+    private val holdBadge by lazy { ContextCompat.getDrawable(context, R.drawable.drawable_circle_primary_900)!!.mutate().apply { alpha = 153 } }
+    private val holdIcon by lazy { ContextCompat.getDrawable(context, R.drawable.ic_file_download_white_24dp)!! }
+
+    override fun setOnClickListener(l: OnClickListener?) {
+        appClickListener = l
+        if (heldLoad == null) super.setOnClickListener(l)
+    }
+
+    /**
+     * Data saving mode: keeps chat media at its placeholder and makes the first tap load it rather
+     * than reach the app's own click handling. Tiny fixed-size images (embed author and footer icons)
+     * are not worth a tap and always load.
+     */
+    private fun holdForDataSaver(urls: List<String>, load: () -> Unit): Boolean {
+        val url = urls.first()
+        val minPx = (HOLD_MIN_SIZE_DP * resources.displayMetrics.density).toInt()
+        val tiny = layoutParams?.let { it.width in 1 until minPx || it.height in 1 until minPx } == true
+        if (dataSaverExempt || tiny || !DataSaver.holds(url, urls)) {
+            releaseDataSaverHold()
+            return false
+        }
+        showStill(imageOptions.placeholderDrawable)
+        if (heldLoad == null) clickableBeforeHold = isClickable
+        heldLoad = load
+        super.setOnClickListener {
+            DataSaver.reveal(url)
+            val reveal = heldLoad
+            releaseDataSaverHold()
+            reveal?.invoke()
+        }
+        invalidate()
+        return true
+    }
+
+    private fun releaseDataSaverHold() {
+        if (heldLoad == null) return
+        heldLoad = null
+        super.setOnClickListener(appClickListener)
+        if (appClickListener == null) isClickable = clickableBeforeHold
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        stillPlaceholder?.let {
+            it.setBounds(0, 0, width, height)
+            it.draw(canvas)
+        }
+        if (heldLoad == null) return
+        val badge = (HOLD_BADGE_DP * resources.displayMetrics.density).toInt()
+        if (width < badge || height < badge) return
+        val left = (width - badge) / 2
+        val top = (height - badge) / 2
+        holdBadge.setBounds(left, top, left + badge, top + badge)
+        holdBadge.draw(canvas)
+        val inset = badge / 5
+        holdIcon.setBounds(left + inset, top + inset, left + badge - inset, top + badge - inset)
+        holdIcon.draw(canvas)
+    }
+
     fun release() {
+        releaseDataSaverHold()
+        stillPlaceholder = null
         shownUri = null
         lastSource = null
         VitoView.release(this)
@@ -114,6 +208,7 @@ open class VitoImageView : AppCompatImageView {
             setActualImageResource(resId)
             return
         }
+        if (holdForDataSaver(urls) { show(urls, width, height, autoPlay, transform, controllerListener, useSmallCache) }) return
         val builder = imageOptions.extend().autoPlay(autoPlay).releaseOnWindowDetached(false)
         builder.cacheChoice(
             if (!useSmallCache && urls.any { it.contains(IconUtils.ANIMATED_IMAGE_EXTENSION) }) {
@@ -137,6 +232,7 @@ open class VitoImageView : AppCompatImageView {
     }
 
     fun show(source: ImageSource, options: ImageOptions = imageOptions, listener: ImageListener? = null) {
+        stillPlaceholder = null
         shownUri = null
         lastSource = source
         imageOptions = options
@@ -237,6 +333,9 @@ open class VitoImageView : AppCompatImageView {
     }
 
     companion object {
+        private const val HOLD_MIN_SIZE_DP = 48
+        private const val HOLD_BADGE_DP = 40
+
         // ponytail: skip official VitoViewInflater — it throws on backgroundImage / roundWithOverlayColor
         private fun inflateOptions(context: Context, attrs: AttributeSet): ImageOptions.Builder {
             val builder = ImageOptions.create()

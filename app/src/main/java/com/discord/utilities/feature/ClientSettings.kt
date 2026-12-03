@@ -105,6 +105,8 @@ object ClientSettings {
     val gifUrlToInput = register(BooleanSetting("feature_gif_url_to_input"))
     val quickMessageActions = register(BooleanSetting("feature_quick_message_actions"))
     val mediaMosaic = register(BooleanSetting("feature_media_mosaic", true))
+    val dataSaver = register(BooleanSetting("feature_data_saver"))
+    val dataSaverMeteredOnly = register(BooleanSetting("feature_data_saver_metered_only"))
     val skipDeleteConfirmation = register(BooleanSetting("feature_skip_delete_confirmation"))
     val messageCustomizations = register(BooleanSetting("feature_message_customizations"))
     val messageLimitCounter = register(BooleanSetting("feature_message_limit_counter"))

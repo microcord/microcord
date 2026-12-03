@@ -130,6 +130,14 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
             isChecked = FeatureFlags.mediaMosaicEnabled()
             setOnCheckedListener(FeatureFlags::setMediaMosaicEnabled)
         }
+        binding.settingsFeatureDataSaver.apply {
+            isChecked = FeatureFlags.dataSaverEnabled()
+            setOnCheckedListener(FeatureFlags::setDataSaverEnabled)
+        }
+        binding.settingsFeatureDataSaverMeteredOnly.apply {
+            isChecked = FeatureFlags.dataSaverMeteredOnly()
+            setOnCheckedListener(FeatureFlags::setDataSaverMeteredOnly)
+        }
         binding.settingsFeatureSkipDeleteConfirmation.apply {
             isChecked = FeatureFlags.skipDeleteConfirmationEnabled()
             setOnCheckedListener(FeatureFlags::setSkipDeleteConfirmationEnabled)

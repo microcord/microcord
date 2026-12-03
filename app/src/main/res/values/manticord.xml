@@ -231,6 +231,11 @@
     <string name="feature_skip_delete_confirmation_description">Deletes messages right away instead of asking first</string>
     <string name="feature_media_mosaic">Media Mosaic</string>
     <string name="feature_media_mosaic_description">Shows several images or videos in one message as a grid</string>
+    <string name="feature_data_saver">Data Saving Mode</string>
+    <string name="feature_data_saver_description">Chat media only downloads when you tap it, and avatars, emoji, stickers and GIFs stay still. Media already on the device still shows</string>
+    <string name="feature_data_saver_metered_only">Data Saving Mode only on mobile data</string>
+    <string name="feature_data_saver_metered_only_description">Turn Data Saving Mode on only while the connection is metered</string>
+    <string name="data_saver_tap_to_load">Tap to load media</string>
     <string name="voice_channel_set_status">Set a channel status</string>
     <string name="voice_channel_status_title">Voice Channel Status</string>
     <string name="voice_channel_status_body">Let everyone know what\'s going on. Leave it empty to clear the status.</string>

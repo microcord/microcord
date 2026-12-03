@@ -15,6 +15,7 @@ import com.discord.models.guild.Guild
 import com.discord.models.member.GuildMember
 import com.discord.models.user.User
 import com.discord.utilities.SnowflakeUtils
+import com.discord.utilities.images.DataSaver
 import com.discord.utilities.images.MGImages
 import com.discord.utilities.feature.FeatureFlags
 import com.facebook.imagepipeline.request.ImageRequestBuilder
@@ -155,7 +156,7 @@ object IconUtils  {
     ): String {
         val params = ArrayList<String>(3)
         if (size != null && size > 0) params += "size=${proxySizePx(size)}"
-        if (extension == WEBP_IMAGE_EXTENSION && allowAnimation && imageHash != null && isImageHashAnimated(imageHash)) {
+        if (extension == WEBP_IMAGE_EXTENSION && allowAnimation && !DataSaver.active() && imageHash != null && isImageHashAnimated(imageHash)) {
             params += "animated=true"
         }
         extra?.let { params += it }
@@ -186,10 +187,11 @@ object IconUtils  {
      *
      * [allowAnimation] is supplied by the caller from the user's animation preference
      * (`StoreUserSettings.observeIsAnimatedEmojisEnabled`, which already folds in reduced motion).
-     * An animated hash only becomes a GIF when the user allows animation.
+     * An animated hash only becomes a GIF when the user allows animation, and data saving mode
+     * keeps every one still.
      */
     fun getImageExtension(imageHash: String, allowAnimation: Boolean): String = when {
-        !allowAnimation || !isImageHashAnimated(imageHash) -> staticImageExtension
+        !allowAnimation || DataSaver.active() || !isImageHashAnimated(imageHash) -> staticImageExtension
         staticImageExtension == WEBP_IMAGE_EXTENSION -> WEBP_IMAGE_EXTENSION
         else -> ANIMATED_IMAGE_EXTENSION
     }

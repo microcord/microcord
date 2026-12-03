@@ -38,6 +38,10 @@ object FeatureFlags {
     fun quickMessageActionsEnabled() = enabled(ClientSettings.quickMessageActions)
     fun mediaMosaicEnabled() = enabled(ClientSettings.mediaMosaic)
     fun setMediaMosaicEnabled(enabled: Boolean) = setEnabled(ClientSettings.mediaMosaic, enabled)
+    fun dataSaverEnabled() = enabled(ClientSettings.dataSaver)
+    fun setDataSaverEnabled(enabled: Boolean) = setEnabled(ClientSettings.dataSaver, enabled)
+    fun dataSaverMeteredOnly() = enabled(ClientSettings.dataSaverMeteredOnly)
+    fun setDataSaverMeteredOnly(enabled: Boolean) = setEnabled(ClientSettings.dataSaverMeteredOnly, enabled)
     fun skipDeleteConfirmationEnabled() = enabled(ClientSettings.skipDeleteConfirmation)
     fun setSkipDeleteConfirmationEnabled(enabled: Boolean) =
         setEnabled(ClientSettings.skipDeleteConfirmation, enabled)

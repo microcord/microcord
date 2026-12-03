@@ -47,9 +47,9 @@ class WidgetSettingsAccessibility : AppFragment(R.layout.widget_settings_accessi
                 return Observable.combineLatest(
                     StoreStream.getAccessibility().observeReducedMotionEnabled(),
                     StoreStream.getAccessibility().observeDisplayNameStylesEnabled(),
-                    settings.observeIsAnimatedEmojisEnabled(false),
-                    settings.observeIsAutoPlayGifsEnabled(false),
-                    settings.observeStickerAnimationSettings(false),
+                    settings.observeIsAnimatedEmojisEnabled(false, useDataSaver = false),
+                    settings.observeIsAutoPlayGifsEnabled(false, useDataSaver = false),
+                    settings.observeStickerAnimationSettings(false, useDataSaver = false),
                 ) { reducedMotion, displayNameStyles, animatedEmoji, autoPlayGifs, stickerAnimation ->
                     Model(reducedMotion, displayNameStyles, animatedEmoji, autoPlayGifs, stickerAnimation)
                 }

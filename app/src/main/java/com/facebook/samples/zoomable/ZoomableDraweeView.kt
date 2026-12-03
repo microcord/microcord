@@ -19,6 +19,11 @@ class ZoomableDraweeView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : VitoImageView(context, attrs, defStyleAttr) {
     var onZoomChanged: ((Boolean) -> Unit)? = null
+
+    init {
+        dataSaverExempt = true
+    }
+
     private val controller = ZoomableController(this)
     private var tapListener: GestureDetector.SimpleOnGestureListener? = null
     private var lastPanX = 0f

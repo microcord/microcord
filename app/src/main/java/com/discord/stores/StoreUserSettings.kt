@@ -12,6 +12,7 @@ import com.discord.models.domain.ModelGuildFolder
 import com.discord.models.domain.ModelUserSettings
 import com.discord.restapi.RestAPIInterface
 import com.discord.utilities.cache.SharedPreferencesProvider
+import com.discord.utilities.images.DataSaver
 import com.discord.utilities.persister.Persister
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.computationLatest
@@ -111,9 +112,9 @@ class StoreUserSettings(
     fun getContactSyncUpsellShown() = contactSyncUpsellShown
     fun getCustomStatus() = customStatus
     fun getIsAttachmentMediaInline() = preferences.getBoolean(KEY_INLINE_ATTACHMENT_MEDIA, true)
-    fun getIsAnimatedEmojisEnabled() = allowAnimatedEmojisPublisher.get()
+    fun getIsAnimatedEmojisEnabled() = allowAnimatedEmojisPublisher.get() && !DataSaver.active()
     fun getIsAutoImageCompressionEnabled() = preferences.getBoolean(KEY_IMAGE_COMPRESSION, false)
-    fun getIsAutoPlayGifsEnabled() = autoPlayGifsPublisher.get()
+    fun getIsAutoPlayGifsEnabled() = autoPlayGifsPublisher.get() && !DataSaver.active()
     fun getIsChromeCustomTabsEnabled() = preferences.getBoolean(KEY_CHROME_CUSTOM_TABS, true)
     fun getIsDeveloperMode() = preferences.getBoolean(KEY_DEVELOPER_MODE, false)
     fun getIsEmbedMediaInlined() = preferences.getBoolean(KEY_INLINE_EMBED_MEDIA, true)
@@ -151,12 +152,12 @@ class StoreUserSettings(
         allowAccessibilityDetectionPublisher.getObservable().distinctUntilChanged()
 
     @JvmOverloads
-    fun observeIsAnimatedEmojisEnabled(useReducedMotion: Boolean = true): Observable<Boolean> =
-        reducedMotionAware(allowAnimatedEmojisPublisher.getObservable(), useReducedMotion) { enabled, reduced -> enabled && !reduced }
+    fun observeIsAnimatedEmojisEnabled(useReducedMotion: Boolean = true, useDataSaver: Boolean = true): Observable<Boolean> =
+        reducedMotionAware(allowAnimatedEmojisPublisher.getObservable(), useReducedMotion, useDataSaver) { enabled, reduced -> enabled && !reduced }
 
     @JvmOverloads
-    fun observeIsAutoPlayGifsEnabled(useReducedMotion: Boolean = true): Observable<Boolean> =
-        reducedMotionAware(autoPlayGifsPublisher.getObservable(), useReducedMotion) { enabled, reduced -> enabled && !reduced }
+    fun observeIsAutoPlayGifsEnabled(useReducedMotion: Boolean = true, useDataSaver: Boolean = true): Observable<Boolean> =
+        reducedMotionAware(autoPlayGifsPublisher.getObservable(), useReducedMotion, useDataSaver) { enabled, reduced -> enabled && !reduced }
 
     fun observeIsDefaultGuildsRestricted(): Observable<Boolean> =
         defaultGuildsRestrictedSubject.computationLatest().distinctUntilChanged()
@@ -176,11 +177,12 @@ class StoreUserSettings(
     /**
      * Reduced motion only downgrades "always animate" to "animate on interaction"; it never forces
      * "never animate". A user who explicitly chose to never animate keeps that, and a user who
-     * chose on-interaction is already respecting the accessibility preference.
+     * chose on-interaction is already respecting the accessibility preference. Data saving mode
+     * counts as reduced motion, so a sticker only downloads its animation when tapped.
      */
     @JvmOverloads
-    fun observeStickerAnimationSettings(useReducedMotion: Boolean = true): Observable<Int> =
-        reducedMotionAware(stickerAnimationSettingsPublisher.getObservable(), useReducedMotion) { setting, reduced ->
+    fun observeStickerAnimationSettings(useReducedMotion: Boolean = true, useDataSaver: Boolean = true): Observable<Int> =
+        reducedMotionAware(stickerAnimationSettingsPublisher.getObservable(), useReducedMotion, useDataSaver) { setting, reduced ->
             if (reduced && setting == ModelUserSettings.STICKER_ANIMATION_ALWAYS_ANIMATE) {
                 ModelUserSettings.STICKER_ANIMATION_ANIMATE_ON_INTERACTION
             } else {
@@ -492,14 +494,20 @@ class StoreUserSettings(
         if (preferences.getBoolean(key, !value) != value) preferences.edit { putBoolean(key, value) }
     }
 
+    /**
+     * Data saving mode keeps animations still the way reduced motion does, also for callers that
+     * leave reduced motion out; only the settings screen, which shows the stored choice, skips it.
+     */
     private fun <T, R> reducedMotionAware(
         source: Observable<T>,
         enabled: Boolean,
+        useDataSaver: Boolean,
         combine: (T, Boolean) -> R,
-    ): Observable<R> = if (enabled) {
-        Observable.combineLatest(source, accessibilityStore.observeReducedMotionEnabled(), combine).distinctUntilChanged()
-    } else {
-        source.map { combine(it, false) }.distinctUntilChanged()
+    ): Observable<R> {
+        val reducedMotion = if (enabled) accessibilityStore.observeReducedMotionEnabled() else Observable.just(false)
+        val dataSaver = if (useDataSaver) DataSaver.activeChanges else Observable.just(false)
+        return Observable.combineLatest(source, reducedMotion, dataSaver) { value, reduced, saving -> combine(value, reduced || saving) }
+            .distinctUntilChanged()
     }
 
     companion object {

@@ -17,6 +17,7 @@ import com.discord.player.AppMediaPlayer
 import com.discord.player.MediaSource
 import com.discord.player.MediaType
 import com.discord.utilities.embed.EmbedResourceUtils
+import com.discord.utilities.images.DataSaver
 import com.discord.utilities.images.MGImages
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.ui
@@ -158,6 +159,19 @@ class InlineMediaView @JvmOverloads constructor(
         resetViews(params)
         subscriptions.unsubscribe()
         clearPlayer()
+        val heldUrl = params.previewImage?.url
+        binding.inlineMediaDataSaver.visibility = View.GONE
+        // A cached preview is free to show, and a video only downloads once played; a GIFV would
+        // start downloading its video straight away.
+        val cachedPreview = if (params.embedType == EmbedType.GIFV || heldUrl == null) emptyList() else {
+            params.targetWidth?.let { width -> params.targetHeight?.let { height ->
+                EmbedResourceUtils.getPreviewUrls(heldUrl, width, height, shouldAutoPlay(params))
+            } }.orEmpty()
+        }
+        if (DataSaver.holds(heldUrl, cachedPreview)) {
+            holdForDataSaver(params, heldUrl!!)
+            return
+        }
         params.targetWidth?.let { width ->
             params.targetHeight?.let { height ->
                 if (layoutParams.width != width || layoutParams.height != height) {
@@ -199,6 +213,27 @@ class InlineMediaView @JvmOverloads constructor(
         }
     }
 
+    /** Data saving mode: the size and ThumbHash only, until a tap loads the real media in place. */
+    private fun holdForDataSaver(params: ViewParams, url: String) {
+        params.targetWidth?.let { width ->
+            params.targetHeight?.let { height ->
+                if (layoutParams.width != width || layoutParams.height != height) {
+                    layoutParams.width = width
+                    layoutParams.height = height
+                    requestLayout()
+                }
+            }
+        }
+        binding.inlineMediaImagePreview.showThumbHashOnly(params.previewImage?.placeholder)
+        binding.inlineMediaPlayButton.visibility = View.GONE
+        binding.inlineMediaGifIndicator.visibility = View.GONE
+        binding.inlineMediaDataSaver.visibility = View.VISIBLE
+        binding.inlineMediaDataSaver.setOnClickListener {
+            DataSaver.reveal(url)
+            render(params)
+        }
+    }
+
     private fun createPlayer(params: ViewParams): AppMediaPlayer {
         appMediaPlayer?.let { return it }
         subscriptions = CompositeSubscription()
@@ -233,6 +268,7 @@ class InlineMediaView @JvmOverloads constructor(
         longClickListener = l
         binding.inlineMediaPlayButton.setOnLongClickListener(l)
         binding.inlineMediaVolumeToggle.setOnLongClickListener(l)
+        binding.inlineMediaDataSaver.setOnLongClickListener(l)
         playerView?.setOnLongClickListener(l)
     }
 

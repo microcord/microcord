@@ -5,6 +5,7 @@ import android.os.Parcel
 import android.os.Parcelable
 import com.discord.api.emoji.GuildEmoji
 import com.discord.utilities.feature.FeatureFlags
+import com.discord.utilities.images.DataSaver
 import com.discord.utilities.icon.IconUtils
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
@@ -243,7 +244,7 @@ open class ModelEmojiCustom : Emoji {
         fun getImageUri(id: Long, animated: Boolean, imageSize: Int): String = String.format(
             emojiUriFormat,
             id,
-            if (animated) IconUtils.ANIMATED_IMAGE_EXTENSION else IconUtils.staticImageExtension,
+            if (animated && !DataSaver.active()) IconUtils.ANIMATED_IMAGE_EXTENSION else IconUtils.staticImageExtension,
             imageSize,
         )
 
