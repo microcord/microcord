@@ -236,7 +236,7 @@ class WidgetChatListAdapterItemForwardedMessage(
 
         binding.forwardedMessageRows.addView(accessoryText().apply {
             val size = Formatter.formatFileSize(context, attachment.size)
-            text = "${attachment.filename}  •  $size"
+            text = "${attachment.filename}\n$size"
             contentDescription = "${attachment.filename}, $size"
             setCompoundDrawablesWithIntrinsicBounds(
                 EmbedResourceUtils.getFileDrawable(attachment.filename),
@@ -244,6 +244,9 @@ class WidgetChatListAdapterItemForwardedMessage(
                 R.drawable.ic_file_download_grey_24dp,
                 0,
             )
+            // The glyph sits flush against the name otherwise.
+            compoundDrawablePadding = dp(FILE_ICON_SPACING_DP)
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setOnClickListener {
                 val started = parentAdapter.eventHandler.onQuickDownloadClicked(
                     Uri.parse(attachment.url),
@@ -433,6 +436,7 @@ class WidgetChatListAdapterItemForwardedMessage(
         const val ACCESSORY_INSET_DP = 12
         const val COMPONENT_INSET_DP = 12
         const val ACCESSORY_SPACING_DP = 8
+        const val FILE_ICON_SPACING_DP = 12
         const val STICKER_SIZE_DP = 160
     }
 }
