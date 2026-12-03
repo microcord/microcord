@@ -127,6 +127,8 @@ class WidgetUserSheet : AppBottomSheet() {
             friendToken = args.getString(ARG_FRIEND_TOKEN),
             isVoiceContext = args.getBoolean(ARG_IS_VOICE_CONTEXT),
             streamPreviewClickBehavior = streamPreviewClickBehavior,
+            // Without it the mute, deafen and volume controls do nothing.
+            storeMediaSettings = StoreStream.getMediaSettings(),
         )
     }
 
@@ -1274,7 +1276,7 @@ class WidgetUserSheet : AppBottomSheet() {
     private fun bindVoiceSettings() = binding.userSheetProfileVoiceSettingsView.apply {
         setOnMuteChecked(viewModel::toggleMute)
         setOnDeafenChecked(viewModel::toggleDeafen)
-        setOnVolumeChange { volume, _ -> viewModel.setUserOutputVolume(volume) }
+        setOnVolumeChange { volume, fromUser -> if (fromUser) viewModel.setUserOutputVolume(volume) }
     }
 
     private fun markAccessibilityHeadings() {

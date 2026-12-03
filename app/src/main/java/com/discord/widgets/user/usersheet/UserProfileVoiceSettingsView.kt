@@ -5,10 +5,8 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.discord.R
-import com.discord.views.calls.VolumeSliderView
-import com.google.android.material.switchmaterial.SwitchMaterial
+import com.discord.databinding.UserProfileVoiceSettingsViewBinding
 import kotlin.math.roundToInt
 
 class UserProfileVoiceSettingsView(context: Context, attrs: AttributeSet) : LinearLayout(context, attrs) {
@@ -18,39 +16,36 @@ class UserProfileVoiceSettingsView(context: Context, attrs: AttributeSet) : Line
         val outputVolume: Float?,
     )
 
-    private val deafen: SwitchMaterial
-    private val mute: SwitchMaterial
-    private val volumeLabel: TextView
-    private val volumeSlider: VolumeSliderView
+    private val binding = UserProfileVoiceSettingsViewBinding.inflate(LayoutInflater.from(context), this, true)
 
-    init {
-        LayoutInflater.from(context).inflate(R.layout.user_profile_voice_settings_view, this)
-        deafen = requireNotNull(findViewById(R.id.user_sheet_deafen))
-        mute = requireNotNull(findViewById(R.id.user_sheet_muted))
-        volumeLabel = requireNotNull(findViewById(R.id.user_sheet_volume_label))
-        volumeSlider = requireNotNull(findViewById(R.id.user_sheet_volume_slider))
-    }
+    /**
+     * Set while [updateView] applies state, so the switches do not report it back as a tap: a state
+     * emitted just before a tap would otherwise toggle the mute straight back.
+     */
+    private var applyingState = false
 
     fun setOnMuteChecked(callback: (Boolean) -> Unit) {
-        mute.setOnCheckedChangeListener { _, checked -> callback(checked) }
+        binding.userSheetMuted.setOnCheckedChangeListener { _, checked -> if (!applyingState) callback(checked) }
     }
 
     fun setOnDeafenChecked(callback: (Boolean) -> Unit) {
-        deafen.setOnCheckedChangeListener { _, checked -> callback(checked) }
+        binding.userSheetDeafen.setOnCheckedChangeListener { _, checked -> if (!applyingState) callback(checked) }
     }
 
     fun setOnVolumeChange(callback: (Float, Boolean) -> Unit) {
-        volumeSlider.setOnVolumeChange(callback)
+        binding.userSheetVolumeSlider.setOnVolumeChange(callback)
     }
 
     fun updateView(state: ViewState) {
+        applyingState = true
         val volumeVisible = state.outputVolume != null
-        volumeLabel.visibility = if (volumeVisible) View.VISIBLE else View.GONE
-        volumeSlider.visibility = if (volumeVisible) View.VISIBLE else View.GONE
-        mute.isChecked = state.isMuted
-        deafen.visibility = if (state.isDeafened == null) View.GONE else View.VISIBLE
-        deafen.isChecked = state.isDeafened ?: false
-        volumeSlider.findViewById<android.widget.SeekBar>(R.id.volume_slider_seek_bar).progress =
+        binding.userSheetVolumeLabel.visibility = if (volumeVisible) View.VISIBLE else View.GONE
+        binding.userSheetVolumeSlider.visibility = if (volumeVisible) View.VISIBLE else View.GONE
+        binding.userSheetMuted.isChecked = state.isMuted
+        binding.userSheetDeafen.visibility = if (state.isDeafened == null) View.GONE else View.VISIBLE
+        binding.userSheetDeafen.isChecked = state.isDeafened ?: false
+        binding.userSheetVolumeSlider.findViewById<android.widget.SeekBar>(R.id.volume_slider_seek_bar).progress =
             state.outputVolume?.roundToInt() ?: 0
+        applyingState = false
     }
 }
