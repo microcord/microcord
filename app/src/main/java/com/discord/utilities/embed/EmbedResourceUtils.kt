@@ -13,6 +13,7 @@ import com.discord.api.message.embed.EmbedType
 import com.discord.api.message.embed.EmbedVideo
 import com.discord.api.message.embed.MessageEmbed
 import com.discord.embed.RenderableEmbedMedia
+import com.discord.panels.OverlappingPanelsLayout
 import com.discord.utilities.dimen.dpToPixels
 import com.discord.utilities.string.STATIC_IMAGE_EXTENSION
 import java.util.Locale
@@ -176,19 +177,39 @@ object EmbedResourceUtils {
      * How wide media may be drawn: the chat column, capped at the largest size the CDN serves.
      *
      * The reference measures the column with `DisplayUtils.getScreenSize`, which this project does
-     * not have; the display metrics of the passed context are equivalent for a full-width activity
-     * and differ only in multi-window, where the metrics are the more accurate of the two.
+     * not have; the configuration's window width is equivalent for a full-width activity and right
+     * in multi-window and freeform windows too.
      *
      * Manticord divergence: also capped at [MAX_MEDIA_WIDTH_DP], the desktop client's limit, so a
      * tablet or a wide window does not blow media up to the whole width. A portrait phone is
      * narrower than that and is unaffected.
+     *
+     * Docked (a tablet), the chat is only the column between the channel list and the member list,
+     * which may be hidden; the laid-out chat list's width, [chatListWidthPx], is used once known.
      */
+    /**
+     * The laid-out chat list's width, kept by `WidgetChatList`. Rows outlive their activity (the
+     * adapter is retained), so their context cannot find the list.
+     *
+     * ponytail: one value for the process; per-list widths if two chat lists are ever shown at once.
+     */
+    var chatListWidthPx = 0
+
     fun computeMaximumImageWidthPx(context: Context): Int {
         val resources = context.resources
         val gutters = resources.getDimensionPixelSize(R.dimen.uikit_guideline_chat) +
             resources.getDimensionPixelSize(R.dimen.chat_cell_horizontal_spacing_total)
-        val desktopCap = (MAX_MEDIA_WIDTH_DP * resources.displayMetrics.density).toInt()
-        return minOf(MAX_IMAGE_SIZE, resources.displayMetrics.widthPixels - gutters, desktopCap)
+        val density = resources.displayMetrics.density
+        val desktopCap = (MAX_MEDIA_WIDTH_DP * density).toInt()
+        if (chatListWidthPx > 0) return minOf(MAX_IMAGE_SIZE, chatListWidthPx - gutters, desktopCap)
+        // Rows are first bound while the list is measured, before it has a width: guess the column
+        // from the panels a docked layout starts with.
+        val startPanel = if (OverlappingPanelsLayout.isDocked(resources)) resources.getDimensionPixelSize(R.dimen.nav_panel_width) else 0
+        val endPanel = if (OverlappingPanelsLayout.isDockedEndPanelShownAtStart(resources)) resources.getDimensionPixelSize(R.dimen.right_panel_width) else 0
+        // The window's width: in a freeform window (WSA, desktop mode) the display metrics are the
+        // whole display's, which let media outgrow the window.
+        val windowWidth = (resources.configuration.screenWidthDp * density).toInt()
+        return minOf(MAX_IMAGE_SIZE, windowWidth - gutters - startPanel - endPanel, desktopCap)
     }
 
     private const val MAX_MEDIA_WIDTH_DP = 550

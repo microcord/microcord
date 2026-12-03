@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.panels.OverlappingPanelsLayout
+import com.discord.utilities.embed.EmbedResourceUtils
 import com.discord.stores.StoreStream
 import com.discord.widgets.chat.list.entries.AttachmentEntry
 import com.discord.widgets.chat.list.entries.MediaMosaicEntry
@@ -81,6 +82,15 @@ class WidgetChatList : AppFragment(R.layout.widget_chat_list), WidgetChatListAct
         if (existing == null) createAdapter(list) else configureExistingAdapter(existing, list)
         sizeRowPools(list)
         attachSwipeToReply(list)
+        // Media is sized to the list's width. A resized window (WSA, desktop) is not recreated unless
+        // it crosses a resource bucket, and a docked member list narrows the list too, so rows bound
+        // at another width are rebound to size their media again.
+        list.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            if (right - left != EmbedResourceUtils.chatListWidthPx) {
+                EmbedResourceUtils.chatListWidthPx = right - left
+                list.post { list.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) } }
+            }
+        }
         // The picker is shown from a chat row, so its result lands here rather than in the row.
         WidgetForumPostTagsSheet.registerForResult(this) { tags ->
             val draft = StoreStream.getThreadDraft()

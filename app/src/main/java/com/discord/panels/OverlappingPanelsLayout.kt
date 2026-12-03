@@ -103,7 +103,7 @@ open class OverlappingPanelsLayout @JvmOverloads constructor(
      * there is nothing to swipe. Read once: the main activity is recreated when its size changes.
      */
     val isDocked = isDocked(resources)
-    private var dockedEndPanelShown = resources.configuration.screenWidthDp >= DOCKED_END_PANEL_MIN_WIDTH_DP
+    private var dockedEndPanelShown = isDockedEndPanelShownAtStart(resources)
 
     private enum class SwipeDirection { LEFT, RIGHT }
 
@@ -547,6 +547,10 @@ open class OverlappingPanelsLayout @JvmOverloads constructor(
         private const val DOCKED_CONTENT_MAX_WIDTH_DP = 840
 
         fun isDocked(resources: Resources) = resources.configuration.screenWidthDp >= DOCKED_MIN_WIDTH_DP
+
+        /** Docked, whether the member list starts open; narrower windows start with it hidden. */
+        fun isDockedEndPanelShownAtStart(resources: Resources) =
+            isDocked(resources) && resources.configuration.screenWidthDp >= DOCKED_END_PANEL_MIN_WIDTH_DP
 
         /**
          * Docked, a screen that is not the chat (settings, friends, mentions) keeps a readable width,
