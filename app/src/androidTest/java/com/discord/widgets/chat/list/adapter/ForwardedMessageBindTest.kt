@@ -22,6 +22,7 @@ import com.discord.databinding.WidgetChatListAdapterItemEmbedBinding
 import com.discord.databinding.WidgetChatListAdapterItemForwardedMessageBinding
 import com.discord.utilities.cache.SharedPreferencesProvider
 import com.discord.models.message.Message
+import com.discord.plugins.PluginUiRegistry
 import com.discord.models.botuikit.ContainerMessageComponent
 import com.discord.models.botuikit.TextDisplayMessageComponent
 import com.discord.widgets.chat.list.entries.BotUiComponentEntry
@@ -29,6 +30,7 @@ import com.discord.widgets.chat.list.entries.ChatListEntry
 import com.discord.widgets.chat.list.entries.EmbedEntry
 import com.discord.widgets.chat.list.entries.ForwardedMessageEntry
 import com.google.android.material.card.MaterialCardView
+import dev.mantikafasi.manticord.plugins.api.pluginMessageDecorator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -40,6 +42,46 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ForwardedMessageBindTest {
+    @Test
+    fun forwardedTextCanBeDecoratedAndRestoredUsingTheDestinationMessageId() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme_Dark)
+            val recycler = RecyclerView(context).apply { layoutManager = LinearLayoutManager(context) }
+            var menuTarget: Message? = null
+            val adapter = WidgetChatListAdapter(recycler, permissions, fragmentManager(), object : WidgetChatListAdapter.EventHandler {
+                override fun onMessageLongClicked(message: Message, formattedMessage: CharSequence, isThreadStarterMessage: Boolean) {
+                    menuTarget = message
+                }
+            })
+            val parent = Message(id = 1L, channelId = 10L, type = 0)
+            val snapshot = Message(id = 2L, channelId = 20L, type = 0, content = "Bonjour")
+            val entry = ForwardedMessageEntry(parent, 0, ForwardedMessageEntry.State.CONTENT, snapshot)
+            adapter.data = data(entry)
+            val holder = adapter.onCreateViewHolder(recycler, ChatListEntry.FORWARDED_MESSAGE)
+            val content = WidgetChatListAdapterItemForwardedMessageBinding.bind(holder.itemView).forwardedMessageContent
+            val registration = PluginUiRegistry.registerMessageDecorator("fixture", pluginMessageDecorator("translate", { views, message ->
+                if (message.messageId == parent.id && message.channelId == parent.channelId && message.content == "Bonjour") {
+                    views.content.text = "Hello"
+                }
+            }))
+            try {
+                holder.onBindViewHolder(0)
+                assertEquals("Hello", content.text.toString())
+                assertTrue(holder.itemView.performLongClick())
+                assertSame(parent, menuTarget)
+                adapter.data = data(entry.copy(parentMessage = parent.copy(id = 3L)))
+                holder.onBindViewHolder(0)
+                assertTrue(content.text.toString().contains("Bonjour"))
+            } finally {
+                registration.unregister()
+            }
+            adapter.data = data(entry)
+            holder.onBindViewHolder(0)
+            assertTrue(content.text.toString().contains("Bonjour"))
+        }
+    }
+
     @Test
     fun embedGalleryKeepsAllTilesAndSelectionAndClearsRecycledImages() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

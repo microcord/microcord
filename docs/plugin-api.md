@@ -451,6 +451,9 @@ scope.ui.registerMessageDecorator(
 
 The chat list rebinds after a plugin keeps a deleted message, so its decoration shows at once.
 Call `scope.ui.refreshMessages()` to rebind visible rows after other plugin state they read changes.
+On a forwarded text card, decorators receive the snapshot text in `message.content` and
+the card's text view in `views.content`. The message and channel IDs identify the forwarded
+copy, matching the IDs from its message menu. The source message may be inaccessible.
 
 ### Slash Commands
 

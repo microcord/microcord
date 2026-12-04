@@ -21,6 +21,7 @@ import com.discord.api.message.attachment.MessageAttachment
 import com.discord.api.message.attachment.MessageAttachmentType
 import com.discord.databinding.WidgetChatListAdapterItemForwardedMessageBinding
 import com.discord.models.botuikit.ContainerMessageComponent
+import com.discord.plugins.PluginMessageHost
 import com.discord.stores.StoreStream
 import com.discord.utilities.SnowflakeUtils
 import com.discord.utilities.channel.ChannelSelector
@@ -50,11 +51,20 @@ import com.discord.widgets.chat.list.entries.ForwardedSourcePrivacy
 import com.discord.widgets.chat.list.entries.StickerEntry
 import com.discord.widgets.botuikit.views.ComponentActionListener
 import com.discord.widgets.media.WidgetMedia
+import dev.mantikafasi.manticord.plugins.api.PluginMessageViews
+import dev.mantikafasi.manticord.plugins.api.pluginMessageContext
 
 class WidgetChatListAdapterItemForwardedMessage(
     private val parentAdapter: WidgetChatListAdapter,
 ) : WidgetChatListItem(R.layout.widget_chat_list_adapter_item_forwarded_message, parentAdapter), FragmentLifecycleListener {
     private val binding = WidgetChatListAdapterItemForwardedMessageBinding.bind(itemView)
+    private val pluginHost = PluginMessageHost()
+    private val pluginViews = object : PluginMessageViews {
+        override val root get() = binding.forwardedMessageCard
+        override val content get() = binding.forwardedMessageContent
+        override val author = null
+        override val timestamp = null
+    }
     private val mediaViews = ArrayList<InlineMediaView>()
     private val voiceMessageViews = ArrayList<VoiceMessageView>()
     private val audioPlayerViews = ArrayList<AudioAttachmentPlayerView>()
@@ -65,6 +75,7 @@ class WidgetChatListAdapterItemForwardedMessage(
     override fun onConfigure(position: Int, data: ChatListEntry) {
         super.onConfigure(position, data)
         val entry = data as ForwardedMessageEntry
+        pluginHost.restoreDecorations()
         configureCellHighlight(
             entry.parentMessage,
             binding.chatListAdapterItemHighlightedBg,
@@ -107,6 +118,10 @@ class WidgetChatListAdapterItemForwardedMessage(
             contentDescription = question?.let { context.getString(R.string.forwarded_message_poll_a11y, it) }
         }
         bindSource(entry)
+        binding.root.setOnLongClickListener {
+            parentAdapter.eventHandler.onMessageLongClicked(entry.parentMessage, binding.forwardedMessageContent.text, false)
+            true
+        }
         binding.root.contentDescription = when (entry.state) {
             ForwardedMessageEntry.State.LOADING -> itemView.context.getString(R.string.forwarded_message_loading)
             ForwardedMessageEntry.State.CONTENT -> null
@@ -144,6 +159,16 @@ class WidgetChatListAdapterItemForwardedMessage(
         )
         binding.forwardedMessageContent.visibility = if (rendered.isEmpty()) View.GONE else View.VISIBLE
         binding.forwardedMessageContent.setDraweeSpanStringBuilder(rendered)
+        // The menu and plugin caches address this copy in the destination channel.
+        val parent = entry.parentMessage
+        pluginHost.decorate(pluginViews, pluginMessageContext(
+            messageId = parent.id,
+            channelId = parent.channelId,
+            guildId = parent.guildId,
+            authorId = parent.author?.id,
+            content = message.content.orEmpty(),
+            isAuthorBot = parent.author?.bot == true,
+        ))
     }
 
     private fun renderContext(message: Message): MessageRenderContext {

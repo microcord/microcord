@@ -141,6 +141,9 @@ coverage and passing builds do not establish complete behavioral parity.
 - Component link-preview embeds (`type: components`) reuse the Components V2 renderer for
   containers, markdown, separators, sections, media and read-only link buttons; a focused
   deserialization-to-row fixture passed before the in-place device install.
+- Forwarded text cards expose their snapshot text to message decorators using the destination
+  message and channel IDs. Translate 1.2 uses the same snapshot for Translate Message and
+  restores the formatted card on Show Original.
 - Emoji, sticker and GIF grids reflow to the measured pane width when tablet members toggle.
   GIFs retain their aspect ratio. Focused JVM tests cover narrow panes and column spacing.
   A visual check of narrow tablet layouts remains open.
