@@ -144,6 +144,9 @@ coverage and passing builds do not establish complete behavioral parity.
 - Emoji, sticker and GIF grids reflow to the measured pane width when tablet members toggle.
   GIFs retain their aspect ratio. Focused JVM tests cover narrow panes and column spacing.
   A visual check of narrow tablet layouts remains open.
+- The attachment grid shows the video duration or the localized video label. The badge sits
+  3dp from the bottom-end corner, with a leading play icon and white text on translucent
+  black. Both badges use the same 10sp text size. Tapping selects and holding previews.
 - Profile crops decode GIF and animated WebP through Fresco and encode animated GIF
   with `io.github.waynejo:androidndkgif:1.0.1` from Maven Central. Outputs use the
   existing `image_provider/` FileProvider root and retain `image/gif` upload MIME.

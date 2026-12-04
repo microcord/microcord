@@ -59,6 +59,7 @@ import com.discord.stores.StoreStream
 import com.discord.utilities.analytics.AnalyticsTracker
 import com.discord.utilities.attachments.AttachmentLimits.MAX_UPLOAD_COUNT
 import com.discord.utilities.permissions.PermissionUtils
+import com.discord.utilities.time.TimeUtils
 import com.discord.widgets.chat.input.attachments.AttachmentBottomSheet
 import com.discord.widgets.chat.input.attachments.PhotoEditorDialog
 import com.discord.widgets.chat.input.emoji.EmojiPickerListener
@@ -637,6 +638,7 @@ class WidgetChatInputAttachments(
         private var nameColumn = 0
         private var typeColumn = 0
         private var sizeColumn = 0
+        private var durationColumn = -1
 
         /** Tile thumbnails by media id, so scrolling back does not decode them again. */
         private val thumbnails = object : LruCache<Long, Bitmap>((Runtime.getRuntime().maxMemory() / 8 / 1024).toInt()) {
@@ -660,7 +662,9 @@ class WidgetChatInputAttachments(
 
         override fun getItemCount() = cursor?.count ?: 0
 
-        override fun getItemId(position: Int) = item(position)?.id ?: RecyclerView.NO_ID
+        private fun row(position: Int): Cursor? = cursor?.takeIf { it.moveToPosition(position) }
+
+        override fun getItemId(position: Int) = row(position)?.getLong(idColumn) ?: RecyclerView.NO_ID
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val binding = WidgetChatInputGridImageBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -672,7 +676,13 @@ class WidgetChatInputAttachments(
             return Holder(binding)
         }
 
-        override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(item(position), position)
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val row = row(position)
+            val durationMs = if (row != null && durationColumn >= 0 && !row.isNull(durationColumn)) {
+                row.getLong(durationColumn)
+            } else 0L
+            holder.bind(row?.let(::item), position, durationMs)
+        }
 
         override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
             val selectionEvent = payloads.filterIsInstance<SelectionCoordinator.SelectionEvent<*>>().firstOrNull()
@@ -695,18 +705,20 @@ class WidgetChatInputAttachments(
                     nameColumn = result.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
                     typeColumn = result.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
                     sizeColumn = result.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
+                    durationColumn = result.getColumnIndex(MediaStore.Video.VideoColumns.DURATION)
                     notifyDataSetChanged()
                 }
             }.startQuery(
                 0,
                 null,
                 MediaStore.Files.getContentUri("external"),
-                arrayOf(
-                    MediaStore.Files.FileColumns._ID,
-                    MediaStore.Files.FileColumns.DISPLAY_NAME,
-                    MediaStore.Files.FileColumns.MEDIA_TYPE,
-                    MediaStore.Files.FileColumns.SIZE,
-                ),
+                buildList {
+                    add(MediaStore.Files.FileColumns._ID)
+                    add(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                    add(MediaStore.Files.FileColumns.MEDIA_TYPE)
+                    add(MediaStore.Files.FileColumns.SIZE)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Video.VideoColumns.DURATION)
+                }.toTypedArray(),
                 "${MediaStore.Files.FileColumns.MEDIA_TYPE}=? OR ${MediaStore.Files.FileColumns.MEDIA_TYPE}=?",
                 arrayOf(
                     MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
@@ -716,9 +728,7 @@ class WidgetChatInputAttachments(
             )
         }
 
-        private fun item(position: Int): Attachment<Any>? {
-            val cursor = cursor ?: return null
-            if (!cursor.moveToPosition(position)) return null
+        private fun item(cursor: Cursor): Attachment<Any> {
             val id = cursor.getLong(idColumn)
             val mediaType = cursor.getInt(typeColumn)
             val base = if (mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) {
@@ -735,7 +745,7 @@ class WidgetChatInputAttachments(
         }
 
         /** From the query itself: opening each file to stat it on the draw pass is what made scrolling stutter. */
-        fun size(position: Int): Long? = cursor?.takeIf { it.moveToPosition(position) }
+        fun size(position: Int): Long? = row(position)
             ?.takeUnless { it.isNull(sizeColumn) }?.getLong(sizeColumn)
 
         inner class Holder(private val binding: WidgetChatInputGridImageBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -765,13 +775,12 @@ class WidgetChatInputAttachments(
                 }
             }
 
-            fun bind(item: Attachment<Any>?, position: Int) {
+            fun bind(item: Attachment<Any>?, position: Int, durationMs: Long) {
                 recycle()
                 attachment = item
                 setSelected(item != null && selection.isSelected(item, position), animate = false)
                 if (item == null) return
-                binding.itemVideoIndicator.visibility =
-                    if (item.data == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) View.VISIBLE else View.GONE
+                binding.bindMediaType(item.data == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO, durationMs)
                 thumbnails.get(item.id)?.let {
                     binding.contentIv.setImageBitmap(it)
                     return
@@ -1043,7 +1052,7 @@ class WidgetChatInputAttachments(
 
         override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
             val density = parent.resources.displayMetrics.density
-            text.textSize = 10f * parent.resources.displayMetrics.scaledDensity
+            text.textSize = parent.resources.getDimensionPixelSize(R.dimen.attachment_grid_badge_text_size).toFloat()
             repeat(parent.childCount) { childIndex ->
                 val child = parent.getChildAt(childIndex)
                 val position = parent.getChildAdapterPosition(child)
@@ -1103,6 +1112,16 @@ class WidgetChatInputAttachments(
         val R_STRING_PHOTOS = com.lytefast.flexinput.R.string.attachment_photos
         val R_STRING_FILES = com.lytefast.flexinput.R.string.attachment_files
         val R_STRING_CAMERA = com.lytefast.flexinput.R.string.attachment_camera
+    }
+}
+
+internal fun WidgetChatInputGridImageBinding.bindMediaType(isVideo: Boolean, durationMs: Long) {
+    val context = root.context
+    contentIv.contentDescription = context.getString(if (isVideo) R.string.video else R.string.image)
+    itemVideoIndicator.visibility = if (isVideo) View.VISIBLE else View.GONE
+    if (isVideo) {
+        itemVideoIndicator.text = if (durationMs > 0) TimeUtils.toFriendlyStringSimple(durationMs)
+            else context.getString(R.string.video)
     }
 }
 
