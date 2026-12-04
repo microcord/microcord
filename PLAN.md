@@ -150,6 +150,8 @@ coverage and passing builds do not establish complete behavioral parity.
 - The attachment grid shows the video duration or the localized video label. The badge sits
   3dp from the bottom-end corner, with a leading play icon and white text on translucent
   black. Both badges use the same 10sp text size. Tapping selects and holding previews.
+- Emoji search keeps one result per emoji ID across recent and category rows. The picker
+  JVM tests cover Unicode 17 orca alongside same-named guild uploads.
 - Profile crops decode GIF and animated WebP through Fresco and encode animated GIF
   with `io.github.waynejo:androidndkgif:1.0.1` from Maven Central. Outputs use the
   existing `image_provider/` FileProvider root and retain `image/gif` upload MIME.

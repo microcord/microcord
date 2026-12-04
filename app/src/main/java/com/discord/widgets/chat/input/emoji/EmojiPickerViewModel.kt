@@ -228,8 +228,10 @@ class EmojiPickerViewModel(
             // the picker's search silently returns nothing. The reference folds emoji names with
             // `Locale.ROOT` for the same reason (`StoreEmoji.kt:207-217` in the decompile).
             val normalized = query.lowercase(Locale.ROOT)
-            return items.filterIsInstance<Item.EmojiItem>()
+            return items.asSequence().filterIsInstance<Item.EmojiItem>()
                 .filter { item -> item.emoji.names.any { normalized in it.lowercase(Locale.ROOT) } }
+                .distinctBy { it.emoji.getUniqueId() }
+                .toList()
         }
 
         /**

@@ -120,6 +120,26 @@ class EmojiPickerViewModelTest {
     }
 
     @Test
+    fun searchShowsARecentEmojiOnceAndKeepsSameNamedGuildUploads() {
+        val orca = ModelEmojiUnicode(listOf("orca"), "🫍")
+        val uploads = listOf(10L, 20L).associateWith { id ->
+            guild(id, "Guild $id", listOf("orca"))
+        }
+        val custom = uploads.mapValues { (id, guild) -> listOf(ModelEmojiCustom(guild.emojis.single(), id)) }
+        val set = EmojiSet(
+            unicodeEmojis = mapOf(EmojiCategory.NATURE to listOf(orca)),
+            customEmojis = custom,
+            emojiIndex = emptyMap(),
+            recentEmojis = listOf(orca),
+            favoriteEmoji = emptySet(),
+        )
+        val items = EmojiPickerViewModel.buildItems(set, uploads, true, EmojiPickerContextType.Chat)
+
+        val results = EmojiPickerViewModel.filter(items, "orca").filterIsInstance<Item.EmojiItem>()
+        assertEquals(listOf(orca, custom.getValue(10L).single(), custom.getValue(20L).single()), results.map { it.emoji })
+    }
+
+    @Test
     fun favoritesAndFrecentsPrecedeGuildAndUnicodeSections() {
         val favorite = unicodeEmoji("favorite")
         val recent = unicodeEmoji("recent")
