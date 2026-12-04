@@ -4,52 +4,38 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.discord.R
-import com.discord.utilities.recycler.GridColumnSpaceItemDecoration
+import com.discord.widgets.chat.input.expression.ExpressionPickerGridView
 
-class GifLoadingView : RecyclerView {
-    private var isStaggered = false
+class GifLoadingView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = androidx.recyclerview.R.attr.recyclerViewStyle,
+) : ExpressionPickerGridView(context, attrs, defStyleAttr) {
+    private val isStaggered: Boolean
     private val loadingGifAdapter = LoadingGifAdapter()
 
-    constructor(context: Context) : super(context)
-
-    constructor(context: Context, attrs: AttributeSet?) : super(context, attrs) {
-        initialize(attrs)
-    }
-
-    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) :
-        super(context, attrs, defStyleAttr) {
-        initialize(attrs)
-    }
-
-    private fun initialize(attrs: AttributeSet?) {
-        context.obtainStyledAttributes(attrs, R.styleable.GifLoadingView).run {
+    init {
+        isStaggered = context.obtainStyledAttributes(attrs, R.styleable.GifLoadingView).run {
             try {
-                isStaggered = getBoolean(R.styleable.GifLoadingView_glv_is_staggered, false)
+                getBoolean(R.styleable.GifLoadingView_glv_is_staggered, false)
             } finally {
                 recycle()
             }
         }
+        layoutManager = StaggeredGridLayoutManager(1, VERTICAL)
         adapter = loadingGifAdapter
     }
 
-    @JvmOverloads
-    fun updateView(numColumns: Int, numRows: Int = 4) {
-        layoutManager = StaggeredGridLayoutManager(numColumns, StaggeredGridLayoutManager.VERTICAL)
-        addItemDecoration(
-            GridColumnSpaceItemDecoration(
-                (8 * resources.displayMetrics.density).toInt(),
-                numColumns,
-            ),
-        )
-        val count = numRows * numColumns
+    override fun onMeasureColumns(columns: Int) {
+        val count = 4 * columns
+        if (count == loadingGifAdapter.itemCount) return
         val heights = if (isStaggered) {
             buildList {
                 add(96)
                 for (index in 1 until count - 1) {
-                    add(if (index % 2 != 0 || index >= numColumns) 160 else 96)
+                    add(if (index % 2 != 0 || index >= columns) 160 else 96)
                 }
                 add(96)
             }

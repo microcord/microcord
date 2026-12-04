@@ -12,63 +12,40 @@ class ContentResizingCoordinatorLayout @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : CoordinatorLayout(context, attrs, defStyleAttr) {
     private var appBarLayout: AppBarLayout? = null
-    private var content: View? = null
+    private var containerHeight = 0
     private var currentVerticalOffset = 0
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        containerHeight = MeasureSpec.getSize(heightMeasureSpec)
         if (appBarLayout == null && childCount >= 2) {
             val appBar = getChildAt(0) as AppBarLayout
-            val contentView = getChildAt(1)
             appBarLayout = appBar
-            content = contentView
-            measureChild(appBar, widthMeasureSpec, heightMeasureSpec)
-            appBar.offsetTopAndBottom(0)
-            resizeContent(
-                contentView,
-                View.MeasureSpec.getSize(heightMeasureSpec),
-                appBar.measuredHeight,
-                0,
-                widthMeasureSpec,
-                heightMeasureSpec,
-            )
             appBar.addOnOffsetChangedListener { _, offset ->
-                currentVerticalOffset = offset
-                resizeContent(
-                    contentView,
-                    measuredHeight,
-                    appBar.measuredHeight,
-                    offset,
-                    widthMeasureSpec,
-                    heightMeasureSpec,
-                )
-            }
-            appBar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) {
-                    resizeContent(
-                        contentView,
-                        measuredHeight,
-                        appBar.measuredHeight,
-                        currentVerticalOffset,
-                        widthMeasureSpec,
-                        heightMeasureSpec,
-                    )
+                if (offset != currentVerticalOffset) {
+                    currentVerticalOffset = offset
+                    requestLayout()
                 }
             }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    private fun resizeContent(
-        content: View,
-        containerHeight: Int,
-        appBarHeight: Int,
-        verticalOffset: Int,
-        widthMeasureSpec: Int,
-        heightMeasureSpec: Int,
+    override fun onMeasureChild(
+        child: View,
+        parentWidthMeasureSpec: Int,
+        widthUsed: Int,
+        parentHeightMeasureSpec: Int,
+        heightUsed: Int,
     ) {
-        content.layoutParams = content.layoutParams.apply {
-            height = containerHeight - (appBarHeight + verticalOffset)
+        // ScrollingViewBehavior measures its dependents after the app bar. Keep its positioning,
+        // but give each page exactly the space below the currently visible part of the bar.
+        val appBar = appBarLayout
+        val heightSpec = if (appBar != null && child !== appBar) {
+            val visibleHeader = (appBar.measuredHeight + currentVerticalOffset).coerceAtLeast(0)
+            MeasureSpec.makeMeasureSpec((containerHeight - visibleHeader).coerceAtLeast(0), MeasureSpec.EXACTLY)
+        } else {
+            parentHeightMeasureSpec
         }
-        measureChild(content, widthMeasureSpec, heightMeasureSpec)
+        super.onMeasureChild(child, parentWidthMeasureSpec, widthUsed, heightSpec, heightUsed)
     }
 }

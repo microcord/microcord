@@ -1,19 +1,15 @@
 package com.discord.widgets.chat.input.gifpicker
 
 import android.view.View
-import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.discord.R
 import com.discord.app.AppFragment
-import com.discord.app.AppViewFlipper
 import com.discord.app.appViewModels
-import com.discord.utilities.dimen.dpToPixels
+import com.discord.databinding.WidgetGifPickerSearchBinding
 import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.feature.GifProvider
 import com.discord.utilities.feature.GifProviderSettings
-import com.discord.utilities.recycler.GridColumnSpaceItemDecoration
 import com.discord.utilities.rx.ui
-import com.discord.views.SearchInputView
 import com.discord.widgets.chat.input.gifpicker.GifAdapterItem.GifItem
 import com.google.android.material.tabs.TabLayout
 
@@ -28,10 +24,8 @@ class WidgetGifPickerSearch : AppFragment(R.layout.widget_gif_picker_search) {
 
     private val gifPickerViewModel: GifSearchViewModel by appViewModels { GifSearchViewModel() }
 
-    private lateinit var gifRecycler: RecyclerView
-    private lateinit var loadingView: GifLoadingView
-    private lateinit var viewFlipper: AppViewFlipper
-    private lateinit var searchInput: SearchInputView
+    private var _binding: WidgetGifPickerSearchBinding? = null
+    private val binding get() = requireNotNull(_binding)
     private lateinit var gifAdapter: GifAdapter
 
     private var onGifSelected: (() -> Unit)? = null
@@ -42,21 +36,21 @@ class WidgetGifPickerSearch : AppFragment(R.layout.widget_gif_picker_search) {
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
-        gifRecycler = view.findViewById(R.id.gif_search_gif_recycler)
-        loadingView = view.findViewById(R.id.gif_search_loading_view)
-        viewFlipper = view.findViewById(R.id.gif_search_view_flipper)
-        searchInput = view.findViewById(R.id.search_input)
+        _binding = WidgetGifPickerSearchBinding.bind(view)
 
-        val columns = GifAdapter.calculateColumnCount(gifRecycler)
-        setUpGifRecycler(columns)
+        setUpGifRecycler()
         setUpSearchBar()
-        setUpProviderTabs(view.findViewById(R.id.gif_provider_tabs))
-        loadingView.updateView(columns)
+        setUpProviderTabs(binding.gifProviderTabs)
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onViewBoundOrOnResume() {
         super.onViewBoundOrOnResume()
-        searchInput.getEditText().requestFocus()
+        binding.searchInput.getEditText().requestFocus()
         gifPickerViewModel.observeViewState()
             .distinctUntilChanged()
             .ui(this)
@@ -66,30 +60,27 @@ class WidgetGifPickerSearch : AppFragment(R.layout.widget_gif_picker_search) {
     private fun handleViewState(viewState: GifSearchViewModel.ViewState) = when (viewState) {
         is GifSearchViewModel.ViewState.Loaded -> {
             gifAdapter.setItems(viewState.adapterItems)
-            viewFlipper.displayedChild = FLIPPER_LOADED
+            binding.gifSearchViewFlipper.displayedChild = FLIPPER_LOADED
         }
 
         GifSearchViewModel.ViewState.LoadingSearchResults -> {
             gifAdapter.clearItems()
-            viewFlipper.displayedChild = FLIPPER_LOADING
+            binding.gifSearchViewFlipper.displayedChild = FLIPPER_LOADING
         }
     }
 
-    private fun setUpGifRecycler(categoryColumnsCount: Int) {
-        gifRecycler.layoutManager =
-            StaggeredGridLayoutManager(categoryColumnsCount, StaggeredGridLayoutManager.VERTICAL)
-        gifRecycler.itemAnimator = null
-        val columnSpacePx = dpToPixels(COLUMN_SPACE_DP)
+    private fun setUpGifRecycler() {
+        binding.gifSearchGifRecycler.layoutManager =
+            StaggeredGridLayoutManager(1, StaggeredGridLayoutManager.VERTICAL)
+        binding.gifSearchGifRecycler.itemAnimator = null
         gifAdapter = GifAdapter(
             appComponent = this,
             onSelectGif = ::selectGif,
             onToggleFavorite = gifPickerViewModel::toggleFavorite,
             onPreviewGif = { GifPreviewDialog.show(childFragmentManager, it.gif)::dismissAllowingStateLoss },
-            columnWidthPx = GifAdapter.calculateColumnWidth(gifRecycler, categoryColumnsCount, columnSpacePx),
-            onSelectSuggestedTerm = { term -> searchInput.setText(term) },
+            onSelectSuggestedTerm = { term -> binding.searchInput.setText(term) },
         )
-        gifRecycler.adapter = gifAdapter
-        gifRecycler.addItemDecoration(GridColumnSpaceItemDecoration(columnSpacePx, categoryColumnsCount))
+        binding.gifSearchGifRecycler.adapter = gifAdapter
     }
 
     private fun selectGif(gifItem: GifItem) {
@@ -98,7 +89,7 @@ class WidgetGifPickerSearch : AppFragment(R.layout.widget_gif_picker_search) {
     }
 
     private fun setUpSearchBar() {
-        searchInput.bindTextWatcher(this) { searchQuery -> gifPickerViewModel.setSearchText(searchQuery) }
+        binding.searchInput.bindTextWatcher(this) { searchQuery -> gifPickerViewModel.setSearchText(searchQuery) }
     }
 
     private fun setUpProviderTabs(tabs: TabLayout) {
@@ -111,11 +102,11 @@ class WidgetGifPickerSearch : AppFragment(R.layout.widget_gif_picker_search) {
                 provider == selected,
             )
         }
-        searchInput.setHint(getString(R.string.search_gif_provider, selected.displayName))
+        binding.searchInput.setHint(getString(R.string.search_gif_provider, selected.displayName))
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 val provider = GifProvider.entries[tab.position]
-                searchInput.setHint(getString(R.string.search_gif_provider, provider.displayName))
+                binding.searchInput.setHint(getString(R.string.search_gif_provider, provider.displayName))
                 gifPickerViewModel.setProvider(provider)
             }
 
@@ -130,6 +121,5 @@ class WidgetGifPickerSearch : AppFragment(R.layout.widget_gif_picker_search) {
     private companion object {
         const val FLIPPER_LOADED = 0
         const val FLIPPER_LOADING = 1
-        const val COLUMN_SPACE_DP = 8
     }
 }

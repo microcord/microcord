@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <declare-styleable name="ExpressionPickerGridView">
+        <attr name="android:columnWidth"/>
+        <attr name="android:horizontalSpacing"/>
+        <attr name="android:numColumns"/>
+    </declare-styleable>
     <declare-styleable name="AvatarDecorationView">
         <attr name="avd_target" format="reference"/>
     </declare-styleable>

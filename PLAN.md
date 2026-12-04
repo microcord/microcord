@@ -141,6 +141,9 @@ coverage and passing builds do not establish complete behavioral parity.
 - Component link-preview embeds (`type: components`) reuse the Components V2 renderer for
   containers, markdown, separators, sections, media and read-only link buttons; a focused
   deserialization-to-row fixture passed before the in-place device install.
+- Emoji, sticker and GIF grids reflow to the measured pane width when tablet members toggle.
+  GIFs retain their aspect ratio. Focused JVM tests cover narrow panes and column spacing.
+  A visual check of narrow tablet layouts remains open.
 - Profile crops decode GIF and animated WebP through Fresco and encode animated GIF
   with `io.github.waynejo:androidndkgif:1.0.1` from Maven Central. Outputs use the
   existing `image_provider/` FileProvider root and retain `image/gif` upload MIME.

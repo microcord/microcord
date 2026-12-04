@@ -2,16 +2,13 @@ package com.discord.widgets.chat.input.gifpicker
 
 import android.os.Bundle
 import android.view.View
-import android.widget.TextView
 import androidx.core.view.ViewCompat
-import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.discord.R
 import com.discord.app.AppFragment
 import com.discord.app.appActivityViewModels
 import com.discord.app.appViewModels
-import com.discord.utilities.dimen.dpToPixels
-import com.discord.utilities.recycler.GridColumnSpaceItemDecoration
+import com.discord.databinding.WidgetGifCategoryBinding
 import com.discord.utilities.rx.ui
 import com.discord.views.SearchInputView
 import com.discord.widgets.chat.input.expression.ExpressionTrayViewModel
@@ -34,9 +31,8 @@ class WidgetGifCategory : AppFragment(R.layout.widget_gif_category) {
         GifCategoryViewModel(gifCategory)
     }
 
-    private lateinit var gifRecycler: RecyclerView
-    private lateinit var loadingView: GifLoadingView
-    private lateinit var title: TextView
+    private var _binding: WidgetGifCategoryBinding? = null
+    private val binding get() = requireNotNull(_binding)
     private lateinit var gifAdapter: GifAdapter
 
     private var onGifSelected: (() -> Unit)? = null
@@ -50,17 +46,18 @@ class WidgetGifCategory : AppFragment(R.layout.widget_gif_category) {
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
-        gifRecycler = view.findViewById(R.id.gif_category_gif_recycler)
-        loadingView = view.findViewById(R.id.gif_category_loading_view)
-        title = view.findViewById(R.id.gif_category_title)
+        _binding = WidgetGifCategoryBinding.bind(view)
 
-        val columns = GifAdapter.calculateColumnCount(gifRecycler)
         setUpTitle()
         setUpBackBehavior()
-        setUpGifRecycler(columns)
-        setUpFavoritesSearch(view.findViewById(R.id.gif_category_search))
-        loadingView.updateView(columns)
+        setUpGifRecycler()
+        setUpFavoritesSearch(binding.gifCategorySearch)
         setWindowInsetsListeners()
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onViewBoundOrOnResume() {
@@ -71,13 +68,13 @@ class WidgetGifCategory : AppFragment(R.layout.widget_gif_category) {
     }
 
     private fun handleViewState(viewState: GifCategoryViewModel.ViewState) {
-        gifRecycler.visibility = View.VISIBLE
-        loadingView.visibility = View.GONE
+        binding.gifCategoryGifRecycler.visibility = View.VISIBLE
+        binding.gifCategoryLoadingView.visibility = View.GONE
         gifAdapter.setItems(viewState.gifItems)
     }
 
     private fun setUpTitle() {
-        title.text = when (val category = gifCategory) {
+        binding.gifCategoryTitle.text = when (val category = gifCategory) {
             is GifCategoryItem.Standard -> category.gifCategory.categoryName
             is GifCategoryItem.Favorite -> getString(R.string.category_favorite)
             is GifCategoryItem.Frequent -> getString(R.string.frequently_used)
@@ -97,25 +94,22 @@ class WidgetGifCategory : AppFragment(R.layout.widget_gif_category) {
             handleBack()
             true
         }, priority = 0)
-        title.setOnClickListener { handleBack() }
+        binding.gifCategoryTitle.setOnClickListener { handleBack() }
     }
 
     private fun handleBack() = expressionTrayViewModel.clickBack()
 
-    private fun setUpGifRecycler(categoryColumnsCount: Int) {
-        gifRecycler.layoutManager =
-            StaggeredGridLayoutManager(categoryColumnsCount, StaggeredGridLayoutManager.VERTICAL)
-        gifRecycler.itemAnimator = null
-        val columnSpacePx = dpToPixels(COLUMN_SPACE_DP)
+    private fun setUpGifRecycler() {
+        binding.gifCategoryGifRecycler.layoutManager =
+            StaggeredGridLayoutManager(1, StaggeredGridLayoutManager.VERTICAL)
+        binding.gifCategoryGifRecycler.itemAnimator = null
         gifAdapter = GifAdapter(
             appComponent = this,
             onSelectGif = ::selectGif,
             onToggleFavorite = gifCategoryViewModel::toggleFavorite,
             onPreviewGif = { GifPreviewDialog.show(childFragmentManager, it.gif)::dismissAllowingStateLoss },
-            columnWidthPx = GifAdapter.calculateColumnWidth(gifRecycler, categoryColumnsCount, columnSpacePx),
         )
-        gifRecycler.adapter = gifAdapter
-        gifRecycler.addItemDecoration(GridColumnSpaceItemDecoration(columnSpacePx, categoryColumnsCount))
+        binding.gifCategoryGifRecycler.adapter = gifAdapter
     }
 
     private fun selectGif(gifItem: GifItem) {
@@ -124,12 +118,13 @@ class WidgetGifCategory : AppFragment(R.layout.widget_gif_category) {
     }
 
     private fun setWindowInsetsListeners() {
-        ViewCompat.setOnApplyWindowInsetsListener(gifRecycler) { view, insets ->
+        val recycler = binding.gifCategoryGifRecycler
+        ViewCompat.setOnApplyWindowInsetsListener(recycler) { view, insets ->
             view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, insets.systemWindowInsetBottom)
             insets.consumeSystemWindowInsets()
         }
         ViewCompat.setOnApplyWindowInsetsListener(requireView()) { _, insets ->
-            ViewCompat.dispatchApplyWindowInsets(gifRecycler, insets)
+            ViewCompat.dispatchApplyWindowInsets(recycler, insets)
             insets.consumeSystemWindowInsets()
         }
     }
@@ -137,8 +132,6 @@ class WidgetGifCategory : AppFragment(R.layout.widget_gif_category) {
 
     companion object {
         const val ARG_GIF_CATEGORY_ITEM = "GIF_CATEGORY_ITEM"
-
-        private const val COLUMN_SPACE_DP = 8
 
         fun newInstance(gifCategoryItem: GifCategoryItem): WidgetGifCategory =
             WidgetGifCategory().apply {

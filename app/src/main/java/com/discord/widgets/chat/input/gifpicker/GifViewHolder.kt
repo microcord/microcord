@@ -4,7 +4,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -19,8 +18,8 @@ import com.discord.models.gifpicker.dto.ModelGif
 import com.discord.utilities.images.MGImages
 import com.discord.widgets.chat.input.gifpicker.GifAdapterItem.GifItem
 import com.discord.widgets.chat.input.gifpicker.GifAdapterItem.SuggestedTermsItem
-import com.discord.views.VitoImageView
-import com.google.android.flexbox.FlexboxLayout
+import com.discord.databinding.GifItemViewBinding
+import com.discord.databinding.GifSuggestedTermViewBinding
 
 /** The two row shapes the GIF grid can hold. */
 sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -28,19 +27,21 @@ sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
     /**
      * A GIF tile.
      *
-     * The tile's height is derived from the GIF's own aspect ratio against the column width the
-     * adapter measured, which is what gives the staggered grid its ragged bottom edge.
+     * The image measures its height from the tile's current width and the GIF's aspect ratio.
      */
     class Gif(itemView: View) : GifViewHolder(itemView) {
 
-        private val image: VitoImageView = itemView.findViewById(R.id.gif_item_image)
-        private val favorite: ImageView = itemView.findViewById(R.id.gif_item_favorite)
+        private val binding = GifItemViewBinding.bind(itemView)
+        private var previewUrl: String? = null
         private val changeDetector = MGImages.DistinctChangeDetector()
 
         /** Closes a peek opened by a long press; the finger lifting, or the list taking over, ends it. */
         private var endPreview: (() -> Unit)? = null
 
         init {
+            binding.gifItemImage.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if (right - left != oldRight - oldLeft) loadPreview()
+            }
             val scaling = ViewScalingOnTouchListener(PRESS_SCALE)
             itemView.setOnTouchListener { view, event ->
                 if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -53,22 +54,15 @@ sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
 
         fun configure(
             gifItem: GifItem,
-            columnWidthPx: Int,
             onSelectGif: ((GifItem) -> Unit)? = null,
             onToggleFavorite: ((GifItem) -> Unit)? = null,
             onPreviewGif: ((GifItem) -> () -> Unit)? = null,
         ) {
             val gif = gifItem.gif
-            val aspect = if (gif.width == 0) 1f else gif.height.toFloat() / gif.width
-            val heightPx = (columnWidthPx * aspect).toInt()
-            itemView.layoutParams.height = heightPx
-            MGImages.setImage(
-                image,
-                ModelGif.previewUrls(gif.gifImageUrl, columnWidthPx, heightPx),
-                width = columnWidthPx,
-                height = heightPx,
-                changeDetector = changeDetector,
-            )
+            previewUrl = gif.gifImageUrl
+            binding.gifItemImage.aspectRatio = if (gif.width > 0 && gif.height > 0) gif.width.toFloat() / gif.height else 1f
+            loadPreview()
+            val favorite = binding.gifItemFavorite
             favorite.visibility = View.VISIBLE
             favorite.alpha = if (gifItem.isFavorite) 1f else 0.7f
             favorite.setColorFilter(
@@ -96,6 +90,17 @@ sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             )
         }
 
+        private fun loadPreview() {
+            val url = previewUrl ?: return
+            val image = binding.gifItemImage
+            if (image.width <= 0) return
+            val height = (image.width / image.aspectRatio).toInt().coerceAtLeast(1)
+            MGImages.setImage(
+                image, ModelGif.previewUrls(url, image.width, height),
+                width = image.width, height = height, changeDetector = changeDetector,
+            )
+        }
+
         private companion object {
             const val PRESS_SCALE = 0.9f
         }
@@ -110,15 +115,14 @@ sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
      */
     class SuggestedTerms(itemView: View) : GifViewHolder(itemView) {
 
-        private val flexBox: FlexboxLayout = itemView.findViewById(R.id.gif_search_suggested_terms_flex_box)
-        private val title: TextView = itemView.findViewById(R.id.gif_search_suggested_terms_icon_text)
+        private val binding = GifSuggestedTermViewBinding.bind(itemView)
 
         /** Empty results: centred, full-height, with the "no results" illustration above the title. */
         fun configure(
             termsItem: SuggestedTermsItem.SuggestedTermsEmptyResults,
             onTermSelected: ((String) -> Unit)?,
         ) {
-            title.setCompoundDrawablesCompat(
+            binding.gifSearchSuggestedTermsIconText.setCompoundDrawablesCompat(
                 top = itemView.getThemedDrawableRes(R.attr.theme_expression_tray_search_icon_empty),
             )
             configureSearchTerms(termsItem, onTermSelected, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -130,7 +134,7 @@ sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             termsItem: SuggestedTermsItem.SuggestedTermsNonEmptyResults,
             onTermSelected: ((String) -> Unit)?,
         ) {
-            title.setCompoundDrawablesCompat(start = null, top = null, end = null, bottom = null)
+            binding.gifSearchSuggestedTermsIconText.setCompoundDrawablesCompat(start = null, top = null, end = null, bottom = null)
             configureSearchTerms(termsItem, onTermSelected, ViewGroup.LayoutParams.WRAP_CONTENT)
             itemView.setPadding(
                 itemView.paddingLeft,
@@ -145,8 +149,9 @@ sealed class GifViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
             onTermSelected: ((String) -> Unit)?,
             layoutHeight: Int,
         ) {
+            val flexBox = binding.gifSearchSuggestedTermsFlexBox
             val terms = termsItem.terms
-            title.text = itemView.i18nFormat(termsItem.titleResId)
+            binding.gifSearchSuggestedTermsIconText.text = itemView.i18nFormat(termsItem.titleResId)
 
             terms.forEachIndexed { index, suggestion ->
                 if (index >= flexBox.childCount) {

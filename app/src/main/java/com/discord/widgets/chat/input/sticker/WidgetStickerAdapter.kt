@@ -33,17 +33,11 @@ class WidgetStickerAdapter(
     internal val showStickerPackDescriptions: Boolean = false,
 ) : MGRecyclerAdapterSimple<MGRecyclerDataPayload>(recycler) {
 
-    val numColumns: Int = calculateNumOfColumns(
-        recycler,
-        recycler.context.resources.getDimension(R.dimen.chat_input_sticker_size),
-        DEFAULT_NUM_COLUMNS,
-    )
-
-    val gridLayoutManager: GridLayoutManager = GridLayoutManager(recycler.context, numColumns).apply {
+    val gridLayoutManager: GridLayoutManager = GridLayoutManager(recycler.context, DEFAULT_NUM_COLUMNS).apply {
         spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int =
                 when (getItemViewType(position)) {
-                    ITEM_TYPE_OWNED_HEADER, ITEM_TYPE_STORE_HEADER -> numColumns
+                    ITEM_TYPE_OWNED_HEADER, ITEM_TYPE_STORE_HEADER -> spanCount
                     else -> 1
                 }
         }
@@ -91,21 +85,5 @@ class WidgetStickerAdapter(
         const val ITEM_TYPE_OWNED_HEADER = 0
         const val ITEM_TYPE_STICKER = 1
         const val ITEM_TYPE_STORE_HEADER = 2
-
-        /**
-         * How many [itemSizePx]-wide tiles fit across [recyclerView], falling back to [fallback]
-         * before the recycler has been measured.
-         */
-        fun calculateNumOfColumns(
-            recyclerView: RecyclerView,
-            itemSizePx: Float,
-            fallback: Int,
-        ): Int {
-            if (itemSizePx <= 0f) return fallback
-            val margins = (recyclerView.layoutParams as? ViewGroup.MarginLayoutParams)
-                ?.let { it.marginStart + it.marginEnd } ?: 0
-            val available = recyclerView.context.resources.displayMetrics.widthPixels - margins
-            return (available / itemSizePx).toInt().takeIf { it > 0 } ?: fallback
-        }
     }
 }

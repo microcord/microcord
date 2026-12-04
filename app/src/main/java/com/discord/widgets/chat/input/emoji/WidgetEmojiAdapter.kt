@@ -3,11 +3,11 @@ package com.discord.widgets.chat.input.emoji
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
+import com.discord.databinding.ExpressionPickerHeaderItemBinding
 import com.discord.models.domain.emoji.Emoji
 import com.discord.models.domain.emoji.EmojiCategory
 import com.discord.models.domain.emoji.ModelEmojiCustom
@@ -118,17 +118,17 @@ class WidgetEmojiAdapter(
      * Grid span rule: headers take the whole row, emoji take one cell each. Installed by the
      * fragment on the [GridLayoutManager] it creates.
      */
-    fun spanSizeLookup(spanCount: Int): GridLayoutManager.SpanSizeLookup =
+    fun spanSizeLookup(layoutManager: GridLayoutManager): GridLayoutManager.SpanSizeLookup =
         object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int =
-                if (items.getOrNull(position) is Item.HeaderItem) spanCount else 1
+                if (items.getOrNull(position) is Item.HeaderItem) layoutManager.spanCount else 1
         }
 
     private class HeaderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        private val text: TextView = itemView.findViewById(R.id.header_item_text)
+        private val binding = ExpressionPickerHeaderItemBinding.bind(itemView)
 
         fun bind(item: Item.HeaderItem) {
-            text.text = when (item) {
+            binding.root.text = when (item) {
                 is Item.HeaderItem.StandardHeaderItem ->
                     itemView.context.getString(EmojiCategoryViewHolder.categoryName(item.emojiCategory))
                 is Item.HeaderItem.GuildHeaderItem -> item.guild.name

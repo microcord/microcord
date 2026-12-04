@@ -176,7 +176,7 @@ class WidgetEmojiPicker : AppFragment(R.layout.widget_emoji_picker) {
     private fun setUpEmojiRecycler() {
         val recycler = binding.chatInputEmojiPickerRecycler
         val layoutManager = GridLayoutManager(recycler.context, WidgetEmojiAdapter.DEFAULT_NUM_COLUMNS)
-        layoutManager.spanSizeLookup = emojiAdapter.spanSizeLookup(WidgetEmojiAdapter.DEFAULT_NUM_COLUMNS)
+        layoutManager.spanSizeLookup = emojiAdapter.spanSizeLookup(layoutManager)
         recycler.layoutManager = layoutManager
         recycler.adapter = emojiAdapter
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {

@@ -2,7 +2,6 @@ package com.discord.widgets.chat.input.gifpicker
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.core.view.MarginLayoutParamsCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.app.AppComponent
@@ -11,9 +10,6 @@ import com.discord.widgets.chat.input.gifpicker.GifAdapterItem.GifItem
 
 /**
  * The staggered GIF grid, shared by the category screen and the search screen.
- *
- * The column *width* is passed in rather than measured here because the holder needs it to compute
- * each tile's height before the tile is laid out — see [GifViewHolder.Gif.configure].
  */
 class GifAdapter(
     appComponent: AppComponent,
@@ -21,7 +17,6 @@ class GifAdapter(
     private val onToggleFavorite: ((GifItem) -> Unit)? = null,
     /** Opens a peek at the held GIF and answers how to close it. */
     private val onPreviewGif: ((GifItem) -> () -> Unit)? = null,
-    private val columnWidthPx: Int,
     private val onSelectSuggestedTerm: ((String) -> Unit)? = null,
     private val diffCreator: DiffCreator<List<GifAdapterItem>, GifViewHolder> = DiffCreator(appComponent),
 ) : RecyclerView.Adapter<GifViewHolder>() {
@@ -49,7 +44,6 @@ class GifAdapter(
         when (val item = items[position]) {
             is GifItem -> (holder as GifViewHolder.Gif).configure(
                 item,
-                columnWidthPx,
                 onSelectGif,
                 onToggleFavorite,
                 onPreviewGif,
@@ -68,28 +62,4 @@ class GifAdapter(
     }
 
     fun clearItems() = setItems(emptyList())
-
-    companion object {
-        private const val DEFAULT_COLUMN_COUNT = 2
-        private const val MIN_COLUMN_WIDTH_DP = 164
-
-        /** At least two columns, and as many more as fit at [MIN_COLUMN_WIDTH_DP] each. */
-        fun calculateColumnCount(recyclerView: RecyclerView): Int {
-            val metrics = recyclerView.resources.displayMetrics
-            val minColumnWidthPx = (MIN_COLUMN_WIDTH_DP * metrics.density).toInt()
-            return maxOf(DEFAULT_COLUMN_COUNT, maxOf(metrics.widthPixels, 1) / minColumnWidthPx)
-        }
-
-        /** Screen width less the recycler's own margins, padding and inter-column gaps. */
-        fun calculateColumnWidth(recyclerView: RecyclerView, numColumns: Int, columnSpacePx: Int): Int {
-            val screenWidth = recyclerView.resources.displayMetrics.widthPixels
-            val params = recyclerView.layoutParams as? ViewGroup.MarginLayoutParams
-            val marginStart = params?.let(MarginLayoutParamsCompat::getMarginStart) ?: 0
-            val marginEnd = params?.let(MarginLayoutParamsCompat::getMarginEnd) ?: 0
-            val available =
-                screenWidth - marginStart - marginEnd -
-                    recyclerView.paddingStart - recyclerView.paddingEnd
-            return ((available - (numColumns - 1) * columnSpacePx).toFloat() / numColumns).toInt()
-        }
-    }
 }
