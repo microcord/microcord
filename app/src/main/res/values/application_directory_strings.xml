@@ -17,6 +17,8 @@
     <string name="application_directory_choose_install_type">Where do you want to add this app?</string>
     <string name="application_directory_install_user">Add to My Apps</string>
     <string name="application_directory_install_guild">Add to Server</string>
+    <string name="application_directory_install_user_description">Use the app wherever user apps are supported.</string>
+    <string name="application_directory_install_guild_description">Make the app available in a server you manage.</string>
     <string name="application_directory_choose_guild">Choose a server</string>
     <string name="application_directory_no_eligible_guilds">You need Manage Server permission to add this app.</string>
     <string name="application_directory_verified">Verified app</string>

@@ -59,7 +59,7 @@ class ProfileCustomizationPreviewView @JvmOverloads constructor(
         binding.userSheetLoadingContainer.visibility = View.GONE
         binding.userSheetProfileEffect?.visibility = View.GONE
         binding.userSheetContent.visibility = View.VISIBLE
-        binding.userSheetProfileAddToServerContainer.visibility = View.GONE
+        binding.userSheetProfileAddToServerButton.visibility = View.GONE
         binding.userSheetProfileEditContainer.visibility = View.GONE
         binding.userSheetRemoveFriendButton.visibility = View.GONE
         binding.userSheetMoreButton.visibility = View.GONE

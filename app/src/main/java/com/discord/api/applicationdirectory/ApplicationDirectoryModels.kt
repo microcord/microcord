@@ -54,7 +54,7 @@ data class ApplicationDirectoryApplication(
     val tags: List<String>? = null,
     val installParams: ApplicationInstallParams? = null,
     val customInstallUrl: String? = null,
-    val integrationTypesConfig: Map<Int, ApplicationIntegrationTypeConfig>? = null,
+    val integrationTypesConfig: Map<Int, ApplicationIntegrationTypeConfig?>? = null,
     val integrationPublic: Boolean? = null,
     val integrationRequireCodeGrant: Boolean? = null,
     val botPublic: Boolean? = null,
@@ -82,7 +82,7 @@ data class ApplicationDirectoryApplication(
             ?: installParams.takeIf { integrationTypesConfig == null && integrationType == GUILD_INSTALL }
 
     val supportedIntegrationTypes: Set<Int>
-        get() = integrationTypesConfig?.filter { it.value.oauth2InstallParams != null }?.keys
+        get() = integrationTypesConfig?.keys
             ?.filterTo(linkedSetOf()) { it == GUILD_INSTALL || it == USER_INSTALL }
             ?: if (installParams != null) setOf(GUILD_INSTALL) else emptySet()
 

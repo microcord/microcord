@@ -189,6 +189,11 @@ class WidgetUserSheetViewModel(
              */
             val isProfilePrivate: Boolean = !isMe && userProfile.isPrivate
 
+            val installApplicationId: Long? = if (user.isBot && actionVisibility.showActions) {
+                userProfile.application?.id?.toLongOrNull()?.takeIf { it > 0 }
+                    ?: user.id.takeIf { it > 0 }
+            } else null
+
             /** The user has a per-guild banner or an animated avatar — Nitro-only decorations. */
             val hasPremiumCustomization: Boolean =
                 user.banner != null || user.avatar?.let(IconUtils::isImageHashAnimated) == true
@@ -821,7 +826,7 @@ class WidgetUserSheetViewModel(
             return ActionVisibility(
                 showActions = showActions,
                 showMessage = showActions && channelType != Channel.DM,
-                showCall = showActions,
+                showCall = showActions && !isBot,
                 showAddFriend = showActions && !isBot && relationshipType == ModelUserRelationship.TYPE_NONE,
                 showPendingRequest = showActions && relationshipType in setOf(
                     ModelUserRelationship.TYPE_INVITE_INCOMING,

@@ -61,13 +61,16 @@ import com.discord.utilities.guilds.computeShortName
 import com.discord.utilities.icon.IconUtils
 import com.discord.views.PileView
 import com.discord.utilities.images.MGImages
+import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
+import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
 import com.discord.utilities.textprocessing.AstRenderer
 import com.discord.utilities.textprocessing.MessageRenderContext
 import com.discord.utilities.time.TimeUtils
 import com.discord.utilities.user.UserUtils.getDisplayName
 import com.discord.utilities.uri.UriHandler
+import com.discord.widgets.applicationdirectory.ApplicationInstallCoordinator
 import com.discord.widgets.guildcommunicationdisabled.start.WidgetDisableGuildCommunication
 import com.discord.widgets.guildcommunicationdisabled.start.WidgetEnableGuildCommunication
 import com.discord.widgets.servers.WidgetServerSettingsEditMember
@@ -142,8 +145,6 @@ class WidgetUserSheet : AppBottomSheet() {
     private var renderedBioAst: List<com.discord.simpleast.core.node.Node<MessageRenderContext>>? = null
 
     /** Set while the note field is being populated from state, so the watcher ignores it. */
-    private var defaultButtonBackgroundTints = emptyMap<MaterialButton, ColorStateList?>()
-    private var defaultButtonTextColors = emptyMap<MaterialButton, ColorStateList>()
     private var defaultTextColors = emptyMap<TextView, ColorStateList>()
     private var defaultNoteTheme: UserSheetNoteTheme? = null
     private var profileThemeColors: ProfileThemeColors? = null
@@ -197,10 +198,6 @@ class WidgetUserSheet : AppBottomSheet() {
             setBottomSheetCollapsedStateDisabled()
         }
         binding.userSheetProfileHeaderView.paintsProfileSurface = false
-        profileButtons().also { buttons ->
-            defaultButtonBackgroundTints = buttons.associateWith(MaterialButton::getBackgroundTintList)
-            defaultButtonTextColors = buttons.associateWith(MaterialButton::getTextColors)
-        }
         defaultTextColors = profileTextViews().associateWith(TextView::getTextColors)
         defaultNoteTheme = UserSheetNoteTheme.from(binding)
         parentFragmentManager.setFragmentResultListener(
@@ -257,8 +254,6 @@ class WidgetUserSheet : AppBottomSheet() {
         }
         frameViews = null
         _binding?.userSheetProfileEffect?.clear()
-        defaultButtonBackgroundTints = emptyMap()
-        defaultButtonTextColors = emptyMap()
         defaultTextColors = emptyMap()
         defaultNoteTheme = null
         profileThemeColors = null
@@ -486,7 +481,6 @@ class WidgetUserSheet : AppBottomSheet() {
         val block = if (colors != null) Color.TRANSPARENT else header
         binding.userSheetContent.setBackgroundColor(if (colors != null) Color.TRANSPARENT else body)
         binding.userSheetHeaderContainer.setBackgroundColor(block)
-        binding.userSheetProfileAddToServerContainer.setBackgroundColor(block)
         binding.userSheetProfileEditContainer.setBackgroundColor(block)
         binding.userSheetProfileActionsContainer.setBackgroundColor(block)
         binding.userSheetMutuals.setBackgroundColor(block)
@@ -536,14 +530,6 @@ class WidgetUserSheet : AppBottomSheet() {
             ?: ColorCompat.getThemedColor(requireContext(), R.attr.colorInteractiveNormal)
         tintTaggedIcons(iconColor)
         styleActionButtons(colors)
-        profileButtons().forEach { button ->
-            button.backgroundTintList = colors?.button?.let(ColorStateList::valueOf)
-                ?: defaultButtonBackgroundTints[button]
-            button.setTextColor(
-                if (colors == null) defaultButtonTextColors.getValue(button)
-                else ColorStateList.valueOf(Color.WHITE),
-            )
-        }
         applyUserSheetNoteTheme(
             binding,
             colors,
@@ -579,9 +565,8 @@ class WidgetUserSheet : AppBottomSheet() {
         binding.userSheetFriendsSinceCard,
     )
 
-    private fun profileButtons(): List<MaterialButton> = listOf(binding.userSheetProfileAddToServerButton)
-
     private fun profileActionButtons(): List<MaterialButton> = listOf(
+        binding.userSheetProfileAddToServerButton,
         binding.userSheetMessageActionButton,
         binding.userSheetCallActionButton,
         binding.userSheetAddFriendActionButton,
@@ -604,7 +589,8 @@ class WidgetUserSheet : AppBottomSheet() {
         val secondaryText = colors?.textDefault ?: ColorCompat.getThemedColor(context, R.attr.colorInteractiveActive)
         profileActionButtons().forEach { button ->
             val (fill, content) = when (button.id) {
-                R.id.user_sheet_add_friend_action_button -> brand to Color.WHITE
+                R.id.user_sheet_add_friend_action_button,
+                R.id.user_sheet_profile_add_to_server_button -> brand to Color.WHITE
                 R.id.user_sheet_pending_friend_request_action_button -> secondaryFill to secondaryText
                 else -> if (colors != null) ColorUtils.setAlphaComponent(brand, 0x99) to Color.WHITE
                 else secondaryFill to secondaryText
@@ -980,9 +966,29 @@ class WidgetUserSheet : AppBottomSheet() {
             guildId ?: return@setOnClickListener
             WidgetEditUserOrGuildMemberProfile.launch(view.context, guildId)
         }
-        // Reference also offers "Add to Server" for bots; `WidgetOAuthAuthorize` is not
-        // reconstructed, so the row stays hidden rather than leading nowhere.
-        binding.userSheetProfileAddToServerContainer.show(false)
+        val applicationId = state.installApplicationId
+        binding.userSheetProfileAddToServerButton.show(applicationId != null)
+        binding.userSheetProfileAddToServerButton.setOnClickListener { button ->
+            applicationId?.let { installProfileApplication(it, button) }
+        }
+    }
+
+    private fun installProfileApplication(applicationId: Long, button: View) {
+        val api = RestAPI.applicationDirectoryApiOrNull ?: return
+        val context = requireContext()
+        button.isEnabled = false
+        api.publicApplication(applicationId)
+            .restSubscribeOn()
+            .ui(this)
+            .appSubscribe(
+                errorClass = javaClass,
+                context = context,
+                onTerminated = { button.isEnabled = true },
+            ) { application ->
+                if (loadedState?.installApplicationId == applicationId && !parentFragmentManager.isStateSaved) {
+                    ApplicationInstallCoordinator.install(context, parentFragmentManager, application, oauthLauncher = null)
+                }
+            }
     }
 
     /**

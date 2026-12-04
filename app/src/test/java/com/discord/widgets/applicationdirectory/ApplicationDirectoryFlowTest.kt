@@ -41,14 +41,13 @@ class ApplicationDirectoryFlowTest {
 
     @Test
     fun installRequestCarriesScopesPermissionsContextAndLockedGuild() {
-        val request = ApplicationInstallCoordinator.InstallRequest(
-            applicationId = 42,
-            scopes = listOf("applications.commands", "bot"),
-            permissions = "32",
-            integrationType = 0,
-            guildId = 99,
-        ).authorizeParameters()
+        val guild = ApplicationIntegrationTypeConfig(ApplicationInstallParams(listOf("applications.commands", "bot"), "32"))
+        val application = app(mapOf(0 to guild, 1 to config("0")))
+        val request = ApplicationInstallCoordinator.installRequest(application, 0)
+            .copy(guildId = 99)
+            .authorizeParameters()
 
+        assertEquals("42", request["client_id"])
         assertEquals("applications.commands bot", request["scope"])
         assertEquals("32", request["permissions"])
         assertEquals("0", request["integration_type"])
@@ -61,11 +60,17 @@ class ApplicationDirectoryFlowTest {
         val user = app(mapOf(1 to ApplicationIntegrationTypeConfig()))
         val guild = app(mapOf(0 to config("32")))
         val both = app(mapOf(0 to config("32"), 1 to config("0")))
+        val withoutDefaults = ApplicationDirectoryApplication(
+            id = 42,
+            name = "App",
+            integrationTypesConfig = mapOf(0 to config("32"), 1 to null, 2 to null),
+        )
         val neither = app(emptyMap())
 
         assertEquals(listOf(1), ApplicationInstallCoordinator.installTargets(user))
         assertEquals(listOf(0), ApplicationInstallCoordinator.installTargets(guild))
         assertEquals(listOf(1, 0), ApplicationInstallCoordinator.installTargets(both))
+        assertEquals(listOf(1, 0), ApplicationInstallCoordinator.installTargets(withoutDefaults))
         assertTrue(ApplicationInstallCoordinator.installTargets(neither).isEmpty())
         assertNull(user.installParams(1))
     }

@@ -152,6 +152,12 @@ coverage and passing builds do not establish complete behavioral parity.
   black. Both badges use the same 10sp text size. Tapping selects and holding previews.
 - Emoji search keeps one result per emoji ID across recent and category rows. The picker
   JVM tests cover Unicode 17 orca alongside same-named guild uploads.
+- Bot profiles show Add App beside Message in place of Call. The shared installer looks up
+  the public application by its profile ID or bot user ID. The full-screen chooser shows
+  the advertised native install targets and lets the server picker open independently.
+  Custom install links still use the advertised URL. The Android bundle confirms that
+  OAuth authorization sends the selected guild, permissions, and integration type in the
+  POST body. A live grant remains unverified.
 - Long-pressing a reaction tab opens its Unicode or custom emoji details in a child sheet.
   Closing emoji details returns to the reactions sheet with its current selection.
 - Profile crops decode GIF and animated WebP through Fresco and encode animated GIF

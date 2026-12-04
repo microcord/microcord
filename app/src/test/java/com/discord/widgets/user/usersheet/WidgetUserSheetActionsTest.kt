@@ -92,6 +92,7 @@ class WidgetUserSheetActionsTest {
 
         assertFalse(visibility(channelType = Channel.DM).showMessage)
         assertFalse(visibility(isBot = true).showAddFriend)
+        assertFalse(visibility(isBot = true).showCall)
         assertTrue(visibility(relationship = ModelUserRelationship.TYPE_BLOCKED).showCall)
 
         val incoming = visibility(relationship = ModelUserRelationship.TYPE_INVITE_INCOMING)
