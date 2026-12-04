@@ -152,6 +152,8 @@ coverage and passing builds do not establish complete behavioral parity.
   black. Both badges use the same 10sp text size. Tapping selects and holding previews.
 - Emoji search keeps one result per emoji ID across recent and category rows. The picker
   JVM tests cover Unicode 17 orca alongside same-named guild uploads.
+- Long-pressing a reaction tab opens its Unicode or custom emoji details in a child sheet.
+  Closing emoji details returns to the reactions sheet with its current selection.
 - Profile crops decode GIF and animated WebP through Fresco and encode animated GIF
   with `io.github.waynejo:androidndkgif:1.0.1` from Maven Central. Outputs use the
   existing `image_provider/` FileProvider root and retain `image/gif` upload MIME.

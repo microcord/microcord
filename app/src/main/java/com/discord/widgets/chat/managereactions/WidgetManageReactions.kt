@@ -5,12 +5,15 @@ import android.view.View
 import androidx.fragment.app.FragmentManager
 import com.discord.R
 import com.discord.api.message.reaction.MessageReaction
+import com.discord.api.message.reaction.MessageReactionEmoji
 import com.discord.app.AppBottomSheet
 import com.discord.databinding.WidgetManageReactionsSheetBinding
 import com.discord.stores.StoreStream
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.ui
+import com.discord.utilities.textprocessing.node.EmojiNode
+import com.discord.widgets.emoji.WidgetEmojiSheet
 import com.discord.widgets.user.usersheet.WidgetUserSheet
 import rx.subscriptions.CompositeSubscription
 
@@ -37,7 +40,10 @@ class WidgetManageReactions : AppBottomSheet() {
         }
         emojisAdapter = MGRecyclerAdapter.configure(
             ManageReactionsEmojisAdapter(binding.manageReactionsEmojisRecycler),
-        ).also { it.onEmojiSelectedListener = modelProvider::onEmojiTargeted }
+        ).also {
+            it.onEmojiSelectedListener = modelProvider::onEmojiTargeted
+            it.onEmojiLongPressed = ::showEmojiDetails
+        }
         resultsAdapter = MGRecyclerAdapter.configure(
             ManageReactionsResultsAdapter(binding.manageReactionsResultsRecycler),
         ).also { adapter ->
@@ -46,6 +52,19 @@ class WidgetManageReactions : AppBottomSheet() {
                 WidgetUserSheet.show(parentFragmentManager, item.user.id, item.channelId, guildId)
             }
         }
+    }
+
+    private fun showEmojiDetails(emoji: MessageReactionEmoji) {
+        val id = emoji.id
+        val identifier = if (id != null) {
+            val customId = id.toLongOrNull()?.takeIf { it > 0 } ?: return
+            EmojiNode.EmojiIdAndType.Custom(customId, emoji.animated, emoji.name.orEmpty())
+        } else {
+            val name = emoji.name ?: return
+            val unicodeEmoji = StoreStream.getEmojis().unicodeEmojiSurrogateMap[name] ?: return
+            EmojiNode.generateEmojiIdAndType(unicodeEmoji)
+        }
+        WidgetEmojiSheet.show(childFragmentManager, identifier)
     }
 
     override fun bindSubscriptions(compositeSubscription: CompositeSubscription) {
