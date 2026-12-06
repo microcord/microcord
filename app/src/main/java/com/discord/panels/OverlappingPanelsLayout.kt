@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import com.discord.R
+import com.discord.utilities.feature.FeatureFlags
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -546,7 +547,9 @@ open class OverlappingPanelsLayout @JvmOverloads constructor(
 
         private const val DOCKED_CONTENT_MAX_WIDTH_DP = 840
 
-        fun isDocked(resources: Resources) = resources.configuration.screenWidthDp >= DOCKED_MIN_WIDTH_DP
+        /** The "Disable Tablet Mode" flag keeps wide screens on the phone layout. */
+        fun isDocked(resources: Resources) =
+            resources.configuration.screenWidthDp >= DOCKED_MIN_WIDTH_DP && !FeatureFlags.disableTabletModeEnabled()
 
         /** Docked, whether the member list starts open; narrower windows start with it hidden. */
         fun isDockedEndPanelShownAtStart(resources: Resources) =

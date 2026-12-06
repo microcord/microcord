@@ -105,6 +105,15 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
             isChecked = FeatureFlags.hideBlockedMessagesEnabled()
             setOnCheckedListener(FeatureFlags::setHideBlockedMessagesEnabled)
         }
+        binding.settingsFeatureDisableTabletMode.apply {
+            isChecked = FeatureFlags.disableTabletModeEnabled()
+            setOnCheckedListener { enabled ->
+                FeatureFlags.setDisableTabletModeEnabled(enabled)
+                Snackbar.make(binding.root, R.string.user_settings_restart_app_mobile, Snackbar.LENGTH_INDEFINITE)
+                    .setAction(R.string.bundle_ready_restart) { restartApp(requireContext()) }
+                    .show()
+            }
+        }
         binding.settingsFeatureHideIgnoredMessages.apply {
             isChecked = FeatureFlags.hideIgnoredMessagesEnabled()
             setOnCheckedListener(FeatureFlags::setHideIgnoredMessagesEnabled)

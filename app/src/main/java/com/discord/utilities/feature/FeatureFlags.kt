@@ -31,6 +31,8 @@ object FeatureFlags {
     fun setHideBlockedMessagesEnabled(enabled: Boolean) = setEnabled(ClientSettings.hideBlockedMessages, enabled)
     fun hideIgnoredMessagesEnabled() = enabled(ClientSettings.hideIgnoredMessages)
     fun setHideIgnoredMessagesEnabled(enabled: Boolean) = setEnabled(ClientSettings.hideIgnoredMessages, enabled)
+    fun disableTabletModeEnabled() = enabled(ClientSettings.disableTabletMode)
+    fun setDisableTabletModeEnabled(enabled: Boolean) = setEnabled(ClientSettings.disableTabletMode, enabled)
     fun chatHeaderStatusIndicatorsEnabled() = enabled(ClientSettings.chatHeaderStatusIndicators)
     fun setChatHeaderStatusIndicatorsEnabled(enabled: Boolean) = setEnabled(ClientSettings.chatHeaderStatusIndicators, enabled)
     fun moreGifProvidersEnabled() = enabled(ClientSettings.moreGifProviders)
