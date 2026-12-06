@@ -223,6 +223,8 @@ data class WidgetChatListModelMessages(
             var groupStartBlocked = false
             var separatorAdded = false
             val hideBlocked = FeatureFlags.hideBlockedMessagesEnabled()
+            val hideIgnored = FeatureFlags.hideIgnoredMessagesEnabled()
+            fun isHidden(ignored: Boolean) = if (ignored) hideIgnored else hideBlocked
 
             metadata.messages.forEachIndexed { index, message ->
                 val blockedAuthor = if (message.type == 21) {
@@ -231,23 +233,23 @@ data class WidgetChatListModelMessages(
                 // Blocking wins over ignoring, matching the reference: a blocked author is never
                 // reported as ignored, so the two runs can never overlap.
                 val authorBlocked = blockedAuthor != null && blockedAuthor in blockedAuthorIds
+                val authorIgnored = !authorBlocked && blockedAuthor != null && blockedAuthor in ignoredAuthorIds
+                val isBlocked = authorBlocked || authorIgnored
                 val timestamp = message.timestamp?.dateTimeMillis ?: 0L
                 // A hidden blocked message must not open a day either, or a day of only blocked
                 // messages leaves a bare date divider behind.
-                if (!(hideBlocked && authorBlocked)) {
+                if (!(isBlocked && isHidden(authorIgnored))) {
                     if (willAddTimestamp(timestamp, nextDayTimestamp)) {
                         blockedCount =
-                            addBlockedMessage(items, blockedMessage, blockedCount, blockedChunkExpanded, blockedRunIsIgnored, hideBlocked)
+                            addBlockedMessage(items, blockedMessage, blockedCount, blockedChunkExpanded, blockedRunIsIgnored, isHidden(blockedRunIsIgnored))
                     }
                     nextDayTimestamp = tryAddTimestamp(items, message.id, timestamp, nextDayTimestamp)
                 }
                 val isMostRecent = index == metadata.messages.lastIndex
-                val authorIgnored = !authorBlocked && blockedAuthor != null && blockedAuthor in ignoredAuthorIds
-                val isBlocked = authorBlocked || authorIgnored
                 // A run only ever holds one kind, so a change of kind closes the previous run.
                 if (isBlocked && blockedCount > 0 && authorIgnored != blockedRunIsIgnored) {
                     blockedCount =
-                        addBlockedMessage(items, blockedMessage, blockedCount, blockedChunkExpanded, blockedRunIsIgnored, hideBlocked)
+                        addBlockedMessage(items, blockedMessage, blockedCount, blockedChunkExpanded, blockedRunIsIgnored, isHidden(blockedRunIsIgnored))
                 }
                 if (isBlocked) {
                     blockedCount++
@@ -259,9 +261,9 @@ data class WidgetChatListModelMessages(
                 }
                 if (!isBlocked || isMostRecent) {
                     val collapsedRowAdded = blockedCount > 0 && !blockedChunkExpanded &&
-                        !(hideBlocked && !blockedRunIsIgnored)
+                        !isHidden(blockedRunIsIgnored)
                     blockedCount =
-                        addBlockedMessage(items, blockedMessage, blockedCount, blockedChunkExpanded, blockedRunIsIgnored, hideBlocked)
+                        addBlockedMessage(items, blockedMessage, blockedCount, blockedChunkExpanded, blockedRunIsIgnored, isHidden(blockedRunIsIgnored))
                     // A collapsed run renders as its own row, so the messages either side of it are
                     // no longer adjacent and must not be grouped together.
                     if (collapsedRowAdded) groupStart = null
@@ -531,10 +533,10 @@ data class WidgetChatListModelMessages(
             count: Int,
             expanded: Boolean,
             isIgnored: Boolean,
-            hideBlocked: Boolean,
+            hidden: Boolean,
         ): Int {
-            // The "hide blocked messages" flag drops a blocked run without a trace; ignored runs stay.
-            if (count > 0 && !(hideBlocked && !isIgnored)) items.addItem(BlockedMessagesEntry(requireNotNull(message), count, expanded, isIgnored))
+            // The "hide blocked/ignored messages" flags drop a run without a trace.
+            if (count > 0 && !hidden) items.addItem(BlockedMessagesEntry(requireNotNull(message), count, expanded, isIgnored))
             return 0
         }
 

@@ -29,6 +29,8 @@ object FeatureFlags {
     fun setHideSuggestedChannelsEnabled(enabled: Boolean) = setEnabled(ClientSettings.hideSuggestedChannels, enabled)
     fun hideBlockedMessagesEnabled() = enabled(ClientSettings.hideBlockedMessages)
     fun setHideBlockedMessagesEnabled(enabled: Boolean) = setEnabled(ClientSettings.hideBlockedMessages, enabled)
+    fun hideIgnoredMessagesEnabled() = enabled(ClientSettings.hideIgnoredMessages)
+    fun setHideIgnoredMessagesEnabled(enabled: Boolean) = setEnabled(ClientSettings.hideIgnoredMessages, enabled)
     fun chatHeaderStatusIndicatorsEnabled() = enabled(ClientSettings.chatHeaderStatusIndicators)
     fun setChatHeaderStatusIndicatorsEnabled(enabled: Boolean) = setEnabled(ClientSettings.chatHeaderStatusIndicators, enabled)
     fun moreGifProvidersEnabled() = enabled(ClientSettings.moreGifProviders)

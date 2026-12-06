@@ -93,6 +93,7 @@ object ClientSettings {
     val whoReacted = register(BooleanSetting("feature_who_reacted"))
     val hideSuggestedChannels = register(BooleanSetting("feature_hide_suggested_channels"))
     val hideBlockedMessages = register(BooleanSetting("feature_hide_blocked_messages"))
+    val hideIgnoredMessages = register(BooleanSetting("feature_hide_ignored_messages"))
     // Backed up with the account, so each account's restore brings its own proxy.
     val proxyType = register(StringSetting("client_proxy_type"))
     val proxyHost = register(StringSetting("client_proxy_host"))

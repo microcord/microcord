@@ -105,6 +105,10 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
             isChecked = FeatureFlags.hideBlockedMessagesEnabled()
             setOnCheckedListener(FeatureFlags::setHideBlockedMessagesEnabled)
         }
+        binding.settingsFeatureHideIgnoredMessages.apply {
+            isChecked = FeatureFlags.hideIgnoredMessagesEnabled()
+            setOnCheckedListener(FeatureFlags::setHideIgnoredMessagesEnabled)
+        }
         binding.settingsFeatureLegacyMessageMenu.apply {
             isChecked = FeatureFlags.legacyUiEnabled()
             setOnCheckedListener(FeatureFlags::setLegacyUiEnabled)

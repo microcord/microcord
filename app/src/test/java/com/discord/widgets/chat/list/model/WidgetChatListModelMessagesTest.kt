@@ -121,6 +121,13 @@ class WidgetChatListModelMessagesTest {
             inviteResolver = InviteEmbedResolver.UNRESOLVED,
         )
         assertEquals(3, ignored.items.filterIsInstance<BlockedMessagesEntry>().single().blockedCount)
+
+        FeatureFlags.setHideIgnoredMessagesEnabled(true)
+        val hiddenIgnored = WidgetChatListModelMessages.build(
+            channel(), metadata, ignoredAuthorIds = setOf(7L),
+            inviteResolver = InviteEmbedResolver.UNRESOLVED,
+        )
+        assertTrue(hiddenIgnored.items.none { it is BlockedMessagesEntry || it is MessageEntry || it is TimestampEntry })
     }
 
     @Test fun appliesReferenceConcatUnreadAndTimestampRules() {
