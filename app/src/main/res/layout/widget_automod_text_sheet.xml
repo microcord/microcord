@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: edits one of an AutoMod rule's text lists (keywords, regexes, allow list) or its custom message. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+    <TextView android:id="@+id/automod_sheet_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/automod_sheet_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    <com.google.android.material.textfield.TextInputLayout android:id="@+id/automod_sheet_input" android:layout_marginTop="12dp" style="@style/ChannelSettings.Input">
+        <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="top|start" android:inputType="textMultiLine|textNoSuggestions" android:minLines="5" android:maxLines="12" style="@style/ChannelSettings.Input.EditText"/>
+    </com.google.android.material.textfield.TextInputLayout>
+    <com.google.android.material.button.MaterialButton android:id="@+id/automod_sheet_save" android:layout_width="match_parent" android:layout_marginTop="16dp" android:text="@string/save" style="@style/UiKit.Material.Button"/>
+</LinearLayout>

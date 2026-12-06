@@ -141,6 +141,11 @@ coverage and passing builds do not establish complete behavioral parity.
 - Component link-preview embeds (`type: components`) reuse the Components V2 renderer for
   containers, markdown, separators, sections, media and read-only link buttons; a focused
   deserialization-to-row fixture passed before the in-place device install.
+- Server settings use React Native's grouped cards unless the legacy UI flag is on; Server Template
+  and Server Insights rows stay hidden until those screens exist. AutoMod settings (a backport;
+  126.21 has none) list, create, edit and delete rules over `auto-moderation/rules`, following the
+  React Native client's types, limits and responses. A transport test covers the four routes. Rules
+  reload when the list resumes; `AUTO_MODERATION_RULE_*` Gateway events are not stored yet.
 - Forwarded text cards expose their snapshot text to message decorators using the destination
   message and channel IDs. Translate 1.2 uses the same snapshot for Translate Message and
   restores the formatted card on Show Original.

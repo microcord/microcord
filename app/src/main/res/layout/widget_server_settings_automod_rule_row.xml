@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one AutoMod rule, or a setup row for a type without one. The icon is overlaid so the
+  card's divider, which starts at the first child's text, lines up under the name.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:background="?attr/selectableItemBackground">
+    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingStart="64dp" android:paddingEnd="12dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+        <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <TextView android:id="@+id/automod_rule_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+            <TextView android:id="@+id/automod_rule_description" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+            <com.google.android.flexbox.FlexboxLayout android:id="@+id/automod_rule_pills" android:layout_width="match_parent" android:layout_height="wrap_content" app:flexWrap="wrap"/>
+        </LinearLayout>
+        <TextView android:id="@+id/automod_rule_off" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/automod_off" android:textSize="15sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/automod_rule_setup" android:visibility="gone" android:layout_marginStart="8dp" android:text="@string/guild_automod_rule_setup_button" style="@style/UiKit.Material.Button.Secondary.Fit"/>
+        <ImageView android:id="@+id/automod_rule_chevron" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="8dp" android:src="@drawable/ic_menu_chevron" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/automod_rule_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="start|center_vertical" android:layout_marginStart="18dp" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+</FrameLayout>

@@ -44,6 +44,7 @@ import com.discord.api.friendsuggestions.FriendSuggestion
 import com.discord.api.guild.Guild
 import com.discord.api.game.Game
 import com.discord.api.guild.GuildOnboarding
+import com.discord.api.guild.automod.AutoModRule
 import com.discord.api.guild.GuildOnboardingResponses
 import com.discord.api.guild.PruneCountResponse
 import com.discord.api.guild.VanityUrlResponse
@@ -1250,6 +1251,25 @@ interface RestAPIInterface {
 
     @POST("guilds/{guildId}/auto-moderation/report-raid")
     fun reportRaid(@Path("guildId") guildId: Long): Observable<Void>
+
+    @GET("guilds/{guildId}/auto-moderation/rules")
+    fun getAutoModRules(@Path("guildId") guildId: Long): Observable<List<AutoModRule>>
+
+    @POST("guilds/{guildId}/auto-moderation/rules")
+    fun createAutoModRule(
+        @Path("guildId") guildId: Long,
+        @Body body: RestAPIParams.AutoModRuleBody,
+    ): Observable<AutoModRule>
+
+    @PATCH("guilds/{guildId}/auto-moderation/rules/{ruleId}")
+    fun updateAutoModRule(
+        @Path("guildId") guildId: Long,
+        @Path("ruleId") ruleId: Long,
+        @Body body: RestAPIParams.AutoModRuleBody,
+    ): Observable<AutoModRule>
+
+    @DELETE("guilds/{guildId}/auto-moderation/rules/{ruleId}")
+    fun deleteAutoModRule(@Path("guildId") guildId: Long, @Path("ruleId") ruleId: Long): Observable<Void>
 
     @POST("read-states/ack-bulk")
     fun bulkAck(@Body body: RestAPIParams.BulkAck): Observable<Void>

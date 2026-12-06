@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: one AutoMod rule, after React Native's GuildSettingsAutomodRule. Sections a trigger type lacks are hidden. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView android:id="@+id/automod_rule_scroll" style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="32dp" android:focusable="true" android:focusableInTouchMode="true" style="@style/UiKit.ViewGroup.LinearLayout">
+            <ProgressBar android:id="@+id/automod_rule_loading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginTop="32dp" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+            <TextView android:id="@+id/automod_rule_error" android:visibility="gone" android:layout_marginTop="12dp" android:textSize="15sp" android:textColor="@color/status_red" style="@style/UiKit.TextView"/>
+
+            <LinearLayout android:id="@+id/automod_rule_form" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/guild_automod_input_filter_name" style="@style/ChannelSettings.Label"/>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/automod_rule_name" style="@style/ChannelSettings.Input">
+                    <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/guild_automod_input_filter_name_placeholder" android:inputType="textCapSentences" android:maxLines="1" android:maxLength="100" style="@style/ChannelSettings.Input.EditText"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_enabled" app:cs_text="@string/automod_enable_rule" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+                <TextView android:id="@+id/automod_rule_trigger_label" style="@style/ChannelSettings.Label"/>
+                <TextView android:id="@+id/automod_rule_ml_spam" android:visibility="gone" android:layout_marginTop="16dp" android:text="@string/automod_ml_spam_trigger" android:textSize="15sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/automod_rule_presets" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_preset_profanity" app:cs_text="@string/guild_automod_default_keyword_list_profanity_header" app:cs_subtext="@string/guild_automod_default_keyword_list_profanity_subtitle" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_preset_sexual" app:cs_text="@string/guild_automod_default_keyword_list_sexual_content_header" app:cs_subtext="@string/guild_automod_default_keyword_list_sexual_content_subtitle" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_preset_slurs" app:cs_text="@string/guild_automod_default_keyword_list_slurs_header" app:cs_subtext="@string/guild_automod_default_keyword_list_slurs_subtitle" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/automod_rule_mentions" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+                        <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                            <TextView android:text="@string/automod_mention_limit" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+                            <TextView android:layout_marginTop="2dp" android:text="@string/automod_mention_limit_hint" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                        </LinearLayout>
+                        <EditText android:id="@+id/automod_rule_mention_limit" android:layout_width="64dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:gravity="center" android:inputType="number" android:maxLength="2" android:importantForAutofill="no" android:labelFor="@id/automod_rule_mention_limit" android:background="@drawable/channel_settings_input_bg" android:padding="10dp" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+                    </LinearLayout>
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_mention_raid" app:cs_text="@string/automod_mention_raid" app:cs_subtext="@string/automod_mention_raid_hint" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/automod_rule_lists" android:visibility="gone" style="@style/ChannelSettings.Card">
+                    <LinearLayout android:id="@+id/automod_rule_keywords" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/guild_automod_keyword_filter_trigger_header" style="@style/MessageMenu.Row"/>
+                        <TextView android:id="@+id/automod_rule_keywords_value" style="@style/AutoMod.RowValue"/>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/automod_rule_regexes" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/automod_regex_row" style="@style/MessageMenu.Row"/>
+                        <TextView android:id="@+id/automod_rule_regexes_value" style="@style/AutoMod.RowValue"/>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/automod_rule_allow" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/automod_allow_row" style="@style/MessageMenu.Row"/>
+                        <TextView android:id="@+id/automod_rule_allow_value" style="@style/AutoMod.RowValue"/>
+                    </LinearLayout>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+                <TextView android:text="@string/guild_automod_actions_header" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/automod_rule_actions" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_action_block" app:cs_text="@string/guild_automod_actions_block_message_name" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                    <LinearLayout android:id="@+id/automod_rule_custom_message" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/automod_custom_message" style="@style/MessageMenu.Row"/>
+                        <TextView android:id="@+id/automod_rule_custom_message_value" style="@style/AutoMod.RowValue"/>
+                    </LinearLayout>
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_action_alert" app:cs_text="@string/guild_automod_actions_flag_to_channel_name" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_action_timeout" app:cs_text="@string/guild_automod_actions_user_communication_disabled" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                    <com.discord.views.CheckedSetting android:id="@+id/automod_rule_action_quarantine" app:cs_text="@string/guild_automod_actions_quarantine_user" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+                <TextView android:id="@+id/automod_rule_exempt_label" android:text="@string/automod_exempt_title" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:id="@+id/automod_rule_exempt_roles" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/roles" app:drawableStartCompat="@drawable/ic_person_shield_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                        <TextView android:id="@+id/automod_rule_exempt_roles_value" style="@style/AutoMod.RowValue"/>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/automod_rule_exempt_channels" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/channels" app:drawableStartCompat="@drawable/ic_channels_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                        <TextView android:id="@+id/automod_rule_exempt_channels_value" style="@style/AutoMod.RowValue"/>
+                    </LinearLayout>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <TextView android:text="@string/guild_automod_exemption_hint" style="@style/ChannelSettings.Caption"/>
+
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/automod_rule_delete_group" style="@style/ChannelSettings.Card">
+                    <TextView android:id="@+id/automod_rule_delete" android:text="@string/guild_automod_delete_rule" app:drawableStartCompat="@drawable/ic_menu_delete" app:drawableTint="@color/status_red" style="@style/MessageMenu.Row.Danger"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -18,6 +18,7 @@ import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.permissions.ManageGuildContext
 import com.discord.utilities.rx.ui
 import com.discord.widgets.servers.auditlog.WidgetServerSettingsAuditLog
+import com.discord.widgets.servers.automod.WidgetServerSettingsAutoMod
 import com.discord.widgets.servers.community.WidgetServerSettingsCommunityOverview
 import com.discord.widgets.servers.community.WidgetServerSettingsEnableCommunitySteps
 import com.discord.widgets.servers.creator_monetization_eligibility.onboarding.WidgetServerSettingsCreatorMonetizationOnboarding
@@ -204,6 +205,9 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
         bindDestination(binding.serverSettingsOptionModeration) {
             WidgetServerSettingsModeration.launch(it.context, guildId)
         }
+        bindDestination(binding.serverSettingsOptionAutomod) {
+            WidgetServerSettingsAutoMod.launch(it.context, guildId)
+        }
         bindDestination(binding.serverSettingsOptionSecurity) {
             WidgetServerSettingsSecurity.launch(it.context, guildId)
         }
@@ -306,6 +310,7 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
             R.id.server_settings_option_channels,
             R.id.server_settings_option_overview,
             R.id.server_settings_option_moderation,
+            R.id.server_settings_option_automod,
             R.id.server_settings_option_security,
             R.id.server_settings_option_vanity_url,
             R.id.server_settings_option_integrations,

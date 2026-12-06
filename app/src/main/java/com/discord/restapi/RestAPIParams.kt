@@ -4,6 +4,8 @@ import com.discord.api.botuikit.ComponentType
 import com.discord.api.guild.GuildExplicitContentFilter
 import com.discord.api.guild.GuildFeature
 import com.discord.api.guild.GuildNsfwLevel
+import com.discord.api.guild.automod.AutoModAction
+import com.discord.api.guild.automod.AutoModTriggerMetadata
 import com.discord.api.guild.GuildVerificationLevel
 import com.discord.api.guildscheduledevent.GuildScheduledEventEntityMetadata
 import com.discord.api.guildscheduledevent.GuildScheduledEventEntityType
@@ -43,6 +45,21 @@ import java.util.Locale
  * `toString` so they cannot leak through logs or crash reports.
  */
 object RestAPIParams {
+    /**
+     * Manticord: an AutoMod rule to create or modify. A modify request omits [triggerType], which
+     * the server does not let change; exempt lists go as `[]` when empty, as React Native sends them.
+     */
+    data class AutoModRuleBody(
+        val name: String,
+        val eventType: Int,
+        val triggerType: Int?,
+        val triggerMetadata: AutoModTriggerMetadata,
+        val actions: List<AutoModAction>,
+        val enabled: Boolean,
+        val exemptRoles: List<Long>,
+        val exemptChannels: List<Long>,
+    )
+
 
     class ActivateMfaSMS(val password: String) {
         override fun toString(): String = "ActivateMfaSMS(<redacted>)"
