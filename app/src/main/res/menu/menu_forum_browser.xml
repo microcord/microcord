@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:icon="@drawable/ic_arrow_up_24dp" android:id="@+id/menu_forum_jump_to_top" android:title="@string/jump_to_top" app:iconTint="?attr/colorInteractiveNormal" app:showAsAction="ifRoom"/>
+    <item android:icon="@drawable/ic_search_white_24dp" android:id="@+id/search" android:title="@string/search" app:iconTint="?attr/colorInteractiveNormal" app:showAsAction="ifRoom"/>
+</menu>

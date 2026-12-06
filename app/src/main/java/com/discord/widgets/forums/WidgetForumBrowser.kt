@@ -242,13 +242,15 @@ class WidgetForumBrowser : AppFragment(R.layout.widget_forum_browser) {
             Permission.READ_MESSAGE_HISTORY,
             StoreStream.getPermissions().getPermissionsByChannel()[channel.id],
         )
-        if (!canSearch) {
-            appActivity?.toolbar?.menu?.clear()
-            return
-        }
         setActionBarOptionsMenu(
-            R.menu.menu_search,
-            onSelected = { if (it.itemId == R.id.search) toggleSearch() },
+            R.menu.menu_forum_browser,
+            onSelected = {
+                when (it.itemId) {
+                    R.id.search -> toggleSearch()
+                    R.id.menu_forum_jump_to_top -> binding.recyclerView.scrollToPosition(0)
+                }
+            },
+            onConfigured = { it.findItem(R.id.search).isVisible = canSearch },
         )
     }
 

@@ -119,6 +119,24 @@ class MessageHistoryStoreTest {
     }
 
     @Test
+    fun jumpToChannelIdLandsOnTheOldestFetchedMessage() {
+        // A thread started from a message has no message with the thread's id.
+        val loader = loader(mutableListOf()) { request ->
+            val start = if (request.direction == Direction.AROUND) 1_005L else 2_000L
+            Result.success((start until start + 10).map(::message))
+        }
+        val scrolls = mutableListOf<Long>()
+        loader.observeScrollTo().subscribe(scrolls::add)
+        loader.handleAuthToken("test-token")
+        loader.handleConnected(true)
+        loader.handleChannelSelected(1_000)
+
+        loader.jumpToMessage(1_000, 1_000)
+
+        assertEquals(1_005L, scrolls.last())
+    }
+
+    @Test
     fun initialUnreadScrollStaysUntilConsumed() {
         val loader = loader(mutableListOf()) { request ->
             Result.success((101L until 101L + request.limit).map(::message))

@@ -538,6 +538,8 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         toolbar.menu.findItem(R.id.menu_chat_search)?.isVisible = visibleActions[Action.SEARCH] != false
         toolbar.menu.findItem(R.id.menu_chat_side_panel)?.isVisible = visibleActions[Action.MEMBERS] != false
         toolbar.menu.findItem(R.id.menu_chat_pins)?.isVisible = visibleActions[Action.PINS] != false
+        toolbar.menu.findItem(R.id.menu_chat_jump_to_top)?.isVisible =
+            channel.isThread() && visibleActions[Action.JUMP_TO_TOP] != false
         WidgetHomeHeaderManager.configurePluginActions(toolbar.menu, requireContext(), channel)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -549,6 +551,7 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
                 R.id.menu_chat_search -> true.also { openSearch(channel) }
                 R.id.menu_chat_side_panel -> true.also { panels.openEndPanel() }
                 R.id.menu_chat_pins -> true.also { WidgetChannelPinnedMessages.show(requireContext(), channel.id) }
+                R.id.menu_chat_jump_to_top -> true.also { WidgetHomeHeaderManager.jumpToTop(channel.id) }
                 else -> false
             }
         }

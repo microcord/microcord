@@ -12,9 +12,9 @@ class HeaderCustomizationTest {
         val layout = listOf(Entry(Action.MEMBERS), Entry(Action.VOICE, visible = false))
 
         assertEquals(layout, HeaderCustomization.decode(Surface.DM, HeaderCustomization.encode(layout)).take(2))
-        assertEquals(Action.entries.toSet(), HeaderCustomization.decode(Surface.DM, "broken").map(Entry::action).toSet())
+        assertEquals(HeaderCustomization.actions(Surface.DM).toSet(), HeaderCustomization.decode(Surface.DM, "broken").map(Entry::action).toSet())
         assertEquals(
-            setOf(Action.SEARCH, Action.MEMBERS, Action.PINS),
+            setOf(Action.SEARCH, Action.MEMBERS, Action.PINS, Action.JUMP_TO_TOP),
             HeaderCustomization.decode(Surface.CHANNEL, "VOICE:false").map(Entry::action).toSet(),
         )
     }

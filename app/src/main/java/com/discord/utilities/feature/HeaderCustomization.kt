@@ -19,6 +19,7 @@ object HeaderCustomization {
         SEARCH(R.string.search),
         MEMBERS(R.string.members),
         PINS(R.string.pins),
+        JUMP_TO_TOP(R.string.jump_to_top),
     }
 
     enum class Identity {
@@ -30,8 +31,8 @@ object HeaderCustomization {
 
     data class Entry(val action: Action, val visible: Boolean = true)
 
-    private val dmActions = Action.entries
-    private val channelActions = listOf(Action.SEARCH, Action.MEMBERS, Action.PINS)
+    private val dmActions = Action.entries - Action.JUMP_TO_TOP
+    private val channelActions = listOf(Action.SEARCH, Action.MEMBERS, Action.PINS, Action.JUMP_TO_TOP)
 
     fun get(surface: Surface): List<Entry> = decode(
         surface,

@@ -615,7 +615,11 @@ class StoreMessagesLoader @JvmOverloads constructor(
             shouldScrollToNewest -> scrollToSubject.onNext(SCROLL_TO_LATEST)
             isInitial -> scrollToSubject.onNext(SCROLL_TO_LAST_UNREAD)
             isJump -> {
+                // Manticord: a jump to the channel's own id means "its first message" (jump to
+                // top in a thread). Only a forum post's starter carries that id, so any other
+                // thread lands on the oldest message of the window fetched around it.
                 val target = messages.firstOrNull { it.id == messageId }
+                    ?: messages.minByOrNull { it.id }?.takeIf { messageId == channelId }
                 if (target != null) scrollToSubject.onNext(target.id) else onJumpTargetMissing(channelId)
             }
             else -> clearScrollTo()

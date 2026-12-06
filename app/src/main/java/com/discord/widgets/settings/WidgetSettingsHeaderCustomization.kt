@@ -57,6 +57,7 @@ class WidgetSettingsHeaderCustomization : AppFragment(R.layout.widget_settings_h
             Action.SEARCH to binding.headerCustomizationSearch,
             Action.MEMBERS to binding.headerCustomizationMembers,
             Action.PINS to binding.headerCustomizationPins,
+            Action.JUMP_TO_TOP to binding.headerCustomizationJumpToTop,
         )
         val identityToggles = mapOf(
             Identity.HEADER to binding.headerCustomizationShowHeader,
@@ -318,6 +319,7 @@ class WidgetSettingsHeaderCustomization : AppFragment(R.layout.widget_settings_h
         Action.SEARCH -> R.drawable.ic_search_white_24dp
         Action.MEMBERS -> R.drawable.ic_members_24dp
         Action.PINS -> R.drawable.ic_pin_24dp
+        Action.JUMP_TO_TOP -> R.drawable.ic_arrow_up_24dp
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()

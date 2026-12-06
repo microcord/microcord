@@ -67,6 +67,7 @@ object WidgetHomeHeaderManager {
         val startVideoCall: Boolean = false,
         val stopCall: Boolean = false,
         val pins: Boolean = false,
+        val jumpToTop: Boolean = false,
     )
 
     fun configure(widgetHome: WidgetHome, model: WidgetHomeModel, binding: WidgetHomeBinding) {
@@ -206,6 +207,7 @@ object WidgetHomeHeaderManager {
         menu.findItem(R.id.menu_chat_start_video_call).isVisible = state.startVideoCall && visible[Action.VIDEO] != false
         menu.findItem(R.id.menu_chat_stop_call).isVisible = state.stopCall && visible[Action.VOICE] != false
         menu.findItem(R.id.menu_chat_pins).isVisible = state.pins && visible[Action.PINS] != false
+        menu.findItem(R.id.menu_chat_jump_to_top)?.isVisible = state.jumpToTop && visible[Action.JUMP_TO_TOP] != false
         configurePluginActions(menu, context, channel)
     }
 
@@ -314,6 +316,14 @@ object WidgetHomeHeaderManager {
                     R.drawable.ic_pin_24dp,
                     always = true,
                 )
+                Action.JUMP_TO_TOP -> menu.addHeaderAction(
+                    context,
+                    R.id.menu_chat_jump_to_top,
+                    order,
+                    R.string.jump_to_top,
+                    R.drawable.ic_arrow_up_24dp,
+                    always = true,
+                )
             }
         }
     }
@@ -357,6 +367,7 @@ object WidgetHomeHeaderManager {
                 search = true,
                 sidePanel = !isArchivedThread,
                 pins = true,
+                jumpToTop = true,
             )
             else -> MenuState()
         }
@@ -393,6 +404,7 @@ object WidgetHomeHeaderManager {
             }
             R.id.menu_chat_side_panel -> widgetHome.getPanelLayout().openEndPanel()
             R.id.menu_chat_pins -> WidgetChannelPinnedMessages.show(context, model.channelId)
+            R.id.menu_chat_jump_to_top -> jumpToTop(model.channelId)
             R.id.menu_chat_start_call -> launcher.launchVoiceCall(model.channelId)
             R.id.menu_chat_start_group -> inviteToChannel(widgetHome, model.channel)
             R.id.menu_chat_start_video_call -> launcher.launchVideoCall(model.channelId)
@@ -415,6 +427,13 @@ object WidgetHomeHeaderManager {
             GroupInviteFriendsSheet.show(widgetHome.childFragmentManager, channel.id, ANALYTICS_SOURCE)
         }
     }
+
+    /**
+     * Manticord: scrolls a thread or forum post back to its first message. A forum post's starter
+     * message shares the thread's id; a thread started from a message has no message with that id,
+     * so the loader falls back to the oldest one it fetched (see [StoreMessagesLoader]).
+     */
+    internal fun jumpToTop(channelId: Long) = StoreStream.getMessagesLoader().jumpToMessage(channelId, channelId)
 
     internal fun unreadCountText(unreadCount: Int): String? = unreadCount.takeIf { it > 0 }?.toString()
 
@@ -443,6 +462,7 @@ object WidgetHomeHeaderManager {
         R.id.menu_chat_pins,
         R.id.menu_chat_search,
         R.id.menu_chat_side_panel,
+        R.id.menu_chat_jump_to_top,
     )
     private data class CachedHeaderAction(val id: Int, val view: View)
     private val pluginActionViews = WeakHashMap<Menu, MutableMap<String, CachedHeaderAction>>()
