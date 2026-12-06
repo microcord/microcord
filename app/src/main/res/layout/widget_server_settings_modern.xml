@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The modern server settings: same ids as widget_server_settings (the legacy one), so one view binding serves both. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <LinearLayout android:gravity="center_horizontal" android:paddingTop="8dp" android:paddingBottom="8dp" style="@style/UiKit.ViewGroup.LinearLayout">
+                <RelativeLayout android:id="@+id/server_settings_server_icon_container" android:layout_width="80dp" android:layout_height="80dp" style="@style/UiKit.ViewGroup.RelativeLayout">
+                    <com.discord.views.VitoImageView android:id="@+id/server_settings_server_icon" android:layout_width="match_parent" android:layout_height="match_parent" app:placeholderImage="?attr/color_brand_500" app:roundAsCircle="true" app:roundWithOverlayColor="?attr/colorBackgroundPrimary"/>
+                    <TextView android:textSize="28sp" android:textColor="@color/primary_100" android:ellipsize="none" android:gravity="center" android:id="@+id/server_settings_server_icon_text" android:layout_width="match_parent" android:layout_centerInParent="true" style="@style/UiKit.TextView.Large.SingleLine"/>
+                </RelativeLayout>
+                <TextView android:id="@+id/server_settings_server_name" android:layout_marginTop="12dp" android:singleLine="true" android:ellipsize="end" android:textSize="20sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/server_settings_section_general_settings" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/settings" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/server_settings_option_overview" android:text="@string/overview" app:drawableStartCompat="@drawable/ic_info_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_option_channels" android:text="@string/channels" app:drawableStartCompat="@drawable/ic_channels_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_option_integrations" android:text="@string/integrations" app:drawableStartCompat="@drawable/ic_controller_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_server_tag_option" android:text="@string/guild_settings_tag" app:drawableStartCompat="@drawable/ic_tag_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_option_vanity_url" android:text="@string/vanity_url" app:drawableStartCompat="@drawable/ic_link_white_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_official_messages_option" android:text="@string/guild_settings_official_messages" app:drawableStartCompat="@drawable/ic_stamp_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/server_settings_section_expression" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/server_settings_expression" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/server_settings_emojis_option" android:text="@string/emoji" app:drawableStartCompat="@drawable/ic_emoji_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_stickers_option" android:text="@string/guild_settings_stickers" app:drawableStartCompat="@drawable/ic_sticker_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/server_settings_section_user_management" style="@style/UiKit.ViewGroup.LinearLayout">
+                <View android:id="@+id/server_settings_section_user_management_divider" android:visibility="gone" android:layout_width="0dp" android:layout_height="0dp"/>
+                <TextView android:text="@string/people" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/server_settings_members_option" android:text="@string/members" app:drawableStartCompat="@drawable/ic_members_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_roles_option" android:text="@string/roles" app:drawableStartCompat="@drawable/ic_person_shield_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_instant_invites_option" android:text="@string/invites" app:drawableStartCompat="@drawable/ic_menu_link" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/server_settings_section_moderation" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/moderation" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/server_settings_option_moderation" android:text="@string/moderation" app:drawableStartCompat="@drawable/ic_privacy_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_option_automod" android:text="@string/guild_settings_automod_title" app:drawableStartCompat="@drawable/ic_automod_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_option_audit_log" android:text="@string/guild_settings_label_audit_log" app:drawableStartCompat="@drawable/ic_audit_logs_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_bans_option" android:text="@string/bans" app:drawableStartCompat="@drawable/ic_hammer_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_option_security" android:text="@string/security" app:drawableStartCompat="@drawable/ic_security_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/server_settings_section_community" style="@style/UiKit.ViewGroup.LinearLayout">
+                <View android:id="@+id/server_settings_section_community_divider" android:visibility="gone" android:layout_width="0dp" android:layout_height="0dp"/>
+                <TextView android:text="@string/community" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/server_settings_community_overview_option" android:text="@string/guild_settings_community" app:drawableStartCompat="@drawable/ic_community_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_enable_community_option" android:visibility="gone" android:text="@string/guild_settings_community_enable_community" app:drawableStartCompat="@drawable/ic_community_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/server_settings_section_server_monetization" style="@style/UiKit.ViewGroup.LinearLayout">
+                <View android:id="@+id/server_settings_section_server_monetization_divider" android:visibility="gone" android:layout_width="0dp" android:layout_height="0dp"/>
+                <TextView android:text="@string/guild_settings_monetization" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/server_settings_guild_role_subscription_get_started" android:visibility="gone" android:text="@string/guild_role_subscription_empty_cta" app:drawableStartCompat="@drawable/ic_guild_role_subscription_badge" app:drawableEndCompat="@drawable/ic_menu_chevron" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_guild_role_subscription_basic_info" android:visibility="gone" android:text="@string/guild_role_subscription_settings_section_basic_info" app:drawableStartCompat="@drawable/ic_info_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_guild_role_subscription_tiers" android:visibility="gone" android:text="@string/guild_role_subscription_settings_section_tiers" app:drawableStartCompat="@drawable/ic_tiers_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_guild_role_subscription_earnings" android:text="@string/guild_role_subscription_settings_section_payment" app:drawableStartCompat="@drawable/ic_wallet_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/server_settings_guild_role_subscription_emojis" android:visibility="gone" android:text="@string/guild_role_subscription_settings_section_emoji_mobile" app:drawableStartCompat="@drawable/ic_emoji_24dp" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

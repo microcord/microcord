@@ -3,13 +3,17 @@ package com.discord.widgets.servers
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.ImageView
-import android.widget.TextView
+import android.view.ViewGroup
+import androidx.core.view.descendants
+import androidx.core.view.isVisible
 import com.discord.R
 import com.discord.app.AppFragment
 import com.discord.app.appViewModels
+import com.discord.databinding.WidgetServerSettingsBinding
 import com.discord.models.guild.Guild
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.permissions.ManageGuildContext
 import com.discord.utilities.rx.ui
@@ -21,6 +25,7 @@ import com.discord.widgets.servers.guild_role_subscription.WidgetServerSettingsG
 import com.discord.widgets.servers.guild_role_subscription.WidgetServerSettingsGuildRoleSubscriptions
 import com.discord.widgets.servers.guild_role_subscription.payments.WidgetServerSettingsGuildRoleSubscriptionEarnings
 import com.discord.widgets.servers.settings.invites.WidgetServerSettingsInstantInvites
+import com.discord.widgets.chat.list.actions.MessageMenuGroup
 import com.discord.widgets.servers.settings.members.WidgetServerSettingsMembers
 import com.discord.widgets.settings.SettingsNavigation
 
@@ -36,6 +41,10 @@ import com.discord.widgets.settings.SettingsNavigation
  * **Rows whose destination screen has not been reconstructed stay hidden even when the permission
  * allows them** — see [IMPLEMENTED_OPTIONS]. That set is the only thing to change as those screens
  * land; the permission gating below already matches the reference.
+ *
+ * Manticord: unless the legacy UI flag is on, the screen uses the React Native client's grouped
+ * cards (Settings, Expression, People, Moderation, Community). Both layouts share every id, so
+ * one binding drives either.
  */
 class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
 
@@ -48,17 +57,27 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
         WidgetServerSettingsViewModel(guildId)
     }
 
-    private lateinit var serverIcon: ImageView
-    private lateinit var serverIconText: TextView
-    private lateinit var serverName: TextView
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+    private var _binding: WidgetServerSettingsBinding? = null
+    private val binding get() = requireNotNull(_binding)
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_modern else R.layout.widget_server_settings,
+            container,
+            false,
+        )
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
+        _binding = WidgetServerSettingsBinding.bind(view)
         setActionBarDisplayHomeAsUpEnabled()
         setActionBarTitle(R.string.server_settings)
-        serverIcon = view.findViewById(R.id.server_settings_server_icon)
-        serverIconText = view.findViewById(R.id.server_settings_server_icon_text)
-        serverName = view.findViewById(R.id.server_settings_server_name)
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onViewBoundOrOnResume() {
@@ -83,11 +102,19 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
 
     private fun configureHeader(model: WidgetServerSettingsViewModel.ViewState.Loaded) {
         val iconUrl = IconUtils.getForGuild(model.guild, allowAnimation = true, size = HEADER_ICON_SIZE_DP)
-        serverName.text = model.guild.name
-        IconUtils.setIcon(serverIcon, iconUrl, R.dimen.avatar_size_hero)
+        binding.serverSettingsServerName.text = model.guild.name
+        IconUtils.setIcon(binding.serverSettingsServerIcon, iconUrl, R.dimen.avatar_size_hero)
         // The lettered fallback is a sibling of the image, not a placeholder inside it.
-        serverIconText.visibility = if (iconUrl == null) View.VISIBLE else View.GONE
-        serverIconText.text = model.guild.shortName
+        binding.serverSettingsServerIconText.visibility = if (iconUrl == null) View.VISIBLE else View.GONE
+        binding.serverSettingsServerIconText.text = model.guild.shortName
+        // The modern header's icon opens Overview, where the icon is changed, as React Native's does.
+        binding.serverSettingsServerIcon.setOnClickListener(
+            if (modern && model.manageGuildContext.canManageServer) {
+                View.OnClickListener { WidgetServerSettingsOverview.launch(it.context, model.guild.id) }
+            } else {
+                null
+            },
+        )
 
         setActionBarOptionsMenu(
             if (model.canDeleteGuild) R.menu.menu_server_settings else R.menu.menu_empty,
@@ -103,143 +130,147 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
         val permissions = model.manageGuildContext
         val guildId = model.guild.id
 
-        bindOption(R.id.server_settings_option_overview, permissions.canManageServer)
-        bindOption(R.id.server_settings_option_moderation, permissions.canManageServer)
-        bindOption(R.id.server_settings_option_audit_log, permissions.canViewAuditLogs)
-        bindOption(R.id.server_settings_option_channels, permissions.canManageChannels)
-        bindOption(R.id.server_settings_option_integrations, permissions.canManageServer)
-        bindOption(R.id.server_settings_option_security, permissions.isOwnerWithRequiredMFALevel)
+        bindOption(binding.serverSettingsOptionOverview, permissions.canManageServer)
+        bindOption(binding.serverSettingsOptionModeration, permissions.canManageServer)
+        bindOption(binding.serverSettingsOptionAutomod, permissions.canManageServer)
+        bindOption(binding.serverSettingsOptionAuditLog, permissions.canViewAuditLogs)
+        bindOption(binding.serverSettingsOptionChannels, permissions.canManageChannels)
+        bindOption(binding.serverSettingsOptionIntegrations, permissions.canManageServer)
+        bindOption(binding.serverSettingsOptionSecurity, permissions.isOwnerWithRequiredMFALevel)
         bindOption(
-            R.id.server_settings_option_vanity_url,
+            binding.serverSettingsOptionVanityUrl,
             permissions.canManageServer && model.hasVanityUrl,
         )
-        bindOption(R.id.server_settings_emojis_option, permissions.canManageEmojisAndStickers)
-        bindOption(R.id.server_settings_stickers_option, permissions.canManageEmojisAndStickers)
+        bindOption(binding.serverSettingsEmojisOption, permissions.canManageEmojisAndStickers)
+        bindOption(binding.serverSettingsStickersOption, permissions.canManageEmojisAndStickers)
         bindOption(
-            R.id.server_settings_official_messages_option,
+            binding.serverSettingsOfficialMessagesOption,
             permissions.canManageServer && model.isVerified,
         )
         bindOption(
-            R.id.server_settings_server_tag_option,
+            binding.serverSettingsServerTagOption,
             permissions.canManageServer && model.hasGuildTags,
         )
 
         // The community section as a whole needs Manage Server; inside it, exactly one of
         // "Overview" and "Enable Community" is shown, depending on whether the guild is one.
         bindOption(
-            R.id.server_settings_community_overview_option,
+            binding.serverSettingsCommunityOverviewOption,
             permissions.canManageServer && model.isCommunity,
         )
         bindOption(
-            R.id.server_settings_enable_community_option,
+            binding.serverSettingsEnableCommunityOption,
             permissions.canManageServer && !model.isCommunity,
         )
 
         val showSubscriptionSections =
             model.canManageGuildRoleSubscriptions && model.hasGuildRoleSubscriptions
         bindOption(
-            R.id.server_settings_guild_role_subscription_get_started,
+            binding.serverSettingsGuildRoleSubscriptionGetStarted,
             model.canManageGuildRoleSubscriptions &&
                 !model.hasGuildRoleSubscriptions &&
                 !model.isCreatorMonetizable,
         )
-        bindOption(R.id.server_settings_guild_role_subscription_basic_info, showSubscriptionSections)
-        bindOption(R.id.server_settings_guild_role_subscription_tiers, showSubscriptionSections)
-        bindOption(R.id.server_settings_guild_role_subscription_earnings, showSubscriptionSections)
-        bindOption(R.id.server_settings_guild_role_subscription_emojis, showSubscriptionSections)
+        bindOption(binding.serverSettingsGuildRoleSubscriptionBasicInfo, showSubscriptionSections)
+        bindOption(binding.serverSettingsGuildRoleSubscriptionTiers, showSubscriptionSections)
+        bindOption(binding.serverSettingsGuildRoleSubscriptionEarnings, showSubscriptionSections)
+        bindOption(binding.serverSettingsGuildRoleSubscriptionEmojis, showSubscriptionSections)
 
         // Members is the one row the reference never gates: any member who reaches this screen at
         // all may open the member list.
-        bindOption(R.id.server_settings_members_option, true)
-        bindOption(R.id.server_settings_roles_option, permissions.canManageRoles)
-        bindOption(R.id.server_settings_instant_invites_option, permissions.canManageServer)
-        bindOption(R.id.server_settings_bans_option, permissions.canManageBans)
+        bindOption(binding.serverSettingsMembersOption, true)
+        bindOption(binding.serverSettingsRolesOption, permissions.canManageRoles)
+        bindOption(binding.serverSettingsInstantInvitesOption, permissions.canManageServer)
+        bindOption(binding.serverSettingsBansOption, permissions.canManageBans)
 
-        bindDestination(R.id.server_settings_bans_option) {
+        bindDestination(binding.serverSettingsBansOption) {
             WidgetServerSettingsBans.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_audit_log) {
+        bindDestination(binding.serverSettingsOptionAuditLog) {
             WidgetServerSettingsAuditLog.launch(it.context, guildId, model.guild.name)
         }
-        bindDestination(R.id.server_settings_members_option) {
+        bindDestination(binding.serverSettingsMembersOption) {
             WidgetServerSettingsMembers.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_roles_option) {
+        bindDestination(binding.serverSettingsRolesOption) {
             WidgetServerSettingsRoles.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_channels) {
+        bindDestination(binding.serverSettingsOptionChannels) {
             WidgetServerSettingsChannels.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_overview) {
+        bindDestination(binding.serverSettingsOptionOverview) {
             WidgetServerSettingsOverview.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_moderation) {
+        bindDestination(binding.serverSettingsOptionModeration) {
             WidgetServerSettingsModeration.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_security) {
+        bindDestination(binding.serverSettingsOptionSecurity) {
             WidgetServerSettingsSecurity.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_vanity_url) {
+        bindDestination(binding.serverSettingsOptionVanityUrl) {
             WidgetServerSettingsVanityUrl.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_option_integrations) {
+        bindDestination(binding.serverSettingsOptionIntegrations) {
             WidgetServerSettingsIntegrations.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_instant_invites_option) {
+        bindDestination(binding.serverSettingsInstantInvitesOption) {
             WidgetServerSettingsInstantInvites.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_emojis_option) {
+        bindDestination(binding.serverSettingsEmojisOption) {
             WidgetServerSettingsEmojis.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_stickers_option) {
+        bindDestination(binding.serverSettingsStickersOption) {
             WidgetServerSettingsStickers.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_official_messages_option) {
+        bindDestination(binding.serverSettingsOfficialMessagesOption) {
             WidgetServerSettingsOfficialMessages.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_server_tag_option) {
+        bindDestination(binding.serverSettingsServerTagOption) {
             WidgetServerSettingsServerTag.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_community_overview_option) {
+        bindDestination(binding.serverSettingsCommunityOverviewOption) {
             WidgetServerSettingsCommunityOverview.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_enable_community_option) {
+        bindDestination(binding.serverSettingsEnableCommunityOption) {
             WidgetServerSettingsEnableCommunitySteps.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_guild_role_subscription_get_started) {
+        bindDestination(binding.serverSettingsGuildRoleSubscriptionGetStarted) {
             WidgetServerSettingsCreatorMonetizationOnboarding.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_guild_role_subscription_basic_info) {
+        bindDestination(binding.serverSettingsGuildRoleSubscriptionBasicInfo) {
             WidgetServerSettingsGuildRoleSubscriptions.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_guild_role_subscription_tiers) {
+        bindDestination(binding.serverSettingsGuildRoleSubscriptionTiers) {
             WidgetServerSettingsGuildRoleSubscriptionTierList.launch(it.context, guildId)
         }
-        bindDestination(R.id.server_settings_guild_role_subscription_earnings) {
+        bindDestination(binding.serverSettingsGuildRoleSubscriptionEarnings) {
             WidgetServerSettingsGuildRoleSubscriptionEarnings.launch(it.context)
         }
-        bindDestination(R.id.server_settings_guild_role_subscription_emojis) {
+        bindDestination(binding.serverSettingsGuildRoleSubscriptionEmojis) {
             WidgetServerSettingsEmojis.launch(it.context, guildId, roleSubscription = true)
         }
     }
 
     /** Shows the row when [allowed] *and* its destination exists; hides it otherwise. */
-    private fun bindOption(optionId: Int, allowed: Boolean) {
-        requireView().findViewById<View>(optionId).visibility =
-            if (allowed && optionId in IMPLEMENTED_OPTIONS) View.VISIBLE else View.GONE
+    private fun bindOption(option: View, allowed: Boolean) {
+        option.isVisible = allowed && option.id in IMPLEMENTED_OPTIONS
     }
 
-    private fun bindDestination(optionId: Int, onClick: (View) -> Unit) {
-        requireView().findViewById<View>(optionId).setOnClickListener(onClick)
+    private fun bindDestination(option: View, onClick: (View) -> Unit) {
+        option.setOnClickListener(onClick)
     }
 
-    /** A section header is only worth showing when at least one of its rows survived the gate. */
+    /**
+     * A section header is only worth showing when at least one of its rows survived the gate.
+     *
+     * The two layouts group the rows differently, so a section is judged by the rows it actually
+     * holds; the sections only one layout has are looked up by id, which the shared binding cannot.
+     */
     private fun configureSectionsVisibility() {
-        val view = requireView()
-        SECTIONS.forEach { (sectionId, optionIds) ->
-            val anyVisible = optionIds.any { view.findViewById<View>(it).visibility == View.VISIBLE }
-            view.findViewById<View>(sectionId).visibility =
-                if (anyVisible) View.VISIBLE else View.GONE
+        SECTION_IDS.forEach { sectionId ->
+            val section = binding.root.findViewById<ViewGroup>(sectionId) ?: return@forEach
+            section.descendants.filterIsInstance<MessageMenuGroup>().forEach(MessageMenuGroup::refresh)
+            section.isVisible = section.descendants.any { it.id in IMPLEMENTED_OPTIONS && it.isVisible }
         }
     }
 
@@ -292,38 +323,14 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
             R.id.server_settings_guild_role_subscription_emojis,
         )
 
-        /** Section container → the option rows inside it. */
-        private val SECTIONS = listOf(
-            R.id.server_settings_section_general_settings to listOf(
-                R.id.server_settings_option_overview,
-                R.id.server_settings_option_moderation,
-                R.id.server_settings_option_audit_log,
-                R.id.server_settings_option_channels,
-                R.id.server_settings_option_integrations,
-                R.id.server_settings_option_security,
-                R.id.server_settings_option_vanity_url,
-                R.id.server_settings_emojis_option,
-                R.id.server_settings_stickers_option,
-                R.id.server_settings_official_messages_option,
-                R.id.server_settings_server_tag_option,
-            ),
-            R.id.server_settings_section_community to listOf(
-                R.id.server_settings_community_overview_option,
-                R.id.server_settings_enable_community_option,
-            ),
-            R.id.server_settings_section_server_monetization to listOf(
-                R.id.server_settings_guild_role_subscription_get_started,
-                R.id.server_settings_guild_role_subscription_basic_info,
-                R.id.server_settings_guild_role_subscription_tiers,
-                R.id.server_settings_guild_role_subscription_earnings,
-                R.id.server_settings_guild_role_subscription_emojis,
-            ),
-            R.id.server_settings_section_user_management to listOf(
-                R.id.server_settings_members_option,
-                R.id.server_settings_roles_option,
-                R.id.server_settings_instant_invites_option,
-                R.id.server_settings_bans_option,
-            ),
+        /** Section containers of either layout. */
+        private val SECTION_IDS = listOf(
+            R.id.server_settings_section_general_settings,
+            R.id.server_settings_section_expression,
+            R.id.server_settings_section_user_management,
+            R.id.server_settings_section_moderation,
+            R.id.server_settings_section_community,
+            R.id.server_settings_section_server_monetization,
         )
 
         fun newInstance(guildId: Long) = WidgetServerSettings().apply {
