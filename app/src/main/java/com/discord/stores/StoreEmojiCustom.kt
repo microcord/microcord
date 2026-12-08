@@ -117,13 +117,13 @@ class StoreEmojiCustom(
         allGuildEmojiSnapshot = allGuildEmoji.entries.associate { (guildId, emojis) ->
             guildId to emojis.toMap()
         }
-        allowedGuildEmojiPersister.set(
-            allowedGuildEmojis.entries.associate { (guildId, byRole) ->
-                val flattened = LinkedHashMap<Long, ModelEmojiCustom>()
-                byRole.values.forEach(flattened::putAll)
-                guildId to flattened
-            },
-        )
+        val cached = CachedGuildEmojisMap((allowedGuildEmojis.size * 4) / 3 + 2)
+        allowedGuildEmojis.forEach { (guildId, byRole) ->
+            val flattened = LinkedHashMap<Long, ModelEmojiCustom>()
+            byRole.values.forEach(flattened::putAll)
+            cached[guildId] = flattened
+        }
+        allowedGuildEmojiPersister.set(cached)
     }
 
     @StoreThread

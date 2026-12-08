@@ -12,7 +12,11 @@ data class GeoRestrictedGuild(
     val name: String,
     val icon: String?,
 ) {
-    val shortName: String = Guild.toShortName(name)
+    @Transient
+    private var cachedShortName: String? = null
+
+    val shortName: String
+        get() = cachedShortName ?: Guild.toShortName(name).also { cachedShortName = it }
 
     fun hasIcon() = !icon.isNullOrEmpty()
 }

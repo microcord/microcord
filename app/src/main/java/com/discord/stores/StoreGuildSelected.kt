@@ -36,7 +36,7 @@ class StoreGuildSelected(
 ) : StoreV2() {
     private val selectedGuildIds = LeastRecentlyAddedSet<Long>(MAX_SAVED_GUILD_IDS)
     private var selectedGuildIdsSnapshot: List<Long> = emptyList()
-    private val selectedGuildIdsCache = Persister(CACHE_KEY, LeastRecentlyAddedSet<Long>(MAX_SAVED_GUILD_IDS))
+    private val selectedGuildIdsCache = Persister<Set<Long>>(CACHE_KEY, CachedLongLinkedSet(MAX_SAVED_GUILD_IDS))
 
     fun getSelectedGuildId(): Long = selectedGuildIdsSnapshot.firstOrNull() ?: UNSELECTED
     fun getRecentlySelectedGuildIds(): List<Long> = selectedGuildIdsSnapshot
@@ -126,7 +126,7 @@ class StoreGuildSelected(
         if (selectedGuildIds.isEmpty()) selectedGuildIds.add(UNSELECTED)
         trackGuildViewed(selectedGuildIds.last())
         val lurkingGuildIds = getLurkingGuildIds()
-        val persisted = LeastRecentlyAddedSet<Long>(MAX_SAVED_GUILD_IDS)
+        val persisted = CachedLongLinkedSet(MAX_SAVED_GUILD_IDS * 2)
         persisted.addAll(selectedGuildIds.filterNot(lurkingGuildIds::contains))
         selectedGuildIdsCache.set(persisted, persist = true)
         selectedGuildIdsSnapshot = selectedGuildIds.toList().asReversed()

@@ -13,6 +13,7 @@ import com.discord.api.user.User
 import com.discord.api.utcdatetime.UtcDateTime
 import com.discord.models.domain.ModelMuteConfig
 import com.discord.models.domain.ModelNotificationSettings
+import com.discord.models.domain.emoji.ModelEmojiCustom
 import com.discord.models.message.Message
 import com.discord.utilities.persister.Persister
 import com.google.gson.Gson
@@ -200,5 +201,60 @@ class CachedMapsTest {
         val restored = Persister("msgs_new", emptyMap<Long, List<Message>>()).get()
         assertEquals(messages, restored)
         assertTrue(restored is CachedMessagesMap)
+    }
+
+    @Test
+    fun `cached long sets and guild emoji map round trip and upgrade from plain collections`() {
+        val setIds = linkedSetOf(100L, 200L, 300L)
+        val emojis = linkedMapOf<Long, Map<Long, ModelEmojiCustom>>(
+            42L to linkedMapOf(
+                9001L to ModelEmojiCustom(
+                    id = 9001L,
+                    name = "pepe",
+                    roles = arrayListOf(10L, 20L),
+                    requireColons = true,
+                    managed = false,
+                    disambiguationIndex = 0,
+                    nameDisambiguated = null,
+                    animated = true,
+                    usable = true,
+                    available = true,
+                    guildId = 42L,
+                ),
+            ),
+        )
+
+        Persister.init(directory, Observable.never())
+        Persister("set_old", emptySet<Long>()).set(HashSet(setIds), persist = true)
+        Persister("set_new", emptySet<Long>()).set(CachedLongSet().apply { addAll(setIds) }, persist = true)
+        Persister("linked_new", emptySet<Long>()).set(CachedLongLinkedSet().apply { addAll(setIds) }, persist = true)
+        Persister("emoji_old", emptyMap<Long, Map<Long, ModelEmojiCustom>>()).set(emojis, persist = true)
+        Persister("emoji_new", emptyMap<Long, Map<Long, ModelEmojiCustom>>()).set(
+            CachedGuildEmojisMap().apply { putAll(emojis) },
+            persist = true,
+        )
+
+        Persister.init(directory, Observable.never())
+        assertEquals(setIds, Persister("set_old", emptySet<Long>()).get())
+        val restoredSet = Persister("set_new", emptySet<Long>()).get()
+        assertEquals(setIds, restoredSet)
+        assertTrue(restoredSet is CachedLongSet)
+
+        val restoredLinked = Persister("linked_new", emptySet<Long>()).get()
+        assertEquals(listOf(100L, 200L, 300L), restoredLinked.toList())
+        assertTrue(restoredLinked is CachedLongLinkedSet)
+
+        // Plain Kryo omits @Transient usable, while CachedGuildEmojisMap preserves usable too.
+        val restoredOldEmoji = Persister("emoji_old", emptyMap<Long, Map<Long, ModelEmojiCustom>>())
+            .get().getValue(42L).getValue(9001L)
+        val expectedEmoji = emojis.getValue(42L).getValue(9001L)
+        assertEquals(expectedEmoji.id, restoredOldEmoji.id)
+        assertEquals(expectedEmoji.name, restoredOldEmoji.name)
+        assertEquals(expectedEmoji.roles, restoredOldEmoji.roles)
+        assertEquals(expectedEmoji.isAnimated, restoredOldEmoji.isAnimated)
+        assertEquals(expectedEmoji.guildId, restoredOldEmoji.guildId)
+        val restoredEmojis = Persister("emoji_new", emptyMap<Long, Map<Long, ModelEmojiCustom>>()).get()
+        assertEquals(emojis, restoredEmojis)
+        assertTrue(restoredEmojis is CachedGuildEmojisMap)
     }
 }

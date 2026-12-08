@@ -164,7 +164,7 @@ class RestAPIBuilder(
     ): T {
         require(contentType == CONTENT_TYPE_JSON || contentType == CONTENT_TYPE_TEXT)
         val gson = gson(serializeNulls)
-        val client = OkHttpClient.Builder()
+        val client = baseClient.newBuilder()
             .cookieJar(cookieJar)
             .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
             .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
@@ -189,25 +189,32 @@ class RestAPIBuilder(
             .create(apiDefinition)
     }
 
-    private fun gson(serializeNulls: Boolean): Gson = GsonBuilder()
-        .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
-        .registerDiscordApiTypeAdapters()
-        .registerTypeAdapterFactory(Model.TypeAdapterFactory())
-        // A channel reorder must be able to write `"parent_id": null` to move a channel out of its
-        // category while still omitting the key when the parent is unchanged, which the default
-        // reflective adapter cannot express.
-        .registerTypeAdapter(
-            RestAPIParams.ChannelPosition::class.java,
-            RestAPIParams.ChannelPosition.Serializer(),
-        )
-        .apply { if (serializeNulls) serializeNulls() }
-        .create()
+    private fun gson(serializeNulls: Boolean): Gson =
+        if (serializeNulls) serializeNullsGson else defaultGson
 
     companion object {
         const val CONTENT_TYPE_JSON = "application/json"
         const val CONTENT_TYPE_TEXT = "text/plain"
         const val API_VERSION = 9
         const val DEFAULT_TIMEOUT_MILLIS = 30_000L
+
+        private val baseClient: OkHttpClient by lazy { OkHttpClient() }
+        private val defaultGson: Gson by lazy { buildGson(serializeNulls = false) }
+        private val serializeNullsGson: Gson by lazy { buildGson(serializeNulls = true) }
+
+        private fun buildGson(serializeNulls: Boolean): Gson = GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .registerDiscordApiTypeAdapters()
+            .registerTypeAdapterFactory(Model.TypeAdapterFactory())
+            // A channel reorder must be able to write `"parent_id": null` to move a channel out of its
+            // category while still omitting the key when the parent is unchanged, which the default
+            // reflective adapter cannot express.
+            .registerTypeAdapter(
+                RestAPIParams.ChannelPosition::class.java,
+                RestAPIParams.ChannelPosition.Serializer(),
+            )
+            .apply { if (serializeNulls) serializeNulls() }
+            .create()
 
         @JvmStatic
         var clientCallback: (String, OkHttpClient) -> Unit = { _, _ -> }

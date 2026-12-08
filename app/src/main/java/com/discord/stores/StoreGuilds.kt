@@ -44,9 +44,10 @@ class StoreGuilds(
     private val userStore: StoreUser,
     private val dispatcher: Dispatcher,
     private val observationDeck: ObservationDeck,
-    private val guildsCache: Persister<Map<Long, Guild>> = Persister(GUILDS_CACHE_KEY, emptyMap()),
+    private val guildsCache: Persister<Map<Long, Guild>> =
+        Persister(GUILDS_CACHE_KEY, emptyMap(), preloadWeight = 10),
     private val guildRolesCache: Persister<Map<Long, Map<Long, GuildRole>>> =
-        Persister(GUILD_ROLES_CACHE_KEY, emptyMap()),
+        Persister(GUILD_ROLES_CACHE_KEY, emptyMap(), preloadWeight = 6),
     private val guildsJoinedAtCache: Persister<Map<Long, Long>> =
         Persister(GUILD_JOINED_AT_CACHE_KEY, emptyMap()),
     /**

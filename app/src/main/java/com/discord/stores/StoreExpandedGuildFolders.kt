@@ -11,7 +11,7 @@ class StoreExpandedGuildFolders(
 ) : StoreV2() {
     private val openFolderIds = HashSet<Long>()
     private var openFolderIdsSnapshot: Set<Long> = emptySet()
-    private val openFolderIdsCache = Persister(CACHE_KEY_OPEN_FOLDERS, HashSet<Long>())
+    private val openFolderIdsCache = Persister<Set<Long>>(CACHE_KEY_OPEN_FOLDERS, CachedLongSet())
 
     fun getOpenFolderIds(): Set<Long> = openFolderIdsSnapshot
     fun observeOpenFolderIds(): Observable<Set<Long>> =
@@ -46,7 +46,7 @@ class StoreExpandedGuildFolders(
 
     override fun snapshotData() {
         openFolderIdsSnapshot = openFolderIds.toSet()
-        openFolderIdsCache.set(HashSet(openFolderIds), persist = true)
+        openFolderIdsCache.set(CachedLongSet((openFolderIds.size * 4) / 3 + 2).apply { addAll(openFolderIds) }, persist = true)
     }
 
     companion object {

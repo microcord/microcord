@@ -60,7 +60,11 @@ data class Guild(
     /** The guild's server tag, when it has one. */
     val profile: GuildTagProfile? = null,
 ) {
-    val shortName: String = toShortName(name)
+    @Transient
+    private var cachedShortName: String? = null
+
+    val shortName: String
+        get() = cachedShortName ?: toShortName(name).also { cachedShortName = it }
 
     fun hasIcon() = !icon.isNullOrEmpty()
 

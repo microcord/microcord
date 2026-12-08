@@ -25,7 +25,7 @@ class StoreUnreadSettingNotice(
     private val dispatcher: Dispatcher,
     private val observationDeck: ObservationDeck,
     private val clock: Clock,
-    private val cache: Persister<Map<Long, ChannelActivity>> = Persister(CACHE_KEY, emptyMap()),
+    private val cache: Persister<Map<Long, ChannelActivity>> = Persister(CACHE_KEY, emptyMap(), preload = false),
 ) : StoreV2() {
 
     data class ChannelActivity(

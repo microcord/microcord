@@ -35,7 +35,7 @@ class StoreNotifications(
     private val onMessageCandidate: (Message, NotificationPolicy.Delivery) -> Unit = { _, _ -> },
     private val registerPushToken: (authToken: String, pushToken: String?, persisted: (Boolean) -> Unit) -> Unit =
         { _, pushToken, persisted -> registerDevice(pushToken, persisted) },
-    private val settingsCache: Persister<NotificationSettingsV2> = Persister(SETTINGS_CACHE_KEY, NotificationSettingsV2(), deviceScoped = true),
+    private val settingsCache: Persister<NotificationSettingsV2> = Persister(SETTINGS_CACHE_KEY, NotificationSettingsV2(), preload = false, deviceScoped = true),
     /**
      * The four inputs the reference folds into a completed `NotificationClient.SettingsV2`. They are
      * injectable so the fold is testable without a store graph. The production defaults use this

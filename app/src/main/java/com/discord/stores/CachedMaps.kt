@@ -2,6 +2,7 @@ package com.discord.stores
 
 import com.discord.models.domain.ModelMuteConfig
 import com.discord.models.domain.ModelNotificationSettings
+import com.discord.models.domain.emoji.ModelEmojiCustom
 import com.discord.models.message.Message
 import com.discord.models.message.MessageCacheFormat
 import com.esotericsoftware.kryo.DefaultSerializer
@@ -317,5 +318,125 @@ class CachedMessagesMap(capacity: Int = 16) : HashMap<Long, List<Message>>(capac
 
     internal companion object {
         const val MAGIC = 0x4D534701
+    }
+}
+
+@DefaultSerializer(CachedLongSet.KryoSerializer::class)
+class CachedLongSet(capacity: Int = 16) : HashSet<Long>(capacity) {
+    class KryoSerializer : Serializer<CachedLongSet>() {
+        override fun write(kryo: Kryo, output: Output, set: CachedLongSet) {
+            CacheHeader.write(output, MAGIC, VERSION)
+            output.writeVarInt(set.size, true)
+            set.forEach { output.writeLong(it) }
+        }
+
+        override fun read(kryo: Kryo, input: Input, type: Class<CachedLongSet>): CachedLongSet {
+            CacheHeader.check(input, MAGIC, VERSION)
+            val size = input.readVarInt(true)
+            return CachedLongSet((size * 4) / 3 + 2).apply {
+                repeat(size) { add(input.readLong()) }
+            }
+        }
+    }
+
+    internal companion object {
+        const val MAGIC = 0x4C534501
+        const val VERSION = 1
+    }
+}
+
+@DefaultSerializer(CachedLongLinkedSet.KryoSerializer::class)
+class CachedLongLinkedSet(capacity: Int = 16) : LinkedHashSet<Long>(capacity) {
+    class KryoSerializer : Serializer<CachedLongLinkedSet>() {
+        override fun write(kryo: Kryo, output: Output, set: CachedLongLinkedSet) {
+            CacheHeader.write(output, MAGIC, VERSION)
+            output.writeVarInt(set.size, true)
+            set.forEach { output.writeLong(it) }
+        }
+
+        override fun read(kryo: Kryo, input: Input, type: Class<CachedLongLinkedSet>): CachedLongLinkedSet {
+            CacheHeader.check(input, MAGIC, VERSION)
+            val size = input.readVarInt(true)
+            return CachedLongLinkedSet((size * 4) / 3 + 2).apply {
+                repeat(size) { add(input.readLong()) }
+            }
+        }
+    }
+
+    internal companion object {
+        const val MAGIC = 0x4C4C5301
+        const val VERSION = 1
+    }
+}
+
+@DefaultSerializer(CachedGuildEmojisMap.KryoSerializer::class)
+class CachedGuildEmojisMap(capacity: Int = 16) : LinkedHashMap<Long, Map<Long, ModelEmojiCustom>>(capacity) {
+    class KryoSerializer : Serializer<CachedGuildEmojisMap>() {
+        override fun write(kryo: Kryo, output: Output, map: CachedGuildEmojisMap) {
+            CacheHeader.write(output, MAGIC, VERSION)
+            output.writeVarInt(map.size, true)
+            map.forEach { (guildId, emojis) ->
+                output.writeLong(guildId)
+                output.writeVarInt(emojis.size, true)
+                emojis.forEach { (_, emoji) ->
+                    output.writeLong(emoji.id)
+                    output.writeString(emoji.name)
+                    val roles = emoji.roles
+                    val flags = (if (emoji.isRequireColons) 1 else 0) or
+                        (if (emoji.isManaged) 2 else 0) or
+                        (if (emoji.isAnimated) 4 else 0) or
+                        (if (emoji.available != false) 8 else 0) or
+                        (if (roles.isNotEmpty()) 16 else 0) or
+                        (if (emoji.isGenuinelyUsable()) 32 else 0)
+                    output.writeByte(flags)
+                    if (roles.isNotEmpty()) {
+                        output.writeVarInt(roles.size, true)
+                        roles.forEach { output.writeLong(it) }
+                    }
+                }
+            }
+        }
+
+        override fun read(kryo: Kryo, input: Input, type: Class<CachedGuildEmojisMap>): CachedGuildEmojisMap {
+            CacheHeader.check(input, MAGIC, VERSION)
+            val guildCount = input.readVarInt(true)
+            return CachedGuildEmojisMap((guildCount * 4) / 3 + 2).apply {
+                repeat(guildCount) {
+                    val guildId = input.readLong()
+                    val emojiCount = input.readVarInt(true)
+                    val emojis = LinkedHashMap<Long, ModelEmojiCustom>((emojiCount * 4) / 3 + 2)
+                    repeat(emojiCount) {
+                        val id = input.readLong()
+                        val name = input.readString() ?: ""
+                        val flags = input.readByte().toInt()
+                        val roles = if ((flags and 16) != 0) {
+                            val roleCount = input.readVarInt(true)
+                            ArrayList<Long>(roleCount).apply { repeat(roleCount) { add(input.readLong()) } }
+                        } else {
+                            emptyList()
+                        }
+                        emojis[id] = ModelEmojiCustom(
+                            id = id,
+                            name = name,
+                            roles = roles,
+                            requireColons = (flags and 1) != 0,
+                            managed = (flags and 2) != 0,
+                            disambiguationIndex = 0,
+                            nameDisambiguated = null,
+                            animated = (flags and 4) != 0,
+                            usable = (flags and 32) != 0,
+                            available = (flags and 8) != 0,
+                            guildId = guildId,
+                        )
+                    }
+                    put(guildId, emojis)
+                }
+            }
+        }
+    }
+
+    internal companion object {
+        const val MAGIC = 0x454D4A01
+        const val VERSION = 1
     }
 }

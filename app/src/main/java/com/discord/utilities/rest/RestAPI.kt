@@ -46,80 +46,136 @@ object RestAPI {
     @Volatile
     private var installedCloudUpload: RestAPIInterface.CloudUpload? = null
 
+    @Volatile
+    private var serializeNullsFactory: (() -> RestAPIInterface)? = null
+
+    @Volatile
+    private var applicationDirectoryFactory: (() -> ApplicationDirectoryAPI)? = null
+
+    @Volatile
+    private var embeddedActivitiesFactory: (() -> EmbeddedActivitiesAPI)? = null
+
+    @Volatile
+    private var embeddedActivityOAuthFactory: (() -> EmbeddedActivityOAuthAPI)? = null
+
+    @Volatile
+    private var embeddedActivityOAuthTokenFactory: (() -> EmbeddedActivityOAuthAPI)? = null
+
+    @Volatile
+    private var cloudUploadFactory: (() -> RestAPIInterface.CloudUpload)? = null
+
     /** Publishes the store graph's REST client. Safe to call more than once. */
     @JvmStatic
     fun install(api: RestAPIInterface, apiSerializeNulls: RestAPIInterface = api) {
-        installed = api
-        installedSerializeNulls = apiSerializeNulls
+        synchronized(this) {
+            installed = api
+            installedSerializeNulls = apiSerializeNulls
+            serializeNullsFactory = null
+        }
     }
 
-    /** Builds and publishes the authenticated client variants used by production. */
+    /**
+     * Builds and publishes the primary authenticated REST client eagerly, and defers secondary
+     * clients (`serializeNulls`, Activities, Application Directory, CloudUpload) until first use
+     * so cold start does not construct seven Retrofit/OkHttp stacks on the main thread.
+     */
     @JvmStatic
     fun install(builder: RestAPIBuilder, interceptors: List<Interceptor>): RestAPIInterface {
         // Both retry by re-running the chain below them, so each picks up fresh headers. MFA sits
         // outside captcha because its retry then carries the elevation through a captcha replay;
         // the other order re-prompts the user for a code the request already earned.
         val chain = listOf(MfaInterceptor(), CaptchaInterceptor()) + interceptors
+        val defaultInterceptors = chain + ClientMetadataInterceptor
         val api = builder.build(
             RestAPIInterface::class.java,
-            interceptors = chain + ClientMetadataInterceptor,
+            interceptors = defaultInterceptors,
             clientName = "main",
         )
-        val apiSerializeNulls = builder.build(
-            RestAPIInterface::class.java,
-            serializeNulls = true,
-            interceptors = chain + ClientMetadataInterceptor + ChannelReorderDiagnostics,
-            clientName = "serializeNulls",
-        )
-        installedApplicationDirectory = builder.build(
-            ApplicationDirectoryAPI::class.java,
-            interceptors = chain + ClientMetadataInterceptor,
-            clientName = "applicationDirectory",
-        )
-        installedEmbeddedActivities = builder.build(
-            EmbeddedActivitiesAPI::class.java,
-            interceptors = chain + ClientMetadataInterceptor,
-            clientName = "embeddedActivities",
-        )
-        installedEmbeddedActivityOAuth = builder.build(
-            EmbeddedActivityOAuthAPI::class.java,
-            interceptors = chain + ClientMetadataInterceptor,
-            clientName = "embeddedActivityOAuth",
-        )
-        installedEmbeddedActivityOAuthToken = builder.build(
-            EmbeddedActivityOAuthAPI::class.java,
-            interceptors = listOf(ClientMetadataInterceptor),
-            clientName = "embeddedActivityOAuthToken",
-            cookieJar = CookieJar.NO_COOKIES,
-        )
-        // No auth chain: the presigned URL authenticates itself, and attaching the account token
-        // would hand it to Google's storage bucket.
-        installedCloudUpload = builder.build(
-            RestAPIInterface.CloudUpload::class.java,
-            interceptors = listOf(ClientMetadataInterceptor),
-            clientName = "cloudUpload",
-            cookieJar = CookieJar.NO_COOKIES,
-        )
-        install(api, apiSerializeNulls)
+        synchronized(this) {
+            installed = api
+            installedSerializeNulls = null
+            installedApplicationDirectory = null
+            installedEmbeddedActivities = null
+            installedEmbeddedActivityOAuth = null
+            installedEmbeddedActivityOAuthToken = null
+            installedCloudUpload = null
+            serializeNullsFactory = {
+                builder.build(
+                    RestAPIInterface::class.java,
+                    serializeNulls = true,
+                    interceptors = defaultInterceptors + ChannelReorderDiagnostics,
+                    clientName = "serializeNulls",
+                )
+            }
+            applicationDirectoryFactory = {
+                builder.build(
+                    ApplicationDirectoryAPI::class.java,
+                    interceptors = defaultInterceptors,
+                    clientName = "applicationDirectory",
+                )
+            }
+            embeddedActivitiesFactory = {
+                builder.build(
+                    EmbeddedActivitiesAPI::class.java,
+                    interceptors = defaultInterceptors,
+                    clientName = "embeddedActivities",
+                )
+            }
+            embeddedActivityOAuthFactory = {
+                builder.build(
+                    EmbeddedActivityOAuthAPI::class.java,
+                    interceptors = defaultInterceptors,
+                    clientName = "embeddedActivityOAuth",
+                )
+            }
+            embeddedActivityOAuthTokenFactory = {
+                builder.build(
+                    EmbeddedActivityOAuthAPI::class.java,
+                    interceptors = listOf(ClientMetadataInterceptor),
+                    clientName = "embeddedActivityOAuthToken",
+                    cookieJar = CookieJar.NO_COOKIES,
+                )
+            }
+            // No auth chain: the presigned URL authenticates itself, and attaching the account token
+            // would hand it to Google's storage bucket.
+            cloudUploadFactory = {
+                builder.build(
+                    RestAPIInterface.CloudUpload::class.java,
+                    interceptors = listOf(ClientMetadataInterceptor),
+                    clientName = "cloudUpload",
+                    cookieJar = CookieJar.NO_COOKIES,
+                )
+            }
+        }
         return api
     }
 
     /** Drops the published client. Used by tests so one case cannot leak into the next. */
     @JvmStatic
     fun reset() {
-        installed = null
-        installedSerializeNulls = null
-        installedApplicationDirectory = null
-        installedEmbeddedActivities = null
-        installedEmbeddedActivityOAuth = null
-        installedEmbeddedActivityOAuthToken = null
-        installedCloudUpload = null
+        synchronized(this) {
+            installed = null
+            installedSerializeNulls = null
+            installedApplicationDirectory = null
+            installedEmbeddedActivities = null
+            installedEmbeddedActivityOAuth = null
+            installedEmbeddedActivityOAuthToken = null
+            installedCloudUpload = null
+            serializeNullsFactory = null
+            applicationDirectoryFactory = null
+            embeddedActivitiesFactory = null
+            embeddedActivityOAuthFactory = null
+            embeddedActivityOAuthTokenFactory = null
+            cloudUploadFactory = null
+        }
     }
 
     /** The unauthenticated client used to PUT a file to its presigned storage URL. */
     @JvmStatic
     val cloudUploadOrNull: RestAPIInterface.CloudUpload?
-        get() = installedCloudUpload
+        get() = installedCloudUpload ?: synchronized(this) {
+            installedCloudUpload ?: cloudUploadFactory?.invoke()?.also { installedCloudUpload = it }
+        }
 
     /** The REST client, or `null` before the store graph has published one. */
     @JvmStatic
@@ -136,23 +192,35 @@ object RestAPI {
     /** The null-serializing client used by bodies with explicit JSON nulls. */
     @JvmStatic
     val apiSerializeNulls: RestAPIInterface
-        get() = checkNotNull(installedSerializeNulls) {
+        get() = checkNotNull(
+            installedSerializeNulls ?: synchronized(this) {
+                installedSerializeNulls ?: serializeNullsFactory?.invoke()?.also { installedSerializeNulls = it }
+            },
+        ) {
             "RestAPI.install() has not been called; the store graph publishes the REST client."
         }
 
     @JvmStatic
     val applicationDirectoryApiOrNull: ApplicationDirectoryAPI?
-        get() = installedApplicationDirectory
+        get() = installedApplicationDirectory ?: synchronized(this) {
+            installedApplicationDirectory ?: applicationDirectoryFactory?.invoke()?.also { installedApplicationDirectory = it }
+        }
 
     @JvmStatic
     val embeddedActivitiesApiOrNull: EmbeddedActivitiesAPI?
-        get() = installedEmbeddedActivities
+        get() = installedEmbeddedActivities ?: synchronized(this) {
+            installedEmbeddedActivities ?: embeddedActivitiesFactory?.invoke()?.also { installedEmbeddedActivities = it }
+        }
 
     @JvmStatic
     val embeddedActivityOAuthApiOrNull: EmbeddedActivityOAuthAPI?
-        get() = installedEmbeddedActivityOAuth
+        get() = installedEmbeddedActivityOAuth ?: synchronized(this) {
+            installedEmbeddedActivityOAuth ?: embeddedActivityOAuthFactory?.invoke()?.also { installedEmbeddedActivityOAuth = it }
+        }
 
     @JvmStatic
     val embeddedActivityOAuthTokenApiOrNull: EmbeddedActivityOAuthAPI?
-        get() = installedEmbeddedActivityOAuthToken
+        get() = installedEmbeddedActivityOAuthToken ?: synchronized(this) {
+            installedEmbeddedActivityOAuthToken ?: embeddedActivityOAuthTokenFactory?.invoke()?.also { installedEmbeddedActivityOAuthToken = it }
+        }
 }

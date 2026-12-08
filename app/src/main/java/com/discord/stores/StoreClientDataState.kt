@@ -90,9 +90,11 @@ class StoreClientDataState(
         // cache file), keeping the version would leave them missing until the guild next changes.
         guildVersions.putAll(restored.guildVersions.filterKeys(isGuildCached))
         highestLastMessageId = restored.highestLastMessageId
-        // A stale signature means the local acks may be missing entries, so ask for a full read state.
-        readStateVersion = if (isCacheSignatureCurrent()) restored.readStateVersion else -1
-        userGuildSettingsVersion = restored.userGuildSettingsVersion
+        // A stale signature means the local acks or guild settings may be missing entries, so ask
+        // for both in full rather than as deltas against data this client no longer holds.
+        val signatureCurrent = isCacheSignatureCurrent()
+        readStateVersion = if (signatureCurrent) restored.readStateVersion else -1
+        userGuildSettingsVersion = if (signatureCurrent) restored.userGuildSettingsVersion else -1
         privateChannelsVersion = restored.privateChannelsVersion?.takeIf { arePrivateChannelsCached() }
         apiCodeVersion = restored.apiCodeVersion
         initialGuildId = restored.initialGuildId
@@ -274,10 +276,14 @@ class StoreClientDataState(
         private const val FAST_CONNECT_CACHE_KEY = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_TX3"
         internal const val FAST_CONNECT_LAYOUT_KEY = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_LAYOUT"
         // rs1: one forced full read state to recover acks pruned before READY by INITIAL_GUILD.
+        // The ack and guild-settings codecs are included so a format change that discards those
+        // caches also stops IDENTIFY claiming the read state and settings versions they held.
         internal val CURRENT_CACHE_LAYOUT_SIGNATURE: String =
             "rs1:${CachedChannelList.MAGIC}:${ChannelCacheFormat.LAYOUT_HASH}:" +
                 "${CachedGuildMap.MAGIC}:${GuildCacheFormat.LAYOUT_HASH}:" +
-                "${CachedGuildRoles.MAGIC}:${GuildRoleCacheFormat.LAYOUT_HASH}"
+                "${CachedGuildRoles.MAGIC}:${GuildRoleCacheFormat.LAYOUT_HASH}:" +
+                "${CachedMessageAcks.MAGIC}:${CachedMessageAcks.VERSION}:" +
+                "${CachedGuildSettings.MAGIC}:${CachedGuildSettings.VERSION}"
         private val REQUIRED_CACHE_KEYS = setOf(
             CACHE_KEY,
             StoreGuilds.GUILDS_CACHE_KEY,

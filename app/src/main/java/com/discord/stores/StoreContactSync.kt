@@ -40,8 +40,8 @@ class StoreContactSync(
     private val requestToShowUpsellNotice: (() -> Unit)? = null,
 ) : StoreV2() {
     private val dismissState = HashMap<String, Boolean>()
-    private val dismissStateCache = Persister<Map<String, Boolean>>(DISMISS_STATE_CACHE_KEY, HashMap())
-    private val uploadTimestampCache = Persister(LAST_UPLOAD_TIME_CACHE_KEY, 0L)
+    private val dismissStateCache = Persister<Map<String, Boolean>>(DISMISS_STATE_CACHE_KEY, HashMap(), preload = false)
+    private val uploadTimestampCache = Persister(LAST_UPLOAD_TIME_CACHE_KEY, 0L, preload = false)
     private var shouldTryUploadContacts = false
     private lateinit var context: Context
 

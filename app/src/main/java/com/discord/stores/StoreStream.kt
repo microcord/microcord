@@ -1314,6 +1314,8 @@ class StoreStream private constructor(
         // Read in the background; the first emoji lookup waits for it (long after startup).
         emoji.startPreload(context)
         userSettingsProto.startPreload()
+        // Decoded off the store thread; the restore block's frecency init then only waits for it.
+        Schedulers.io().createWorker().schedule { frecencyProto.preloadNow() }
         val api = createRestApi(context)
         val networkMonitor = NetworkMonitor(context)
         val rtcLatencyApi by lazy {
@@ -1701,17 +1703,7 @@ class StoreStream private constructor(
         }
         BootLog.record(BootLogEvent.CACHE_RESTORE_STARTED)
         dispatcher.schedule {
-            StartupMetrics.restoreStep("experiments.init") {
-                accessibility.init(context)
-                multiAccount.init(context)
-                userSettings.init(context)
-                experiments.init(context)
-                guildsNsfw.init(context)
-                channelSpoilerAgree.init(context)
-                maskedLinks.init(context)
-            }
             StartupMetrics.restoreStep("users.restore") { users.restore() }
-            StartupMetrics.restoreStep("userRelationships.init") { userRelationships.init() }
             StartupMetrics.restoreStep("guilds.restore") { guilds.restore() }
             StartupMetrics.restoreStep("channels.init") { channels.init() }
             StartupMetrics.restoreStep("permissions.init") { permissions.init() }
@@ -1729,12 +1721,31 @@ class StoreStream private constructor(
                     arePrivateChannelsCached = { !channels.getChannelsForGuildInternal(StoreChannels.PRIVATE_CHANNELS_ID).isNullOrEmpty() },
                 )
             }
+            StartupMetrics.restoreStep("userSettings.init") {
+                accessibility.init(context)
+                multiAccount.init(context)
+                userSettings.init(context)
+            }
             StartupMetrics.restoreStep("userSettingsProto.init") { userSettings.handleUserSettingsProto(userSettingsProto.init()) }
+            // These must load before Fast Connect replays READY and before the UI can write: READY
+            // and gateway updates apply onto the in-memory frecency proto, a favourites edit is
+            // diffed against it (an empty proto would PATCH away the account's list), and a sent
+            // message records into the unread notice history, which restore() would otherwise lose.
+            StartupMetrics.restoreStep("stickers.init") { stickers.init() }
+            StartupMetrics.restoreStep("frecencyProto.init") { handleFrecencyProtoInternal(frecencyProto.init(), persist = false) }
+            StartupMetrics.restoreStep("unreadSettingNotice.restore") { unreadSettingNotice.restore() }
             StartupMetrics.restoreStep("messagesMostRecent.restore") { messagesMostRecent.restore() }
             StartupMetrics.restoreStep("messageAck.restore") { messageAck.restore() }
             StartupMetrics.restoreStep("messages.restore") { messages.restore() }
             // Cached history renders before any load, so its authors must resolve too (profiles, mentions).
             StartupMetrics.restoreStep("users.handleMessagesLoaded") { users.handleMessagesLoaded(messages.holder.getAll().values.flatten()) }
+            StartupMetrics.restoreStep("userRelationships.init") { userRelationships.init() }
+            StartupMetrics.restoreStep("experiments.init") {
+                experiments.init(context)
+                guildsNsfw.init(context)
+                channelSpoilerAgree.init(context)
+                maskedLinks.init(context)
+            }
             StartupMetrics.restoreStep("userSettings.getGuildFolders") { guildFolders = userSettings.getGuildFolders() }
             StartupMetrics.restoreStep("updateSortedGuilds") { updateSortedGuilds() }
             StartupMetrics.restoreStep("navigation.updateAuthState") { navigation.updateAuthState(authentication.getAuthState()) }
@@ -1743,23 +1754,21 @@ class StoreStream private constructor(
             BootLog.record(BootLogEvent.CACHE_RESTORE_FINISHED)
             BootLog.record(BootLogEvent.RUNTIME_READY)
         }
-        // Secondary stores that are not needed to paint the first screen run once the initial
-        // channel selection has resolved (or after a short fallback for logged-out boots), so their
-        // disk I/O and protobuf parsing never sit ahead of `onSelectedChannelResolved` on the store
-        // thread.
+        // Secondary stores that are not needed to paint the first screen run after the initial
+        // channel selection has resolved and the first UI frame has had a head start (or after a
+        // short fallback for logged-out boots), so their disk I/O and protobuf parsing never
+        // contend with AppActivity/WidgetHome inflation and draw.
         Observable.merge(
-            channelsSelected.observeInitializedForAuthedUser().filter { it },
-            Observable.timer(400L, TimeUnit.MILLISECONDS, Schedulers.io()),
+            channelsSelected.observeInitializedForAuthedUser()
+                .filter { it }
+                .delay(250L, TimeUnit.MILLISECONDS, Schedulers.io()),
+            Observable.timer(600L, TimeUnit.MILLISECONDS, Schedulers.io()),
         )
             .take(1)
             .observeOn(Schedulers.io())
             .subscribe({
-                frecencyProto.preloadNow()
                 android.os.Handler(android.os.Looper.getMainLooper()).post { accessibilityMonitorBind(context) }
                 dispatcher.schedule {
-                    handleFrecencyProtoInternal(frecencyProto.init(), persist = false)
-                    stickers.init()
-                    unreadSettingNotice.restore()
                     rtcRegion.init()
                     phone.init(context)
                     voiceTransport.storeMediaEngine.init()

@@ -52,7 +52,7 @@ class StoreClientDataStateTest {
     }
 
     @Test
-    fun `stale cache signature requests a full read state`() {
+    fun `stale cache signature requests full read state and guild settings`() {
         Persister.init(Files.createTempDirectory("client-state-read-resync").toFile())
         val cached = StoreClientDataState.ClientDataState(readStateVersion = 3, userGuildSettingsVersion = 4)
         Persister(StoreClientDataState.CACHE_KEY, StoreClientDataState.ClientDataState()).set(cached, persist = true)
@@ -62,7 +62,7 @@ class StoreClientDataStateTest {
         store.snapshotData()
 
         assertEquals(-1, store.getClientDataState().readStateVersion)
-        assertEquals(4, store.getClientDataState().userGuildSettingsVersion)
+        assertEquals(-1, store.getClientDataState().userGuildSettingsVersion)
     }
 
     @Test

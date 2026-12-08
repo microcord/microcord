@@ -38,4 +38,5 @@ HSPLcom/discord/models/message/**->**(**)**
 HSPLcom/discord/api/message/**->**(**)**
 HSPLcom/discord/models/domain/ModelNotificationSettings**->**(**)**
 HSPLcom/discord/models/domain/ModelMuteConfig**->**(**)**
+HSPLcom/discord/models/domain/emoji/ModelEmojiCustom**->**(**)**
 HSPLcom/discord/nullserializable/**->**(**)**
