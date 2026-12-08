@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.view.GestureDetector
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.LayoutRes
@@ -32,7 +33,7 @@ open class WidgetChatListItem(
 ) : MGRecyclerViewHolder<WidgetChatListAdapter, ChatListEntry>(itemView, adapter) {
 
     constructor(@LayoutRes layout: Int, adapter: WidgetChatListAdapter) : this(
-        com.discord.utilities.mg_recycler.RowPrewarm.inflate(layout, adapter.recycler),
+        LayoutInflater.from(adapter.recycler.context).inflate(layout, adapter.recycler, false),
         adapter,
     )
 

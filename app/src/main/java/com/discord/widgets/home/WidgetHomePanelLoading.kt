@@ -7,6 +7,7 @@ import com.discord.R
 import com.discord.app.AppFragment
 import com.discord.stores.StoreStream
 import com.discord.utilities.display.getStatusBarHeight
+import com.discord.utilities.logging.StartupMetrics
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.ui
 import com.discord.utilities.view.extensions.fadeIn
@@ -42,10 +43,16 @@ class WidgetHomePanelLoading(root: View) {
     }
 
     fun configure(fragment: AppFragment) {
+        // Fade only when the splash really waited on hydration. A cold start whose cache already
+        // resolved the selection swaps on the first emission instead of spending 350 ms on a fade.
+        var waitedForInit = false
         // The cache may hydrate before its saved selection resolves; exposing Home in that gap flashes DMs.
         StoreStream.getChannelsSelected().observeInitializedForAuthedUser()
             .ui(fragment)
-            .appSubscribe(WidgetHomePanelLoading::class.java) { setLoadingPanelVisibility(it, animate = true) }
+            .appSubscribe(WidgetHomePanelLoading::class.java) { initialized ->
+                if (!initialized) waitedForInit = true
+                setLoadingPanelVisibility(initialized, animate = waitedForInit)
+            }
         setLoadingPanelVisibility(panelInitialized, animate = false)
     }
 
@@ -66,6 +73,7 @@ class WidgetHomePanelLoading(root: View) {
             loadingPanel.visibility = View.GONE
             centerPanel.visibility = View.VISIBLE
         }
+        StartupMetrics.markBoot("Home shown animate=$animate")
         onHomeShown()
     }
 

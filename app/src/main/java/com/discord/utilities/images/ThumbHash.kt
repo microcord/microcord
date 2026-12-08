@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.util.Base64
+import android.util.LruCache
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -18,9 +19,16 @@ object ThumbHash {
 
     class Image(val width: Int, val height: Int, val argb: IntArray)
 
+    // Rows rebind on every scroll-back and model update; a ~32px bitmap is ~4 KB, so 64 is ~256 KB.
+    private val bitmaps by lazy { LruCache<String, Bitmap>(64) }
+
     fun toDrawable(resources: Resources, placeholder: String?): BitmapDrawable? {
-        val image = placeholder?.let { runCatching { decode(Base64.decode(it, Base64.DEFAULT)) }.getOrNull() } ?: return null
-        val bitmap = Bitmap.createBitmap(image.argb, image.width, image.height, Bitmap.Config.ARGB_8888)
+        if (placeholder == null) return null
+        val bitmap = bitmaps.get(placeholder) ?: run {
+            val image = runCatching { decode(Base64.decode(placeholder, Base64.DEFAULT)) }.getOrNull() ?: return null
+            Bitmap.createBitmap(image.argb, image.width, image.height, Bitmap.Config.ARGB_8888)
+                .also { bitmaps.put(placeholder, it) }
+        }
         return BitmapDrawable(resources, bitmap)
     }
 
@@ -64,10 +72,11 @@ object ThumbHash {
         val ratio = lx.toDouble() / ly
         val w = (if (ratio > 1) 32.0 else 32 * ratio).roundToInt()
         val h = (if (ratio > 1) 32 / ratio else 32.0).roundToInt()
-        val fx = DoubleArray(max(lx, 5))
-        val fy = DoubleArray(max(ly, 5))
+        // Cosines depend only on the column or row, so they are computed once rather than per pixel.
+        val cosX = Array(w) { x -> DoubleArray(max(lx, 5)) { cx -> cos(PI / w * (x + 0.5) * cx) } }
+        val cosY = Array(h) { y -> DoubleArray(max(ly, 5)) { cy -> cos(PI / h * (y + 0.5) * cy) } }
         val argb = IntArray(w * h)
-        fun sum(ac: DoubleArray, nx: Int, ny: Int): Double {
+        fun sum(ac: DoubleArray, nx: Int, ny: Int, fx: DoubleArray, fy: DoubleArray): Double {
             var total = 0.0
             var j = 0
             for (cy in 0 until ny) {
@@ -77,12 +86,12 @@ object ThumbHash {
             return total
         }
         for (y in 0 until h) for (x in 0 until w) {
-            for (cx in fx.indices) fx[cx] = cos(PI / w * (x + 0.5) * cx)
-            for (cy in fy.indices) fy[cy] = cos(PI / h * (y + 0.5) * cy)
-            val l = lDc + sum(lAc, lx, ly)
-            val p = pDc + sum(pAc, 3, 3)
-            val q = qDc + sum(qAc, 3, 3)
-            val a = aDc + (aAc?.let { sum(it, 5, 5) } ?: 0.0)
+            val fx = cosX[x]
+            val fy = cosY[y]
+            val l = lDc + sum(lAc, lx, ly, fx, fy)
+            val p = pDc + sum(pAc, 3, 3, fx, fy)
+            val q = qDc + sum(qAc, 3, 3, fx, fy)
+            val a = aDc + (aAc?.let { sum(it, 5, 5, fx, fy) } ?: 0.0)
             val b = l - 2.0 / 3 * p
             val r = (3 * l - b + q) / 2
             val g = r - q

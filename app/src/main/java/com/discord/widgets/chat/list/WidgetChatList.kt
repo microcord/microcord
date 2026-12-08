@@ -85,10 +85,15 @@ class WidgetChatList : AppFragment(R.layout.widget_chat_list), WidgetChatListAct
         // Media is sized to the list's width. A resized window (WSA, desktop) is not recreated unless
         // it crosses a resource bucket, and a docked member list narrows the list too, so rows bound
         // at another width are rebound to size their media again.
+        // The first layout usually confirms the pre-layout guess; rebinding then would bind every
+        // visible row twice on cold start, so only a change in the media width triggers it.
         list.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
             if (right - left != EmbedResourceUtils.chatListWidthPx) {
+                val mediaWidthBefore = EmbedResourceUtils.computeMaximumImageWidthPx(list.context)
                 EmbedResourceUtils.chatListWidthPx = right - left
-                list.post { list.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) } }
+                if (EmbedResourceUtils.computeMaximumImageWidthPx(list.context) != mediaWidthBefore) {
+                    list.post { list.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) } }
+                }
             }
         }
         // The picker is shown from a chat row, so its result lands here rather than in the row.

@@ -167,11 +167,14 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
                 if (_binding?.root === view && !childFragmentManager.isStateSaved) ensureStartPanelFragments()
             }, START_PANEL_PREWARM_DELAY_MS)
         }
-        if (savedInstanceState != null) ensureEndPanelFragment()
-        if (initialSurface == CenterSurface.FORUM) ensureForumFragment()
-        if (childFragmentManager.findFragmentByTag(TOPIC_TAG) == null) {
-            childFragmentManager.commitNow { replace(R.id.widget_channel_topic, WidgetChannelTopic(), TOPIC_TAG) }
+        // The right panel is built when it first opens; only a docked panel that starts visible needs it now.
+        if (savedInstanceState != null || OverlappingPanelsLayout.isDockedEndPanelShownAtStart(resources)) {
+            ensureEndPanelFragment()
         }
+        if (initialSurface == CenterSurface.FORUM) ensureForumFragment()
+        // A cold start whose cache already resolved a chat starts inflating it now rather than after
+        // onStart's selection subscription delivers on a later frame.
+        if (initialSurface == CenterSurface.CHAT && initialSelection.isResolved()) ensureChatInflated()
         WidgetChannelSidebarActions.onNotifications = ::openMuteSettings
         WidgetChannelSidebarActions.onSearch = ::openSearch
         WidgetUserSheet.onCall = { channelId, isVideo ->
@@ -441,6 +444,9 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
     }
 
     private fun ensureEndPanelFragment() {
+        if (childFragmentManager.findFragmentByTag(TOPIC_TAG) == null) {
+            childFragmentManager.commitNow { replace(R.id.widget_channel_topic, WidgetChannelTopic(), TOPIC_TAG) }
+        }
         if (childFragmentManager.findFragmentByTag(MEMBERS_TAG) == null) {
             childFragmentManager.commitNow { replace(R.id.widget_connected_list, WidgetChannelMembersList(), MEMBERS_TAG) }
         }
