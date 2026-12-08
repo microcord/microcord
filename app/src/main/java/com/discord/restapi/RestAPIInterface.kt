@@ -1490,6 +1490,14 @@ interface RestAPIInterface {
         @Path("roleId") roleId: Long,
     ): Observable<List<Long>>
 
+    /** Manticord: React Native's bulk role assignment; the members arrive through Gateway updates. */
+    @PATCH("guilds/{guildId}/roles/{roleId}/members")
+    fun addGuildRoleMembers(
+        @Path("guildId") guildId: Long,
+        @Path("roleId") roleId: Long,
+        @Body body: RestAPIParams.RoleMemberIds,
+    ): Observable<Void?>
+
     @GET("guilds/{guildId}/roles/member-counts")
     fun getGuildRoleMemberCounts(@Path("guildId") guildId: Long): Observable<Map<Long, Int>>
 

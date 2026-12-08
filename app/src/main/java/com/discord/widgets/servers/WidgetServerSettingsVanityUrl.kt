@@ -6,7 +6,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.widget.ProgressBar
+import android.view.LayoutInflater
+import android.view.ViewGroup
 import android.widget.TextView
 import com.discord.R
 import com.discord.api.guild.GuildFeature
@@ -15,9 +16,11 @@ import com.discord.api.permission.Permission
 import com.discord.app.AppFragment
 import com.discord.app.AppViewModel
 import com.discord.app.appViewModels
+import com.discord.databinding.WidgetServerSettingsVanityUrlBinding
 import com.discord.i18n.i18nPlural
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.permissions.PermissionUtils
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
@@ -62,40 +65,40 @@ class WidgetServerSettingsVanityUrl : AppFragment(R.layout.widget_server_setting
 
     private val state = StatefulViews(R.id.server_settings_vanity_input)
 
-    private lateinit var input: TextInputLayout
-    private lateinit var prefix: TextView
-    private lateinit var inputContainer: View
-    private lateinit var loadingIndicator: ProgressBar
-    private lateinit var errorText: TextView
-    private lateinit var currentUrl: TextView
-    private lateinit var webPageNotice: TextView
-    private lateinit var header: TextView
-    private lateinit var remove: TextView
-    private lateinit var save: FloatingActionButton
+    /** Manticord: React Native's field card unless the legacy UI flag is on; both layouts share ids. */
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+    private var _binding: WidgetServerSettingsVanityUrlBinding? = null
+    private val binding get() = requireNotNull(_binding)
+    private val input: TextInputLayout get() = binding.serverSettingsVanityInput
+    private val errorText: TextView get() = binding.serverSettingsVanityUrlErrorText
+    private val remove: TextView get() = binding.serverSettingsVanityUrlRemove
+    private val save: FloatingActionButton get() = binding.serverSettingsVanityUrlSave
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_vanity_url_modern else R.layout.widget_server_settings_vanity_url,
+            container,
+            false,
+        )
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
+        _binding = WidgetServerSettingsVanityUrlBinding.bind(view)
         setActionBarDisplayHomeAsUpEnabled()
+        val prefix = binding.serverSettingsVanityUrlPrefix
+        val inputContainer = binding.serverSettingsVanityUrlInputContainer
 
-        input = view.findViewById(R.id.server_settings_vanity_input)
-        prefix = view.findViewById(R.id.server_settings_vanity_url_prefix)
-        inputContainer = view.findViewById(R.id.server_settings_vanity_url_input_container)
-        loadingIndicator = view.findViewById(R.id.server_settings_vanity_url_loading_indicator)
-        errorText = view.findViewById(R.id.server_settings_vanity_url_error_text)
-        currentUrl = view.findViewById(R.id.server_settings_vanity_url_current_url)
-        webPageNotice = view.findViewById(R.id.server_settings_vanity_url_web_page_notice)
-        header = view.findViewById(R.id.server_settings_vanity_url_header)
-        remove = view.findViewById(R.id.server_settings_vanity_url_remove)
-        save = view.findViewById(R.id.server_settings_vanity_url_save)
-
-        input.setOnEditTextFocusChangeListener { _, hasFocus ->
-            val distance = prefix.width
-            if (hasFocus) {
-                prefix.translateLeft(distance)
-                input.translateLeft(distance)
-            } else {
-                prefix.translateToOriginX()
-                input.translateToOriginX()
+        // The modern field keeps its prefix in place, as React Native's does.
+        if (!modern) {
+            input.setOnEditTextFocusChangeListener { _, hasFocus ->
+                val distance = prefix.width
+                if (hasFocus) {
+                    prefix.translateLeft(distance)
+                    input.translateLeft(distance)
+                } else {
+                    prefix.translateToOriginX()
+                    input.translateToOriginX()
+                }
             }
         }
         // Tapping anywhere in the row focuses the field; the field itself is narrow.
@@ -112,6 +115,11 @@ class WidgetServerSettingsVanityUrl : AppFragment(R.layout.widget_server_setting
         viewModel.observeViewState().ui(this).subscribe(::configureUI)
     }
 
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
+    }
+
     private fun configureUI(viewState: ServerSettingsVanityUrlViewModel.ViewState) {
         when (viewState) {
             is ServerSettingsVanityUrlViewModel.ViewState.Uninitialized -> showLoadingUI(true)
@@ -122,7 +130,7 @@ class WidgetServerSettingsVanityUrl : AppFragment(R.layout.widget_server_setting
                 setActionBarTitle(R.string.vanity_url)
                 setActionBarSubtitle(viewState.guildName)
                 configureInviteCode(viewState.vanityUrl, viewState.vanityUrlUses)
-                webPageNotice.visibility = if (viewState.isReadOnly) View.VISIBLE else View.GONE
+                binding.serverSettingsVanityUrlWebPageNotice.visibility = if (viewState.isReadOnly) View.VISIBLE else View.GONE
                 input.isEnabled = !viewState.isReadOnly
                 state.configureSaveActionView(save)
                 save.setOnClickListener {
@@ -140,17 +148,17 @@ class WidgetServerSettingsVanityUrl : AppFragment(R.layout.widget_server_setting
 
         val hasCode = !code.isNullOrEmpty()
         if (hasCode) {
-            currentUrl.text = SettingsStrings.render(
+            binding.serverSettingsVanityUrlCurrentUrl.text = SettingsStrings.render(
                 requireContext(),
                 R.string.vanity_url_help_extended,
                 "url" to "$VANITY_URL_PREFIX$code",
             )
         }
-        currentUrl.visibility = if (hasCode) View.VISIBLE else View.GONE
+        binding.serverSettingsVanityUrlCurrentUrl.visibility = if (hasCode) View.VISIBLE else View.GONE
         // There is nothing to remove until a code exists.
         remove.visibility = if (hasCode) View.VISIBLE else View.GONE
 
-        header.text = if (code != null) {
+        binding.serverSettingsVanityUrlHeader.text = if (code != null) {
             SettingsStrings.render(
                 requireContext(),
                 R.string.vanity_url_header_uses,
@@ -163,7 +171,7 @@ class WidgetServerSettingsVanityUrl : AppFragment(R.layout.widget_server_setting
     }
 
     private fun showLoadingUI(loading: Boolean) {
-        loadingIndicator.visibility = if (loading) View.VISIBLE else View.GONE
+        binding.serverSettingsVanityUrlLoadingIndicator.visibility = if (loading) View.VISIBLE else View.GONE
         // Any new attempt clears the previous rejection.
         errorText.visibility = View.GONE
         remove.isEnabled = !loading

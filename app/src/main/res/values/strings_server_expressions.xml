@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: strings of the React Native server settings for emoji, stickers, invites, vanity URL and integrations. -->
+<resources>
+    <string name="emoji_settings_description">Add up to {count} custom emoji that anyone can use in this server. Animated GIF emoji may be used by members with Discord Nitro.</string>
+    <string name="emoji_settings_name_hint">emoji_name</string>
+    <string name="emoji_settings_deleted">emoji deleted</string>
+    <string name="sticker_settings_free_slots">Free Slots</string>
+    <string name="sticker_settings_file_requirements">File should be APNG, JPG, PNG, or GIF ({fileSize} max)</string>
+    <plurals name="sticker_settings_slots_available">
+        <item quantity="one">{numAvailable} of {numTotal} slot available</item>
+        <item quantity="other">{numAvailable} of {numTotal} slots available</item>
+    </plurals>
+    <plurals name="sticker_settings_boosts_required">
+        <item quantity="one">{required} Boost</item>
+        <item quantity="other">{required} Boosts</item>
+    </plurals>
+    <string name="invite_settings_actions">Actions</string>
+    <string name="invite_settings_uses">Uses: {uses}</string>
+    <string name="integrations_bots_and_apps">Bots and Apps</string>
+    <string name="integrations_app_added_on">Added on {timestamp}</string>
+    <string name="integrations_app_added_on_by">Added on {timestamp} by {user}</string>
+</resources>

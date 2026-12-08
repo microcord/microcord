@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the modern ban list, after React Native's GuildSettingsModalBans: a round search field
+  and the bans as one rounded card. Same ids as widget_server_settings_bans, so one binding serves both.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/server_settings_bans_search" android:layout_width="match_parent" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp" android:layout_marginBottom="12dp" android:background="@drawable/members_search_bg" app:boxBackgroundMode="none" app:endIconMode="clear_text" style="@style/UiKit.TextInputLayout.Search">
+            <com.google.android.material.textfield.TextInputEditText android:hint="@string/search" android:background="@null" style="@style/UiKit.TextInputLayout.EditText.SingleLine.Search"/>
+        </com.google.android.material.textfield.TextInputLayout>
+    </com.google.android.material.appbar.AppBarLayout>
+    <com.discord.app.AppViewFlipper android:id="@+id/server_settings_bans_view_flipper" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" style="@style/UiKit.ViewGroup.AppViewFlipper.InCoordinatorLayout">
+        <ProgressBar android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:indeterminate="true" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/server_settings_bans_recycler" android:clipToPadding="false" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="16dp" android:layout_height="match_parent" style="@style/UiKit.ViewGroup.RecyclerView"/>
+        <LinearLayout android:gravity="center" android:layout_gravity="center" android:paddingStart="24dp" android:paddingEnd="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <ImageView android:src="@drawable/asset_empty_no_bans" android:layout_gravity="center_horizontal" android:importantForAccessibility="no" style="@style/UiKit.ImageView"/>
+            <TextView android:gravity="center" android:layout_marginTop="16dp" android:text="@string/no_bans" android:textSize="20sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+            <TextView android:gravity="center" android:id="@+id/no_bans_body" android:layout_marginTop="8dp" android:text="@string/members_bans_empty_body" android:textSize="16sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+        <LinearLayout android:gravity="center" android:layout_gravity="center" android:paddingStart="24dp" android:paddingEnd="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <ImageView android:src="?attr/img_empty_search" android:layout_gravity="center_horizontal" android:importantForAccessibility="no" style="@style/UiKit.ImageView"/>
+            <TextView android:gravity="center" android:id="@+id/no_results_text" android:layout_marginTop="16dp" android:text="@string/bans_no_results" android:textSize="16sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+    </com.discord.app.AppViewFlipper>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

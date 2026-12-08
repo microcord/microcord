@@ -22,6 +22,8 @@ class ServerSettingsOverviewViewModel(
         val canManage: Boolean,
         val guildChannels: List<Channel>,
         val approximateMemberCount: Int?,
+        /** Owner with the guild's required MFA level: React Native's `isGuildOwnerWithRequiredMfaLevel`. */
+        val canDeleteGuild: Boolean = false,
     )
 
     sealed class ViewState {
@@ -34,6 +36,12 @@ class ServerSettingsOverviewViewModel(
             val systemChannel: Channel?,
             val isAboveNotifyAllSize: Boolean,
             val isCreatorMonetizable: Boolean,
+            /**
+             * React Native's modern Overview only warns under "All Messages" from this size on
+             * (`>= MAX_MEMBERS_NOTIFY_ALL_MESSAGES`); it never disables the option.
+             */
+            val showsNotifyAllWarning: Boolean = false,
+            val canDeleteGuild: Boolean = false,
         ) : ViewState()
     }
 
@@ -59,6 +67,9 @@ class ServerSettingsOverviewViewModel(
                 isCreatorMonetizable = !guild.hasFeature(GuildFeature.CREATOR_MONETIZABLE_DISABLED) &&
                     (guild.hasFeature(GuildFeature.CREATOR_MONETIZABLE) ||
                         guild.hasFeature(GuildFeature.CREATOR_MONETIZABLE_PROVISIONAL)),
+                showsNotifyAllWarning =
+                    (storeState.approximateMemberCount ?: 0) >= NOTIFY_ALL_MEMBER_LIMIT,
+                canDeleteGuild = storeState.canDeleteGuild,
             )
         }
 
@@ -82,6 +93,8 @@ class ServerSettingsOverviewViewModel(
                     ),
                 guildChannels = channels.values.toList(),
                 approximateMemberCount = guildProfile?.data?.approximateMemberCount,
+                canDeleteGuild = guild != null && guild.isOwner(meUser.id) &&
+                    PermissionUtils.isElevated(meUser.mfaEnabled, guild.mfaLevel),
             )
         }
     }

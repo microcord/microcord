@@ -90,10 +90,19 @@ class StatefulViews(private val ids: List<Int>) {
         if (clearDefaults) viewValues.clear()
     }
 
+    /**
+     * Manticord: runs after every watched edit, for a screen whose save action is not a view (a
+     * toolbar item) and so cannot be handed to [configureSaveActionView].
+     */
+    var onEdited: (() -> Unit)? = null
+
+    /** Whether there is something worth saving. */
+    fun canSave(): Boolean = hasAnythingChanged() && !isAnyRequiredFieldBlank()
+
     /** Shows [saveActionView] only while there is something worth saving. */
     fun configureSaveActionView(saveActionView: View?) {
         if (saveActionView == null) return
-        val show = hasAnythingChanged() && !isAnyRequiredFieldBlank()
+        val show = canSave()
         if (saveActionView is FloatingActionButton) {
             if (show) saveActionView.show() else saveActionView.hide()
         } else {
@@ -119,6 +128,7 @@ class StatefulViews(private val ids: List<Int>) {
             val onEdited: (Any?) -> Unit = { value ->
                 put(view.id, value)
                 configureSaveActionView(saveAction)
+                onEdited?.invoke()
             }
             when (view) {
                 is TextInputLayout ->

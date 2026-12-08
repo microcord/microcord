@@ -69,6 +69,8 @@ class WidgetServerSettingsStickerEdit :
     private lateinit var save: FloatingActionButton
 
     private var pickedImage: Uri? = null
+    /** The picked file's type, sent as the part's type so GIF and APNG stickers are not labelled PNG. */
+    private var pickedMimeType = "image/png"
 
     private val existing: Sticker?
         get() = stickerId.takeIf { it != INVALID_ID }
@@ -150,6 +152,7 @@ class WidgetServerSettingsStickerEdit :
     override fun onImageChosen(uri: Uri, mimeType: String) {
         super.onImageChosen(uri, mimeType)
         pickedImage = uri
+        pickedMimeType = mimeType
         configurePreview(null)
         state.configureSaveActionView(save)
     }
@@ -167,8 +170,8 @@ class WidgetServerSettingsStickerEdit :
         val name = nameInput.getTextOrEmpty().trim()
         val part = MultipartBody.Part.createFormData(
             "file",
-            "$name.png",
-            bytes.toRequestBody("image/png".toMediaType()),
+            "$name.${pickedMimeType.substringAfter('/').substringBefore('+')}",
+            bytes.toRequestBody(pickedMimeType.toMediaType()),
         )
         RestAPI.api.postGuildSticker(
             guildId,

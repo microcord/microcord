@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's member list actions, Filter and Prune; prune is hidden without permission. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/menu_server_settings_members_filter" android:orderInCategory="0" android:title="@string/filter" app:showAsAction="never"/>
+    <item android:id="@+id/menu_server_settings_members_prune" android:orderInCategory="1" android:title="@string/prune" app:showAsAction="never"/>
+</menu>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: React Native's GuildSettingsModalVanityURL — the code in a field card, the hints muted
+  under it and the live link once one is set. Same ids as widget_server_settings_vanity_url (the
+  legacy one), so the screen drives either.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="96dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <RelativeLayout android:paddingTop="32dp" android:paddingBottom="8dp" style="@style/UiKit.ViewGroup.RelativeLayout">
+                <TextView android:id="@+id/server_settings_vanity_url_header" android:text="@string/vanity_url" android:textSize="15sp" android:textColor="?attr/colorHeaderSecondary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                <TextView android:textColor="@color/status_red" android:id="@+id/server_settings_vanity_url_remove" android:visibility="gone" android:text="@string/remove" android:fontFamily="?attr/font_primary_semibold" android:layout_alignParentEnd="true" style="@style/UiKit.TextView"/>
+            </RelativeLayout>
+            <RelativeLayout android:id="@+id/server_settings_vanity_url_input_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="14dp" android:paddingEnd="8dp" android:background="@drawable/channel_settings_input_bg" android:focusable="true" android:focusableInTouchMode="true" android:descendantFocusability="beforeDescendants">
+                <TextView android:id="@+id/server_settings_vanity_url_prefix" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerVertical="true" android:layout_alignParentStart="true" android:text="@string/discord_gg" android:textSize="16sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/server_settings_vanity_input" android:layout_width="match_parent" android:layout_toStartOf="@+id/server_settings_vanity_url_loading_indicator" android:layout_toEndOf="@+id/server_settings_vanity_url_prefix" style="@style/ChannelSettings.Input">
+                    <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="0dp" android:paddingTop="14dp" android:paddingBottom="14dp" android:paddingEnd="8dp" android:background="@null" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:hint="@string/vanity_url_hint_mobile" android:digits="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz1234567890-" android:inputType="textNoSuggestions" android:imeOptions="actionDone" android:maxLines="1"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <ProgressBar android:id="@+id/server_settings_vanity_url_loading_indicator" android:layout_width="24dp" android:layout_height="24dp" android:layout_centerVertical="true" android:layout_alignParentEnd="true" android:indeterminate="true" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+            </RelativeLayout>
+            <TextView android:textSize="14sp" android:textColor="@color/status_red" android:id="@+id/server_settings_vanity_url_error_text" android:visibility="gone" android:layout_marginTop="8dp" android:text="@string/change_vanity_url_error" style="@style/UiKit.TextView"/>
+            <TextView android:textSize="14sp" android:textColor="?attr/colorTextMuted" android:layout_marginTop="8dp" android:text="@string/vanity_url_help" style="@style/UiKit.TextView"/>
+            <TextView android:textSize="14sp" android:textColor="?attr/colorTextMuted" android:layout_marginTop="4dp" android:text="@string/vanity_url_help_conflict" style="@style/UiKit.TextView"/>
+            <TextView android:textSize="14sp" android:textColor="?attr/colorTextMuted" android:layout_marginTop="4dp" android:text="@string/vanity_url_default_channel" style="@style/UiKit.TextView"/>
+            <TextView android:textSize="14sp" android:textColor="?attr/colorTextMuted" android:id="@+id/server_settings_vanity_url_web_page_notice" android:visibility="gone" android:layout_marginTop="4dp" android:text="@string/guild_web_page_vanity_url_cannot_be_modified" style="@style/UiKit.TextView"/>
+            <TextView android:textSize="14sp" android:textColor="?attr/colorTextMuted" android:id="@+id/server_settings_vanity_url_current_url" android:visibility="gone" android:layout_marginTop="4dp" android:text="@string/vanity_url_help_extended" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton android:id="@+id/server_settings_vanity_url_save" android:contentDescription="@string/save" style="@style/Settings.FloatingActionButton.Save"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

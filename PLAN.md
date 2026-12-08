@@ -142,10 +142,55 @@ coverage and passing builds do not establish complete behavioral parity.
   containers, markdown, separators, sections, media and read-only link buttons; a focused
   deserialization-to-row fixture passed before the in-place device install.
 - Server settings use React Native's grouped cards unless the legacy UI flag is on; Server Template
-  and Server Insights rows stay hidden until those screens exist. AutoMod settings (a backport;
+  and Server Insights rows stay hidden until those screens exist. Overview follows React Native's
+  `GuildSettingsModalOverview`: grouped cards, a toolbar Save, and a Delete Server row for an owner
+  with the required MFA level. Banner and splash rows require the `BANNER` and `INVITE_SPLASH` features.
+  The PATCH carries only changed fields because echoing the guild is rejected. Unlike React Native,
+  the screen keeps the icon editor for the welcome-card entry and asks before discarding edits.
+  It omits the experiment-gated Summaries toggle. Members, member edit, Bans and Audit Log use
+  React Native-styled layouts (round search, rounded card rows, danger cards, a role Filter sheet)
+  that share ids with the legacy ones; behaviour, endpoints and confirmations are unchanged. Not yet
+  ported: RN's batch role editing, unban action sheet, and per-action audit log rendering. AutoMod settings (a backport;
   126.21 has none) list, create, edit and delete rules over `auto-moderation/rules`, following the
   React Native client's types, limits and responses. A transport test covers the four routes. Rules
   reload when the list resumes; `AUTO_MODERATION_RULE_*` Gateway events are not stored yet.
+  Roles (unless legacy UI) follow React Native's `modules/guild_settings/roles/native` in
+  `widgets/servers/roles/`: the list (search from 10 roles, @everyone Default Permissions, Reorder
+  mode with drag, accessibility moves, delete, and a Save that PATCHes only moved positions), the
+  Display editor (name, colour or existing gradient, icon preview, hoist, mentionable; toolbar Save,
+  save-or-discard on leave), grouped searchable permissions with RN's gating, and members with
+  remove plus RN's bulk Add Members (`PATCH roles/{id}/members`, 30 max). `RolesSettingsTest` and
+  `RolesTransportTest` cover it. Not ported: RN's create-role template modal (a blank role is
+  created instead), Role Style/holographic picker, Links (role connections), permission templates
+  and the onboarding-prompt notice.
+  Moderation follows React Native's `GuildSettingsModalModeration` (draft, header Save, silent
+  discard on leave, Community-disabled rows explained in place); Security takes its label,
+  brand/destructive button and owner-2FA gate. The legacy UI flag keeps both 126.21 screens. Community,
+  Server Tag, Official Messages, boosts and notifications are not restyled yet; RN mobile has no
+  native onboarding/member-verification settings. AutoMod rule and response icons follow RN's;
+  the quarantine and timeout glyphs are project-drawn equivalents, not RN's path data.
+- Expression, invite and integration settings (unless legacy UI) follow React Native's
+  `guild_settings` screens. Emoji rows sit in cards, one per pool. Static and animated emoji count
+  slots separately. A tap renames inline, sanitized like RN. A long press or the overflow button
+  opens Delete, Edit and Edit Roles. Upload errors appear in the header. Stickers fill slots by boost
+  level (5/10/15/30, oldest first). A `MORE_STICKERS` server counts as level 3, with up to 120 slots.
+  Tapping a sticker opens Update or Delete. Invites show as RN cards, with Share, Copy and Revoke in a
+  sheet. Vanity URL and the Integrations landing page use RN-styled layouts that share ids with the
+  legacy layouts. The modern Integrations page also has a "Bots and Apps" card. It lists `discord`
+  integrations that have an `application` (JVM-tested). This follows the desktop client, because the
+  RN bundles on hand have no such list. A tap opens the bot's profile; desktop's Manage page is not ported. Open: `premium_features.additional_emoji_slots` is not in the guild model (the boost
+  tier stands in), and stickers have no `user` field, so only Manage Expressions can edit stickers.
+  Not ported: RN's Linked Channels row, the Pause Invites incident sheet, and RN-styled webhook screens
+  (`widgets/integrations`).
+- Create Channel follows React Native's `CreateChannelModal` unless the legacy UI flag is on
+  (`widget_create_channel_modern.xml`, rules in `CreateChannelRules`, JVM-tested): type rows in RN
+  order with their gating (media: monetizable community; announcement: community; stage: community
+  owner or Manage Channels+Roles, hidden while private), text-like names sanitized as typed, the
+  private switch with its View/Connect hint, and an "Add members or roles" step whose overwrites deny
+  @everyone View (+Connect for voice/category) and allow each pick plus a non-admin creator. Both UIs
+  share the overwrite rules. Not ported: Duplicate Channel (the channel-actions caller passes no
+  source id), the announcement profile-visibility note, media's help link, the employee-only media
+  gate, and RN's stage-moderators step before creation (moderators are still added after it).
 - Forwarded text cards expose their snapshot text to message decorators using the destination
   message and channel IDs. Translate 1.2 uses the same snapshot for Translate Message and
   restores the formatted card on Show Original.
@@ -163,6 +208,33 @@ coverage and passing builds do not establish complete behavioral parity.
   Custom install links still use the advertised URL. The Android bundle confirms that
   OAuth authorization sends the selected guild, permissions, and integration type in the
   POST body. A live grant remains unverified.
+- The Favorites server (a backport from React Native `modules/favorites`) stores its data in
+  the preloaded settings proto's `favorites` field and reuses the proto store and writer. A star
+  sits under Direct Messages in the guild rail while the server is enabled or open. Selecting it
+  selects the pseudo-guild `373`, so a favorite opens without leaving Favorites. Its list puts
+  uncategorized favorites first, then categories in their stored order, using nicknames. Channel
+  and DM long-press menus add a favorite, and inside Favorites remove it (red, RN
+  `isDestructive`) or set its nickname. Thread menus do the same. Threads are offered to
+  everyone; RN shows them only to higher-privilege users. The header sheet offers Reorder Channels,
+  Reorder Categories and Hide. The "+" sheet offers Add Channels (RN `AddFavoriteChannelModal`:
+  pick up to 20, filtered like RN `useFavoritesChannelFilter`) and Create Category. A category's
+  sheet offers Edit and Delete. RN mobile cannot reorder favorites; `WidgetFavoritesReorder`
+  follows the web drag instead, writing `position` (from 1 within each section) and `parent_id`
+  through the proto writer. Voice rows list occupants from every owning guild (RN
+  `useVoiceStatesForChannelList`). With nothing selected, Favorites opens the first non-voice
+  favorite (RN `getDefaultChannel`). The Feature Flags switch "Favorites Server" (default on) gates
+  the pseudo-guild in the stores: off removes the rail entry, never keeps `373` selected, hides
+  every entry point and blocks proto writes. Turning it on writes `guild_visible = true`, so it
+  also undoes Hide. The `2026-01-favorites-server` experiment and the Nitro/freemium limit are not
+  evaluated, so the only cap is RN's 200. The 126.21 `FAVORITED` override flag stays as "pin to
+  top", because React Native never reads it. `FavoritesTest` covers parsing, ordering, pruning,
+  parent reset, limits and the reorder math; `FavoritesGatingTest` covers the flag. Known gaps:
+  - Like RN, voice channels always sort below text channels in their section, so dragging one
+    above a text channel does not stick.
+  - Stage speakers are not listed under favorited stages.
+  - RN `subscribe` subscribes to a favorite's real guild; `StoreGuildSubscriptions` skips `373`
+    entirely.
+  - Adding a favorite re-enables a hidden server, as on web.
 - Long-pressing a reaction tab opens its Unicode or custom emoji details in a child sheet.
   Closing emoji details returns to the reactions sheet with its current selection.
 - Profile crops decode GIF and animated WebP through Fresco and encode animated GIF
@@ -202,6 +274,7 @@ coverage and passing builds do not establish complete behavioral parity.
 | Custom themes | Runtime `ResourcesLoader` overlay (API 30+, no hooks): a generated resource table replaces palette colors and a placeholder overlay style that every themed context applies. Format is Aliucord theme JSON plus `attrs`/`microcord`; Aliucord's by-value color swaps are replayed through a table generated from the reference. Icon tints, fonts and sounds are table entries served by the loader's `AssetsProvider`; the background image is baked once and shown per Themer's transparency modes. Android 6-10 keep the built-in themes. Discord's Nitro client themes (23 presets, and custom themes synced from other clients) are generated into the lowest layer; anyone can apply one, and it syncs only for Nitro; see [docs/theming.md](docs/theming.md) |
 | Report flow | The modern report menu is parsed leniently: element types newer than 126.21 (free text, dropdowns, radio groups) are skipped, not rendered. The post-report Block button uses the standard fit button size instead of the reference's 32dp, by user request |
 | Guild header | RN's guild actions row (search, invite, events) replaces the reference events row, and every community server gets RN's Browse Channels row (Channels & Roles once onboarding has prompts), by user request |
+| Server sheet | The modern (non-legacy-UI) guild sheet follows RN `GuildActionSheet` groups and conditions (`widget_guild_profile_actions_modern.xml`, `WidgetGuildProfileSheetViewModel.modernRows`), but omits RN's round Boost/Invite/Notifications/Settings buttons by user request; to keep a notification entry, the Mute row follows RN's new-notification-system variant (mute opens the duration sheet). Not ported for lack of a project flow: Report Server, Linked Roles, Use Server Theme, Server Tag and the guild progress card |
 | Startup caches | The channels, guilds and roles Persister caches (the startup-critical, largest ones) bypass Kryo's reflective field serializer: `@CachedFormat` models get a field-by-field codec generated at compile time by the `:cache-codegen` KSP processor, approved by the user on 2026-11-13. Each file's header carries a generated layout hash, so a model change discards the cache and the gateway refills it at READY (the restore drops guild versions whose data was lost). Measured on a 10.5k-channel account: cache restore 175 ms → ~50 ms. kotlinx.serialization was prototyped and rejected, decoding channels about 2x slower than the hand-written equivalent |
 | ConstraintLayout helpers | `DiscordViewInflater` swaps every inflated `<Barrier>`/`<Group>` for a subclass that resolves `constraint_referenced_ids` once per process; ConstraintLayout's own name lookup (reflection, then `getIdentifier`, repeated on every attach) cost ~30 ms of the first chat frame. Recovered layouts are unchanged |
 | Network routing | By user request (2026-11-13): a proxy (`ClientProxy`, an app-wide `ProxySelector`; voice UDP, WebViews and DownloadManager are not covered) and alternative backends (`ClientBackend`: API, CDN, media, Gateway and web hosts, Spacebar discovery). The backend is fixed per process and can only be changed while signed out; each stored account records its backend, and switching to an account on another backend restarts onto it so a token never reaches another server. Endpoints must be https/wss |
@@ -251,7 +324,13 @@ Endpoint contracts, deployment instructions and cache limits live in
    optimistic replies, pagination and recycled media under poor connectivity.
 3. **Voice and notifications:** complete background/cold-process, device-switch,
    reconnect and teardown checks on dedicated test hardware, including audible
-   receive-only playback with denied microphone permission.
+   receive-only playback with denied microphone permission. Pushes render in the
+   `:fcm` process unless the main process is foreground (a backgrounded main
+   process is frozen by Android's cached-app freezer while still "running"); both
+   processes dedupe and reset their caches through the tray's latest message id.
+   Real killed/frozen-process MESSAGE_CREATE delivery is still unverified on device.
+   Channels created before the reference HIGH importance keep DEFAULT (no heads-up)
+   until their ids change or the user raises them.
 4. **Integrations:** project-owned OAuth/App Links and billing products remain
    separate from reconstructing the UI and transport. New Spotify account linking
    and unsupported captcha providers require their own confirmed integration work.

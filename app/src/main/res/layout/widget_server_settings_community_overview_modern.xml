@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's GuildSettingsModalCommunity: one card per setting, its help below, and the admin-only Disable Community row. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <LinearLayout android:id="@+id/community_rules_row" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/public_rules_channel_title" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/community_rules_value" style="@style/AutoMod.RowValue"/>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/guild_settings_community_rules_channel_help_mobile" style="@style/ChannelSettings.Caption"/>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <LinearLayout android:id="@+id/community_updates_row" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/guild_settings_community_mod_channel_title" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/community_updates_value" style="@style/AutoMod.RowValue"/>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/guild_settings_community_mod_channel_help_mobile" style="@style/ChannelSettings.Caption"/>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <LinearLayout android:id="@+id/community_locale_row" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/public_locale_title" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/community_locale_value" style="@style/AutoMod.RowValue"/>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/public_locale_help" style="@style/ChannelSettings.Caption"/>
+
+            <LinearLayout android:id="@+id/community_disable_section" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                    <TextView android:id="@+id/community_disable" android:text="@string/guild_settings_community_disable_community" style="@style/MessageMenu.Row.Danger"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <TextView android:text="@string/guild_settings_community_disable_community_description" style="@style/ChannelSettings.Caption"/>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

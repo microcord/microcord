@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: an invite's actions, after React Native's useInviteActions (Share, Copy, Revoke). Same
+  ids as widget_server_settings_instant_invite_actions (the legacy one), so one view binding serves both.
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:background="?attr/colorBackgroundPrimary" android:overScrollMode="never" style="@style/UiKit.ViewGroup.NestedScrollView">
+    <LinearLayout android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+        <View android:layout_gravity="center_horizontal" android:layout_width="36dp" android:layout_height="4dp" android:layout_marginTop="8dp" android:background="@drawable/drawable_app_launcher_handle" android:importantForAccessibility="no"/>
+        <TextView android:id="@+id/invite_actions_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="center" android:singleLine="true" android:ellipsize="end" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+        <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="16dp">
+            <TextView android:id="@+id/invite_actions_share" android:text="@string/share" app:drawableStartCompat="?attr/ic_share" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/invite_actions_copy" android:text="@string/copy" app:drawableStartCompat="?attr/ic_copy" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/invite_actions_revoke" android:text="@string/revoke" app:drawableStartCompat="@drawable/ic_remove_circle_outline_red_24dp" app:drawableTint="@color/status_red" style="@style/MessageMenu.Row.Danger"/>
+        </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

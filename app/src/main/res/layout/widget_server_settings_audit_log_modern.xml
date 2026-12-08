@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the modern audit log, after React Native's GuildSettingsModalAuditLog: a "Filters" card
+  showing the user and action filters, then the entries as rounded cards. Same ids as
+  widget_server_settings_audit_log, so one binding serves both.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <com.discord.app.AppViewFlipper android:id="@+id/server_settings_audit_logs_view_flipper" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" style="@style/UiKit.ViewGroup.AppViewFlipper.InCoordinatorLayout">
+        <ProgressBar android:layout_gravity="center_horizontal" android:layout_marginTop="40dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:indeterminate="true" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+        <LinearLayout android:layout_height="match_parent" style="@style/UiKit.ViewGroup.LinearLayout">
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="12dp" android:layout_marginBottom="8dp">
+                <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/members_audit_log_filters" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                    <com.google.android.flexbox.FlexboxLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" app:flexWrap="wrap" app:justifyContent="flex_end">
+                        <LinearLayout android:id="@+id/server_settings_audit_logs_user_filter_container" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_margin="4dp" android:orientation="horizontal">
+                            <TextView android:id="@+id/server_settings_audit_logs_user_filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/channel_settings_input_bg" android:maxLines="1" android:ellipsize="end" android:textSize="14sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/server_settings_audit_logs_action_filter_container" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_margin="4dp" android:orientation="horizontal">
+                            <TextView android:id="@+id/server_settings_audit_logs_action_filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/channel_settings_input_bg" android:maxLines="1" android:ellipsize="end" android:textSize="14sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                        </LinearLayout>
+                    </com.google.android.flexbox.FlexboxLayout>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <com.discord.app.AppViewFlipper android:id="@+id/server_settings_audit_logs_view_results_flipper" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" style="@style/AppTheme.AppBarScrollingViewBehavior">
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/server_settings_audit_logs_recycler" android:scrollbars="vertical" android:clipToPadding="false" android:paddingBottom="16dp" android:layout_height="match_parent" style="@style/UiKit.ViewGroup.RecyclerView"/>
+                <LinearLayout android:gravity="center" android:layout_height="match_parent" android:paddingStart="24dp" android:paddingEnd="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+                    <ImageView android:src="?attr/img_empty_search" android:layout_gravity="center_horizontal" android:importantForAccessibility="no" style="@style/UiKit.ImageView"/>
+                    <TextView android:id="@+id/no_logs_title" android:gravity="center" android:layout_marginTop="16dp" android:text="@string/guild_settings_label_audit_log_empty_title" android:textSize="20sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+                    <TextView android:id="@+id/no_logs_body" android:gravity="center" android:layout_marginTop="8dp" android:text="@string/guild_settings_label_audit_log_empty_body" android:textSize="16sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+            </com.discord.app.AppViewFlipper>
+        </LinearLayout>
+    </com.discord.app.AppViewFlipper>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

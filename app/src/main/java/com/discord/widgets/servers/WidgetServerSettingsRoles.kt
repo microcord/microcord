@@ -16,6 +16,7 @@ import com.discord.models.user.MeUser
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
 import com.discord.utilities.dimmer.DimmerView
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.guilds.RoleUtils
 import com.discord.utilities.mg_recycler.DragAndDropHelper
 import com.discord.utilities.mg_recycler.DragAndDropAdapter.Payload
@@ -28,6 +29,7 @@ import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.takeSingleUntilTimeout
 import com.discord.utilities.rx.ui
 import com.discord.views.SearchInputView
+import com.discord.widgets.servers.roles.RolesSettingsList
 import com.discord.widgets.settings.SettingsNavigation
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import rx.Observable
@@ -208,6 +210,11 @@ class WidgetServerSettingsRoles : AppFragment(R.layout.widget_server_settings_ro
 
         fun create(context: Context, guildId: Long) {
             StoreStream.getAnalytics().onGuildSettingsPaneViewed("ROLES", guildId)
+            // Manticord: React Native's Roles screens unless the legacy UI flag is on.
+            if (!FeatureFlags.legacyUiEnabled()) {
+                RolesSettingsList.launch(context, guildId)
+                return
+            }
             SettingsNavigation.launch(
                 context,
                 WidgetServerSettingsRoles::class.java,

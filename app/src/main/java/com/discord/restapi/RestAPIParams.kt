@@ -928,6 +928,8 @@ object RestAPIParams {
         var permissions: Long? = null,
         var id: Long = 0L,
         var icon: String? = null,
+        /** Manticord: the Enhanced Role Styles colours React Native saves beside [color]. */
+        var colors: com.discord.api.role.GuildRoleColors? = null,
     ) {
         companion object {
             fun createForPosition(id: Long, position: Int) = Role(position = position, id = id)
@@ -943,6 +945,9 @@ object RestAPIParams {
             )
         }
     }
+
+    /** Manticord: React Native's bulk "Add members" to a role (`PATCH guilds/{id}/roles/{id}/members`). */
+    data class RoleMemberIds(val memberIds: List<String>)
 
     data class StartStageInstanceBody(
         val channelId: Long,

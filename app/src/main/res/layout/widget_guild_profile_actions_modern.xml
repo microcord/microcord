@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The modern server sheet's actions, following the RN GuildActionSheet groups: unread, primary
+     (create), secondary (identity, privacy, moderation), developer mode, emoji. Rows carry no
+     icons, as in RN (hasIcons: false). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:paddingBottom="16dp" android:paddingStart="16dp" android:paddingEnd="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+    <LinearLayout android:id="@+id/guild_profile_sheet_actions" style="@style/UiKit.ViewGroup.LinearLayout">
+        <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/guild_profile_sheet_unread_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp">
+            <TextView android:id="@+id/guild_profile_sheet_mark_as_read" android:text="@string/mark_as_read" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/guild_profile_sheet_mute" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/guild_profile_sheet_channels_and_roles" style="@style/MessageMenu.Row"/>
+        </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/guild_profile_sheet_primary_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp">
+            <TextView android:id="@+id/guild_profile_sheet_create_channel" android:text="@string/create_channel" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/guild_profile_sheet_create_category" android:text="@string/create_category" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/guild_profile_sheet_create_event" android:text="@string/schedule_event" style="@style/MessageMenu.Row"/>
+        </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/guild_profile_sheet_secondary_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp">
+            <LinearLayout android:id="@+id/guild_profile_sheet_change_identity" android:background="?attr/selectableItemBackground" android:minHeight="52dp" android:paddingTop="12dp" android:paddingBottom="12dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="center_vertical" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guild_action_sheet_edit_per_server_profile" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                <LinearLayout android:id="@+id/guild_profile_sheet_identity_container" android:gravity="center_vertical" android:layout_marginTop="4dp" style="@style/UiKit.ViewGroup.LinearLayout.Horizontal">
+                    <com.discord.views.VitoImageView android:id="@+id/guild_profile_sheet_guild_avatar" android:layout_width="16dp" android:layout_height="16dp" android:layout_marginEnd="4dp" app:placeholderImage="?attr/asset_default_avatar_32dp" app:roundAsCircle="true"/>
+                    <TextView android:id="@+id/guild_profile_sheet_nickname" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="?attr/colorInteractiveNormal" android:fontFamily="?attr/font_primary_semibold" android:singleLine="true" android:ellipsize="end" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+            </LinearLayout>
+            <com.discord.views.CheckedSetting android:id="@+id/guild_profile_sheet_show_all_channels" app:cs_text="@string/guild_channel_opt_in" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            <com.discord.views.CheckedSetting android:id="@+id/guild_profile_sheet_hide_muted_channels" app:cs_text="@string/hide_muted_channels" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            <com.discord.views.CheckedSetting android:id="@+id/guild_profile_sheet_allow_dm" app:cs_subtext="@string/allow_direct_messages_caption" app:cs_text="@string/allow_direct_messages" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            <com.discord.views.CheckedSetting android:id="@+id/guild_profile_sheet_allow_message_requests" app:cs_subtext="@string/allow_message_requests_caption" app:cs_text="@string/allow_message_requests" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            <TextView android:id="@+id/guild_profile_sheet_report_raid" android:text="@string/guild_report_raid_button_title" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/guild_profile_sheet_security_actions" style="@style/MessageMenu.Row.Danger"/>
+            <TextView android:id="@+id/guild_profile_sheet_leave_server" android:text="@string/leave_server" style="@style/MessageMenu.Row.Danger"/>
+        </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        <LinearLayout android:id="@+id/guild_profile_sheet_developer_section" style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:layout_marginTop="24dp" android:text="@string/developer_mode" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/guild_profile_sheet_developer_group" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/guild_profile_sheet_copy_id" android:text="@string/guild_action_sheet_copy_server_id" style="@style/MessageMenu.Row"/>
+                <TextView android:id="@+id/guild_profile_sheet_copy_icon_link" android:text="@string/guild_action_sheet_copy_icon_link" style="@style/MessageMenu.Row"/>
+                <TextView android:id="@+id/guild_profile_sheet_copy_banner_link" android:text="@string/guild_action_sheet_copy_banner_link" style="@style/MessageMenu.Row"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        </LinearLayout>
+    </LinearLayout>
+    <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/guild_profile_sheet_emojis" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp">
+        <LinearLayout android:padding="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/emoji" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/guild_profile_sheet_emojis_recycler" android:layout_width="match_parent" android:layout_height="32dp" android:layout_marginTop="8dp" android:orientation="horizontal" app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+        </LinearLayout>
+    </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+    <LinearLayout android:id="@+id/guild_profile_sheet_bottom_actions" android:layout_marginTop="24dp" style="@style/UiKit.ViewGroup.LinearLayout.Horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/guild_profile_sheet_upload_emoji" android:layout_width="0dp" android:text="@string/upload_emoji" android:layout_weight="1" style="@style/UiKit.Material.Button"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/guild_profile_sheet_view_server" android:layout_width="0dp" android:text="@string/guild_popout_view_server_button" android:layout_weight="1" android:layout_marginStart="8dp" android:backgroundTint="?attr/colorBackgroundAccent" style="@style/UiKit.Material.Button"/>
+    </LinearLayout>
+</LinearLayout>

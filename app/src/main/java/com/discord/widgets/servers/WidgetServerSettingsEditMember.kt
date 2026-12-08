@@ -2,22 +2,27 @@ package com.discord.widgets.servers
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.LinearLayout
+import android.view.ViewGroup
 import android.widget.TextView
-import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.api.guild.GuildFeature
 import com.discord.api.role.GuildRole
 import com.discord.app.AppFragment
 import com.discord.app.AppToast
+import com.discord.databinding.WidgetServerSettingsEditMemberBinding
+import com.discord.databinding.WidgetServerSettingsEditMemberModernBinding
 import com.discord.models.guild.Guild
 import com.discord.models.member.GuildMember
 import com.discord.models.user.MeUser
 import com.discord.models.user.User
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.guilds.RoleUtils
+import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
 import com.discord.utilities.permissions.ManageUserContext
 import com.discord.utilities.rest.RestAPI
@@ -27,6 +32,7 @@ import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
 import com.discord.utilities.view.extensions.getTextOrEmpty
 import com.discord.utilities.view.extensions.setText
+import com.discord.widgets.chat.list.actions.MessageMenuGroup
 import com.discord.widgets.guildcommunicationdisabled.start.WidgetDisableGuildCommunication
 import com.discord.widgets.guildcommunicationdisabled.start.WidgetEnableGuildCommunication
 import com.discord.widgets.settings.SettingsNavigation
@@ -62,14 +68,33 @@ class WidgetServerSettingsEditMember : AppFragment(R.layout.widget_server_settin
     /** Tracks the nickname field so the save FAB only appears once it actually differs. */
     private val state = StatefulViews(R.id.edit_member_nickname)
 
-    private lateinit var nickname: TextInputLayout
-    private lateinit var saveButton: FloatingActionButton
-    private lateinit var rolesContainer: LinearLayout
-    private lateinit var administrativeContainer: LinearLayout
-    private lateinit var timeoutButton: TextView
-    private lateinit var kickButton: TextView
-    private lateinit var banButton: TextView
-    private lateinit var transferOwnershipButton: TextView
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+
+    private var _binding: WidgetServerSettingsEditMemberBinding? = null
+    private val binding get() = checkNotNull(_binding)
+
+    /** The member card only the modern layout has. */
+    private var modernBinding: WidgetServerSettingsEditMemberModernBinding? = null
+
+    private val nickname: TextInputLayout get() = binding.editMemberNickname
+    private val saveButton: FloatingActionButton get() = binding.editMemberSave
+    private val timeoutButton: TextView get() = binding.editMemberTimeoutButton
+    private val kickButton: TextView get() = binding.editMemberKickButton
+    private val banButton: TextView get() = binding.editMemberBanButton
+    private val transferOwnershipButton: TextView get() = binding.editMemberTransferOwnershipButton
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_edit_member_modern else R.layout.widget_server_settings_edit_member,
+            container,
+            false,
+        )
+
+    override fun onDestroyView() {
+        _binding = null
+        modernBinding = null
+        super.onDestroyView()
+    }
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
@@ -77,16 +102,10 @@ class WidgetServerSettingsEditMember : AppFragment(R.layout.widget_server_settin
         // reference does the same.
         retainInstance = true
 
-        nickname = view.findViewById(R.id.edit_member_nickname)
-        saveButton = view.findViewById(R.id.edit_member_save)
-        rolesContainer = view.findViewById(R.id.edit_member_roles_container)
-        administrativeContainer = view.findViewById(R.id.edit_member_administrative_container)
-        timeoutButton = view.findViewById(R.id.edit_member_timeout_button)
-        kickButton = view.findViewById(R.id.edit_member_kick_button)
-        banButton = view.findViewById(R.id.edit_member_ban_button)
-        transferOwnershipButton = view.findViewById(R.id.edit_member_transfer_ownership_button)
+        _binding = WidgetServerSettingsEditMemberBinding.bind(view)
+        modernBinding = if (modern) WidgetServerSettingsEditMemberModernBinding.bind(view) else null
 
-        val recycler = view.findViewById<RecyclerView>(R.id.edit_member_roles_recycler)
+        val recycler = binding.editMemberRolesRecycler
         // The recycler sits inside a NestedScrollView and must lay out all its rows, so it neither
         // scrolls itself nor has a fixed size.
         recycler.isNestedScrollingEnabled = false
@@ -111,21 +130,36 @@ class WidgetServerSettingsEditMember : AppFragment(R.layout.widget_server_settin
     }
 
     private fun configureUI(data: Model?) {
+        if (_binding == null) return
         if (data == null || !data.canManage) {
             // Either the member/guild is gone, or the acting user no longer outranks them.
             appActivity?.finish()
             return
         }
         setActionBarDisplayHomeAsUpEnabled()
-        setActionBarTitle(
-            SettingsStrings.render(
-                requireContext(),
-                R.string.guild_members_header,
-                "guild" to data.guild.name,
-            ),
-        )
         val displayName = GuildMember.getNickOrUsername(data.userComputed, data.user)
-        setActionBarSubtitle(displayName)
+        val modernBinding = modernBinding
+        if (modernBinding != null) {
+            // React Native: "Edit <name>" over a card of the member's avatar, name and username.
+            setActionBarTitle(SettingsStrings.render(requireContext(), R.string.edit_user, "user" to displayName))
+            IconUtils.setIcon(
+                modernBinding.editMemberHeaderAvatar,
+                data.user,
+                R.dimen.avatar_size_standard,
+                guildMember = data.userComputed,
+            )
+            modernBinding.editMemberHeaderName.text = displayName
+            modernBinding.editMemberHeaderTag.text = data.user.username
+        } else {
+            setActionBarTitle(
+                SettingsStrings.render(
+                    requireContext(),
+                    R.string.guild_members_header,
+                    "guild" to data.guild.name,
+                ),
+            )
+            setActionBarSubtitle(displayName)
+        }
 
         setupNickname(data)
         setupRoles(data)
@@ -146,12 +180,16 @@ class WidgetServerSettingsEditMember : AppFragment(R.layout.widget_server_settin
 
         // The whole administrative block disappears when none of its actions is available, rather
         // than leaving a bare divider and header behind.
-        administrativeContainer.visibility =
-            if (data.canKick || data.canBan || data.canTransferOwnership) {
+        binding.editMemberAdministrativeContainer.visibility =
+            if (data.canKick || data.canBan || data.canTransferOwnership || (modern && data.canDisableCommunication)) {
                 View.VISIBLE
             } else {
                 View.GONE
             }
+        // Each modern action is its own danger card, which goes with its row.
+        listOf(timeoutButton, kickButton, banButton, transferOwnershipButton).forEach { row ->
+            (row.parent as? MessageMenuGroup)?.refresh()
+        }
     }
 
     /**
@@ -276,6 +314,7 @@ class WidgetServerSettingsEditMember : AppFragment(R.layout.widget_server_settin
      * checked state comes back through the store. That is why the row's control never flips itself.
      */
     private fun setupRoles(data: Model) {
+        val rolesContainer = binding.editMemberRolesContainer
         rolesContainer.visibility = if (data.roleItems.isNotEmpty()) View.VISIBLE else View.GONE
         if (data.roleItems.isEmpty()) return
         rolesAdapter?.configure(data.roleItems) { clickedRoleId ->

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: one guild sticker's actions, after React Native's GuildSettingsModalStickerInfoActionSheet. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="16dp" android:background="?attr/colorBackgroundPrimary">
+    <View android:layout_gravity="center_horizontal" android:layout_width="36dp" android:layout_height="4dp" android:layout_marginTop="8dp" android:background="@drawable/drawable_app_launcher_handle" android:importantForAccessibility="no"/>
+    <TextView android:id="@+id/sticker_sheet_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="center" android:singleLine="true" android:ellipsize="end" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/sticker_sheet_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="center" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:layout_marginTop="16dp">
+        <TextView android:id="@+id/sticker_sheet_update" android:text="@string/guild_settings_action_filter_sticker_update" app:drawableStartCompat="@drawable/ic_menu_edit" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/sticker_sheet_delete" android:layout_width="match_parent" android:text="@string/guild_settings_action_filter_sticker_delete" app:drawableStartCompat="@drawable/ic_menu_delete" app:drawableTint="@color/status_red" style="@style/MessageMenu.Row.Danger"/>
+            <ProgressBar android:id="@+id/sticker_sheet_deleting" android:visibility="gone" android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="end|center_vertical" android:layout_marginEnd="16dp" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+        </FrameLayout>
+    </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+</LinearLayout>

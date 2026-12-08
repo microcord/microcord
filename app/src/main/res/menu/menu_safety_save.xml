@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: the header Cancel and Save of React Native's server safety and community pages, shown only while there are unsaved changes. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/menu_safety_cancel" android:visible="false" android:title="@string/cancel" app:showAsAction="always"/>
+    <item android:id="@+id/menu_safety_save" android:visible="false" android:title="@string/save" app:showAsAction="always"/>
+</menu>

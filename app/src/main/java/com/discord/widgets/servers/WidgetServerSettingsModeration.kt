@@ -3,8 +3,10 @@ package com.discord.widgets.servers
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.TextView
+import android.view.ViewGroup
+import androidx.core.view.isVisible
 import com.discord.R
 import com.discord.api.guild.GuildExplicitContentFilter
 import com.discord.api.guild.GuildNsfwLevel
@@ -12,9 +14,11 @@ import com.discord.api.guild.GuildVerificationLevel
 import com.discord.app.AppFragment
 import com.discord.app.AppToast
 import com.discord.app.appViewModels
+import com.discord.databinding.WidgetServerSettingsModerationBinding
 import com.discord.models.guild.Guild
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.restSubscribeOn
@@ -25,17 +29,20 @@ import com.discord.widgets.settings.SettingsNavigation
 import com.discord.widgets.settings.SettingsStrings
 
 /**
- * "Moderation" server settings: the verification level and the explicit-content filter.
+ * "Moderation" server settings: the verification level, the explicit-content filter and the
+ * age-restricted switch.
  *
- * Reference: `com.discord.widgets.servers.WidgetServerSettingsModeration`. Both settings are radio
- * groups that write straight through to `PATCH /guilds/{id}`; there is no local pending state and no
- * save button, so the guild store's own update is what moves the selection.
+ * Reference: `com.discord.widgets.servers.WidgetServerSettingsModeration`. On the legacy screen every
+ * row writes straight through to `PATCH /guilds/{id}`; there is no local pending state and no save
+ * button, so the guild store's own update is what moves the selection.
+ *
+ * Manticord: unless the legacy UI flag is on, the screen is React Native's
+ * `GuildSettingsModalModeration`: grouped cards, the edits kept as a draft, a header Save while there
+ * are changes, and the draft silently dropped on leaving, as React Native's `cancelChanges` does.
  *
  * A **Community** guild has a floor on both settings — it may not drop verification to `NONE`, and
- * it may not set the explicit-content filter below `ALL`. The reference does not hide those rows; it
- * leaves them present and gives them a disabled tooltip
- * (`R.string.tooltip_community_feature_disabled`) so the moderator can see the option exists and why
- * it cannot be picked. That is reproduced here.
+ * it may not set the explicit-content filter below `ALL`. Both screens leave those rows present and
+ * disabled; the reference explains why in a tooltip, React Native in the row's own description.
  */
 class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settings_moderation) {
 
@@ -48,44 +55,64 @@ class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settin
         ServerSettingsModerationViewModel(guildId)
     }
 
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+    private var _binding: WidgetServerSettingsModerationBinding? = null
+    private val binding get() = requireNotNull(_binding)
+
     private lateinit var verificationRows: List<CheckedSetting>
     private lateinit var explicitContentRows: List<CheckedSetting>
     private lateinit var verificationRadios: RadioManager
     private lateinit var explicitContentRadios: RadioManager
-    private lateinit var accessSection: View
-    private lateinit var ageRestricted: CheckedSetting
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_moderation_modern else R.layout.widget_server_settings_moderation,
+            container,
+            false,
+        )
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
+        _binding = WidgetServerSettingsModerationBinding.bind(view)
         setActionBarDisplayHomeAsUpEnabled()
         setActionBarTitle(R.string.moderation)
+        if (modern) {
+            setActionBarOptionsMenu(R.menu.menu_safety_save, onSelected = {
+                if (it.itemId == R.id.menu_safety_save) viewModel.save()
+            })
+        }
 
         verificationRows = listOf(
-            view.findViewById(R.id.server_settings_moderation_verification_1),
-            view.findViewById(R.id.server_settings_moderation_verification_2),
-            view.findViewById(R.id.server_settings_moderation_verification_3),
-            view.findViewById(R.id.server_settings_moderation_verification_4),
-            view.findViewById(R.id.server_settings_moderation_verification_5),
+            binding.serverSettingsModerationVerification1,
+            binding.serverSettingsModerationVerification2,
+            binding.serverSettingsModerationVerification3,
+            binding.serverSettingsModerationVerification4,
+            binding.serverSettingsModerationVerification5,
         )
         explicitContentRows = listOf(
-            view.findViewById(R.id.server_settings_moderation_explicit_1),
-            view.findViewById(R.id.server_settings_moderation_explicit_2),
-            view.findViewById(R.id.server_settings_moderation_explicit_3),
+            binding.serverSettingsModerationExplicit1,
+            binding.serverSettingsModerationExplicit2,
+            binding.serverSettingsModerationExplicit3,
         )
 
-        view.findViewById<TextView>(R.id.server_settings_moderation_verification_help).text =
-            SettingsStrings.render(view.context, R.string.form_help_verification_level)
-        view.findViewById<TextView>(R.id.server_settings_moderation_explicit_help).text =
-            SettingsStrings.render(view.context, R.string.form_help_explicit_content_filter)
-
-        accessSection = view.findViewById(R.id.server_settings_moderation_access_section)
-        ageRestricted = view.findViewById(R.id.server_settings_moderation_age_restricted)
-        view.findViewById<TextView>(R.id.server_settings_moderation_age_restricted_help).text =
+        binding.serverSettingsModerationVerificationHelp.text = SettingsStrings.render(
+            view.context,
+            if (modern) R.string.safety_verification_level_help else R.string.form_help_verification_level,
+        )
+        binding.serverSettingsModerationExplicitHelp.text = if (modern) {
             SettingsStrings.render(
                 view.context,
-                R.string.form_help_nsfw_server,
-                "helpArticleLink" to AGE_RESTRICTION_HELP_URL,
+                R.string.safety_content_filter_help,
+                "helpdeskArticle" to SAFE_DIRECT_MESSAGING_HELP_URL,
             )
+        } else {
+            SettingsStrings.render(view.context, R.string.form_help_explicit_content_filter)
+        }
+        binding.serverSettingsModerationAgeRestrictedHelp.text = SettingsStrings.render(
+            view.context,
+            R.string.form_help_nsfw_server,
+            "helpArticleLink" to AGE_RESTRICTION_HELP_URL,
+        )
 
         verificationRadios = RadioManager(verificationRows)
         explicitContentRadios = RadioManager(explicitContentRows)
@@ -108,9 +135,20 @@ class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settin
         )
     }
 
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
+    }
+
     override fun onViewBoundOrOnResume() {
         super.onViewBoundOrOnResume()
         viewModel.observeViewState().ui(this).subscribe(::configureUI)
+        viewModel.observeEvents().ui(this).subscribe { event ->
+            when (event) {
+                ServerSettingsModerationViewModel.Event.Saved -> AppToast.show(this, R.string.server_settings_updated)
+                ServerSettingsModerationViewModel.Event.Error -> AppToast.show(this, R.string.default_failure_to_perform_action_message)
+            }
+        }
     }
 
     private fun configureUI(viewState: ServerSettingsModerationViewModel.ViewState) {
@@ -127,6 +165,8 @@ class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settin
                     configureExplicitContentRow(viewState, explicitContentRows[index], filter)
                 }
                 configureAgeRestricted(viewState)
+                appActivity?.toolbar?.menu?.findItem(R.id.menu_safety_save)?.isVisible =
+                    viewState.hasChanges && !viewState.submitting
             }
         }
     }
@@ -137,14 +177,23 @@ class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settin
         level: GuildVerificationLevel,
     ) {
         // A Community guild has to keep at least the lowest verification level.
-        if (viewState.isCommunity && level == GuildVerificationLevel.NONE) {
+        val unavailable = viewState.isCommunity && level == GuildVerificationLevel.NONE
+        if (modern && level == GuildVerificationLevel.NONE) {
+            row.setSubtext(getText(if (unavailable) R.string.tooltip_community_feature_disabled else R.string.verification_level_none_criteria))
+        }
+        if (unavailable) {
             row.setDisabledTooltip(R.string.tooltip_community_feature_disabled)
         } else {
             row.setContainerClickListener {
-                update(RestAPIParams.UpdateGuild.createForVerificationLevel(level))
+                if (modern) {
+                    viewModel.edit { it.copy(verificationLevel = level) }
+                } else {
+                    update(RestAPIParams.UpdateGuild.createForVerificationLevel(level))
+                }
             }
         }
-        if (viewState.guild.verificationLevel == level) verificationRadios.setChecked(row)
+        val selected = if (modern) viewState.verificationLevel else viewState.guild.verificationLevel
+        if (selected == level) verificationRadios.setChecked(row)
     }
 
     private fun configureExplicitContentRow(
@@ -153,40 +202,54 @@ class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settin
         filter: GuildExplicitContentFilter,
     ) {
         // A Community guild must scan every message, so anything below ALL is unavailable.
-        if (viewState.isCommunity && filter < GuildExplicitContentFilter.ALL) {
+        val unavailable = viewState.isCommunity && filter < GuildExplicitContentFilter.ALL
+        if (modern && filter != GuildExplicitContentFilter.ALL) {
+            row.setSubtext(
+                getText(
+                    when {
+                        unavailable -> R.string.tooltip_community_feature_disabled
+                        filter == GuildExplicitContentFilter.SOME -> R.string.safety_content_filter_no_roles_help
+                        else -> R.string.safety_content_filter_none_help
+                    },
+                ),
+            )
+        }
+        if (unavailable) {
             row.setDisabledTooltip(R.string.tooltip_community_feature_disabled)
         } else {
             row.setContainerClickListener {
-                update(RestAPIParams.UpdateGuild.createForExplicitContentFilter(filter))
+                if (modern) {
+                    viewModel.edit { it.copy(explicitContentFilter = filter) }
+                } else {
+                    update(RestAPIParams.UpdateGuild.createForExplicitContentFilter(filter))
+                }
             }
         }
-        if (viewState.guild.explicitContentFilter == filter) explicitContentRadios.setChecked(row)
+        val selected = if (modern) viewState.explicitContentFilter else viewState.guild.explicitContentFilter
+        if (selected == filter) explicitContentRadios.setChecked(row)
     }
 
     private fun configureAgeRestricted(viewState: ServerSettingsModerationViewModel.ViewState.Loaded) {
-        accessSection.visibility = if (viewState.isNsfwAllowed) View.VISIBLE else View.GONE
+        val ageRestricted = binding.serverSettingsModerationAgeRestricted
+        binding.serverSettingsModerationAccessSection.isVisible = viewState.isNsfwAllowed
         ageRestricted.setChecked(viewState.isAgeRestricted, false)
         if (viewState.isAgeRestrictedByDiscord) {
             ageRestricted.setDisabledTooltip(R.string.form_help_nsfw_server)
             return
         }
-        ageRestricted.alpha = 1f
         ageRestricted.setContainerClickListener {
-            update(
-                RestAPIParams.UpdateGuild(
-                    ownerConfiguredContentLevel = if (viewState.isAgeRestricted) {
-                        GuildNsfwLevel.DEFAULT
-                    } else {
-                        GuildNsfwLevel.AGE_RESTRICTED
-                    },
-                ),
-            )
+            val level = if (viewState.isAgeRestricted) GuildNsfwLevel.DEFAULT else GuildNsfwLevel.AGE_RESTRICTED
+            if (modern) {
+                viewModel.edit { it.copy(ownerConfiguredContentLevel = level) }
+            } else {
+                update(RestAPIParams.UpdateGuild(ownerConfiguredContentLevel = level))
+            }
         }
     }
 
     /**
-     * The radio does not move on tap: the guild store's own update moves it, so a rejected change
-     * simply leaves the previous row selected instead of snapping back.
+     * Legacy write-through. The radio does not move on tap: the guild store's own update moves it,
+     * so a rejected change simply leaves the previous row selected instead of snapping back.
      */
     private fun update(body: RestAPIParams.UpdateGuild) {
         val api = RestAPI.apiOrNull ?: return
@@ -209,6 +272,8 @@ class WidgetServerSettingsModeration : AppFragment(R.layout.widget_server_settin
 
         private const val AGE_RESTRICTION_HELP_URL =
             "https://support.discord.com/hc/en-us/articles/1500005292701"
+        private const val SAFE_DIRECT_MESSAGING_HELP_URL =
+            "https://support.discord.com/hc/en-us/articles/115000068672"
 
         private const val VERIFICATION_LEVEL_MEDIUM_MINUTES = "5"
         private const val VERIFICATION_LEVEL_HIGH_MINUTES = "10"

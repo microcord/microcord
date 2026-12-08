@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- React Native's Create Channel screen; 126.21 has the rest of its strings. -->
+<resources>
+    <string name="create_channel_forum_type_description">Create a space for organized discussions</string>
+    <string name="create_channel_media_type_description">Share videos, photos, and files with your members.</string>
+</resources>

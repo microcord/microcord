@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the modern member editor, after React Native's GuildSettingsModalMemberEdit: the member's
+  card, the nickname, the roles, then one danger card per moderation action. Same ids as
+  widget_server_settings_edit_member, so one binding serves both; the header card is modern-only.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="88dp" android:focusable="true" android:focusableInTouchMode="true" android:descendantFocusability="beforeDescendants" style="@style/UiKit.ViewGroup.LinearLayout">
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+                    <com.discord.views.VitoImageView android:id="@+id/edit_member_header_avatar" android:layout_width="40dp" android:layout_height="40dp" app:placeholderImage="?attr/asset_default_avatar_80dp" app:roundAsCircle="true"/>
+                    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="16dp">
+                        <TextView android:id="@+id/edit_member_header_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                        <TextView android:id="@+id/edit_member_header_tag" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:singleLine="true" android:ellipsize="end" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+            <TextView android:text="@string/nickname" style="@style/ChannelSettings.Label"/>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/edit_member_nickname" app:endIconDrawable="@drawable/ic_role_lock" app:endIconMode="custom" style="@style/ChannelSettings.Input">
+                <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/change_nickname" android:maxLength="32" android:maxLines="1" android:inputType="textNoSuggestions" style="@style/ChannelSettings.Input.EditText"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout android:id="@+id/edit_member_roles_container" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/roles" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/edit_member_roles_recycler" style="@style/UiKit.ViewGroup.RecyclerView"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/edit_member_administrative_container" style="@style/UiKit.ViewGroup.LinearLayout">
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                    <TextView android:id="@+id/edit_member_timeout_button" android:text="@string/disable_guild_communication_for_user" style="@style/MessageMenu.Row.Danger"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                    <TextView android:id="@+id/edit_member_kick_button" android:text="@string/kick_user" style="@style/MessageMenu.Row.Danger"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                    <TextView android:id="@+id/edit_member_ban_button" android:text="@string/ban_user" style="@style/MessageMenu.Row.Danger"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                    <TextView android:id="@+id/edit_member_transfer_ownership_button" android:text="@string/transfer_ownership" style="@style/MessageMenu.Row.Danger"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <com.google.android.material.floatingactionbutton.FloatingActionButton android:id="@+id/edit_member_save" android:contentDescription="@string/save" style="@style/Settings.FloatingActionButton.Save"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

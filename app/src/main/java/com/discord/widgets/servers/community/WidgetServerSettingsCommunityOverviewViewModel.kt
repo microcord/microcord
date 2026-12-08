@@ -19,8 +19,13 @@ import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
 import rx.Observable
+import rx.subjects.BehaviorSubject
 import rx.subjects.PublishSubject
 
+/**
+ * Manticord: the modern screen edits a [Draft] and saves it from the toolbar, as React Native's
+ * `GuildSettingsModalCommunity` does; the legacy screen saves each pick straight away.
+ */
 class WidgetServerSettingsCommunityOverviewViewModel(
     private val guildId: Long,
     storeStateObservable: Observable<StoreState> = observeStoreState(guildId),
@@ -42,6 +47,37 @@ class WidgetServerSettingsCommunityOverviewViewModel(
         ) : StoreState()
     }
 
+    /** A picked channel, with the name the selector returned so it can be shown before saving. */
+    data class PickedChannel(val id: Long, val name: String)
+
+    /** Unsaved edits; `null` leaves the guild's own value in place. */
+    data class Draft(
+        val rulesChannel: PickedChannel? = null,
+        val updatesChannel: PickedChannel? = null,
+        val preferredLocale: String? = null,
+    ) {
+        /** Drops every edit the guild already has, so a saved value stops counting as a change. */
+        fun prune(guild: Guild) = Draft(
+            rulesChannel?.takeIf { it.id != guild.rulesChannelId },
+            updatesChannel?.takeIf { it.id != guild.publicUpdatesChannelId },
+            preferredLocale?.takeIf { it != guild.preferredLocale },
+        )
+
+        /** The PATCH body carrying only what changed, or `null` when nothing did. */
+        fun toUpdate(guild: Guild): RestAPIParams.UpdateGuild? {
+            val changes = prune(guild)
+            return if (changes == Draft()) {
+                null
+            } else {
+                RestAPIParams.UpdateGuild(
+                    rulesChannelId = changes.rulesChannel?.id,
+                    publicUpdatesChannelId = changes.updatesChannel?.id,
+                    preferredLocale = changes.preferredLocale,
+                )
+            }
+        }
+    }
+
     sealed class ViewState {
         object Uninitialized : ViewState()
         object Invalid : ViewState()
@@ -50,7 +86,12 @@ class WidgetServerSettingsCommunityOverviewViewModel(
             val rulesChannel: Channel?,
             val updatesChannel: Channel?,
             val isAdmin: Boolean = false,
-        ) : ViewState()
+            val draft: Draft = Draft(),
+            val submitting: Boolean = false,
+        ) : ViewState() {
+            val hasChanges: Boolean get() = draft.toUpdate(guild) != null
+            val preferredLocale: String? get() = draft.preferredLocale ?: guild.preferredLocale
+        }
         data class DisableCommunityLoading(val isLoading: Boolean) : ViewState()
     }
 
@@ -61,9 +102,50 @@ class WidgetServerSettingsCommunityOverviewViewModel(
     }
 
     private val eventSubject = PublishSubject.create<Event>()
+    private val draftSubject = BehaviorSubject.create(Draft())
+    private val submittingSubject = BehaviorSubject.create(false)
 
     init {
-        storeStateObservable.computationLatest().ui(this).subscribe { updateViewState(toViewState(it)) }
+        Observable.combineLatest(
+            storeStateObservable.computationLatest(),
+            draftSubject,
+            submittingSubject,
+        ) { storeState, draft, submitting ->
+            when (val state = toViewState(storeState)) {
+                is ViewState.Loaded -> state.copy(draft = draft.prune(state.guild), submitting = submitting)
+                else -> state
+            }
+        }.ui(this).subscribe { updateViewState(it) }
+    }
+
+    fun edit(transform: (Draft) -> Draft) {
+        draftSubject.onNext(transform(draftSubject.value ?: Draft()))
+    }
+
+    fun discardChanges() = draftSubject.onNext(Draft())
+
+    /** Saves the modern screen's draft in one PATCH. */
+    fun saveDraft() {
+        val loaded = viewState as? ViewState.Loaded ?: return
+        if (loaded.submitting) return
+        val body = loaded.draft.toUpdate(loaded.guild) ?: return
+        val request = updateGuild(guildId, body)
+        if (request == null) {
+            eventSubject.onNext(Event.Error)
+            return
+        }
+        submittingSubject.onNext(true)
+        request.restSubscribeOn().ui(this).appSubscribe(
+            errorClass = WidgetServerSettingsCommunityOverviewViewModel::class.java,
+            errorHandler = {
+                submittingSubject.onNext(false)
+                eventSubject.onNext(Event.Error)
+            },
+        ) {
+            // The saved edits are pruned once GUILD_UPDATE reaches the store.
+            submittingSubject.onNext(false)
+            eventSubject.onNext(Event.SaveSuccess)
+        }
     }
 
     fun observeEvents(): Observable<Event> = eventSubject

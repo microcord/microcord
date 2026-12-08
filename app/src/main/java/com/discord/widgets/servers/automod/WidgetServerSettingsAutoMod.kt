@@ -200,8 +200,8 @@ class WidgetServerSettingsAutoMod : AppFragment(R.layout.widget_server_settings_
 
         fun pillIcon(type: Int) = when (type) {
             AutoModAction.FLAG_TO_CHANNEL -> R.drawable.ic_channel_text
-            AutoModAction.USER_COMMUNICATION_DISABLED -> R.drawable.ic_clock_24dp
-            AutoModAction.QUARANTINE_USER -> R.drawable.ic_members_24dp
+            AutoModAction.USER_COMMUNICATION_DISABLED -> R.drawable.ic_clock_warning_24dp
+            AutoModAction.QUARANTINE_USER -> R.drawable.ic_chat_x_24dp
             else -> R.drawable.ic_close_circle_grey_24dp
         }
 

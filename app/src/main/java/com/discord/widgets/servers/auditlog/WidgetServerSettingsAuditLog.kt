@@ -2,8 +2,11 @@ package com.discord.widgets.servers.auditlog
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
@@ -24,6 +27,7 @@ import com.discord.stores.StoreAuditLog.AuditLogState
 import com.discord.stores.StoreStream
 import com.discord.utilities.auditlogs.AuditLogChangeUtils
 import com.discord.utilities.auditlogs.AuditLogUtils
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
 import com.discord.utilities.mg_recycler.MGRecyclerDataPayload
 import com.discord.utilities.permissions.PermissionUtils
@@ -57,6 +61,20 @@ class WidgetServerSettingsAuditLog : AppFragment(R.layout.widget_server_settings
     private var guildId: Long = INVALID_GUILD_ID
     private var adapter: WidgetServerSettingsAuditLogAdapter? = null
 
+    /**
+     * Manticord: unless the legacy UI flag is on, the screen follows React Native's
+     * `GuildSettingsModalAuditLog`: a "Search Filters" card holding both filters, and the entries as
+     * flat rounded cards. Both layouts share every id, so one binding drives either.
+     */
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_audit_log_modern else R.layout.widget_server_settings_audit_log,
+            container,
+            false,
+        )
+
     override fun onViewBound(view: View) {
         super.onViewBound(view)
         _binding = WidgetServerSettingsAuditLogBinding.bind(view)
@@ -72,7 +90,7 @@ class WidgetServerSettingsAuditLog : AppFragment(R.layout.widget_server_settings
         }
 
         setActionBarTitle(R.string.guild_settings_label_audit_log)
-        setActionBarSubtitle(mostRecentIntent.getStringExtra(INTENT_EXTRA_GUILD_NAME))
+        if (!modern) setActionBarSubtitle(mostRecentIntent.getStringExtra(INTENT_EXTRA_GUILD_NAME))
         configureFilterMenu()
 
         binding.serverSettingsAuditLogsUserFilter.setOnClickListener {
@@ -97,7 +115,7 @@ class WidgetServerSettingsAuditLog : AppFragment(R.layout.widget_server_settings
         )
         adapter = MGRecyclerAdapter
             .configure<MGRecyclerDataPayload, WidgetServerSettingsAuditLogAdapter>(
-                WidgetServerSettingsAuditLogAdapter(recycler),
+                WidgetServerSettingsAuditLogAdapter(recycler, modern),
             )
             .apply {
                 onAuditLogAvatarClicked = { userId, memberGuildId ->

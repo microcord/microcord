@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: strings of the modern member, ban and audit log settings pages (React Native wording). -->
+<resources>
+    <string name="members_bans_empty_body">You haven\'t banned anybody…\nbut if and when you must, do not hesitate!</string>
+    <string name="members_audit_log_filters">Search Filters</string>
+</resources>

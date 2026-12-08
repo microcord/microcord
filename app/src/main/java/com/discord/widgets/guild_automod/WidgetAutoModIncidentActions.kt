@@ -58,11 +58,11 @@ class WidgetAutoModIncidentActions : AppBottomSheet() {
                 javaClass,
                 errorHandler = { setEnabled(true) },
             ) {
-                AnalyticsTracker.guildAutoModIncidentAction(
-                    requireArguments().getLong(ARG_GUILD_ID),
-                    requireArguments().getLong(ARG_MESSAGE_ID),
-                    action,
-                )
+                // The event is keyed on the AutoMod alert message; the server sheet opens this without one.
+                val messageId = requireArguments().getLong(ARG_MESSAGE_ID)
+                if (messageId != 0L) {
+                    AnalyticsTracker.guildAutoModIncidentAction(requireArguments().getLong(ARG_GUILD_ID), messageId, action)
+                }
                 AppToast.show(requireContext(), R.string.guild_automod_incident_action_applied)
                 dismiss()
             }
@@ -84,7 +84,8 @@ class WidgetAutoModIncidentActions : AppBottomSheet() {
         private const val ARG_MESSAGE_ID = "ARG_MESSAGE_ID"
         private const val DAY_MS = 24 * 60 * 60 * 1000L
 
-        fun show(fragmentManager: FragmentManager, guildId: Long, messageId: Long) {
+        /** [messageId] is the AutoMod alert this was opened from, or 0 from the server sheet's Security Actions. */
+        fun show(fragmentManager: FragmentManager, guildId: Long, messageId: Long = 0L) {
             WidgetAutoModIncidentActions().apply {
                 arguments = Bundle().apply {
                     putLong(ARG_GUILD_ID, guildId)

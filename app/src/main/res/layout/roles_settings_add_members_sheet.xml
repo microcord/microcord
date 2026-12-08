@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's AddMembersActionSheet: pick up to 30 members to give the role. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingTop="16dp" android:paddingBottom="16dp">
+    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/roles_settings_add_members" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/roles_add_members_confirm" android:enabled="false" android:text="@string/roles_settings_add" style="@style/UiKit.Material.Button.Fit"/>
+    </LinearLayout>
+    <TextView android:id="@+id/roles_add_members_limit" android:layout_marginTop="4dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    <com.discord.views.SearchInputView android:background="@drawable/members_search_bg" android:id="@+id/roles_add_members_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" app:siv_hint="@string/roles_settings_search_members"/>
+    <TextView android:id="@+id/roles_add_members_empty" android:visibility="gone" android:paddingTop="32dp" android:paddingStart="32dp" android:paddingEnd="32dp" android:gravity="center_horizontal" android:textSize="15sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/roles_add_members_recycler" android:layout_marginTop="12dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" style="@style/UiKit.ViewGroup.RecyclerView"/>
+</LinearLayout>

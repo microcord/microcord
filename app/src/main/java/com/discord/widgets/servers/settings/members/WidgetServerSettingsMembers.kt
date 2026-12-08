@@ -2,20 +2,21 @@ package com.discord.widgets.servers.settings.members
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Spinner
 import android.widget.TextView
-import androidx.recyclerview.widget.RecyclerView
+import androidx.fragment.app.setFragmentResultListener
 import com.discord.R
 import com.discord.api.role.GuildRole
 import com.discord.app.AppFragment
 import com.discord.app.AppToast
-import com.discord.app.AppViewFlipper
+import com.discord.databinding.WidgetServerSettingsMembersBinding
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.guilds.RoleUtils
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
 import com.discord.utilities.rx.appSubscribe
@@ -24,7 +25,6 @@ import com.discord.utilities.view.text.addBindedTextWatcher
 import com.discord.widgets.servers.WidgetServerSettingsEditMember
 import com.discord.widgets.settings.SettingsNavigation
 import com.discord.widgets.user.WidgetPruneUsers
-import com.google.android.material.textfield.TextInputLayout
 import java.util.concurrent.TimeUnit
 import rx.subjects.BehaviorSubject
 
@@ -41,11 +41,21 @@ import rx.subjects.BehaviorSubject
  * - **Tapping a member the acting user cannot manage is not silently ignored.** The row still
  *   responds, and says *why* it cannot be opened: the target owns the server, outranks the acting
  *   user, or holds the same top role. Silence here reads as a bug.
+ *
+ * Manticord: unless the legacy UI flag is on, the screen follows React Native's
+ * `GuildSettingsModalMembers`: a round search field, the rows as one rounded card, and the role
+ * filter and prune behind the toolbar's actions ([MembersRoleFilterSheet]). Both layouts share every
+ * id, so one binding drives either.
  */
 class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_members) {
 
     private val guildId: Long
         get() = mostRecentIntent.getLongExtra(INTENT_EXTRA_GUILD_ID, INVALID_GUILD_ID)
+
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+
+    private var _binding: WidgetServerSettingsMembersBinding? = null
+    private val binding get() = checkNotNull(_binding)
 
     private var adapter: WidgetServerSettingsMembersAdapter? = null
 
@@ -55,20 +65,21 @@ class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_
     private val nameFilterPublisher: BehaviorSubject<String> = BehaviorSubject.create("")
     private val roleFilterPublisher: BehaviorSubject<Long> = BehaviorSubject.create()
 
-    private lateinit var viewFlipper: AppViewFlipper
-    private lateinit var nameSearch: TextInputLayout
-    private lateinit var rolesSpinner: Spinner
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_members_modern else R.layout.widget_server_settings_members,
+            container,
+            false,
+        )
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
+        _binding = WidgetServerSettingsMembersBinding.bind(view)
         setActionBarDisplayHomeAsUpEnabled()
 
-        viewFlipper = view.findViewById(R.id.server_settings_members_view_flipper)
-        nameSearch = view.findViewById(R.id.server_settings_members_name_search)
-        rolesSpinner = view.findViewById(R.id.server_settings_members_roles_spinner)
-
-        val recycler = view.findViewById<RecyclerView>(R.id.server_settings_members_recycler)
-        adapter = MGRecyclerAdapter.configure(WidgetServerSettingsMembersAdapter(recycler))
+        adapter = MGRecyclerAdapter.configure(
+            WidgetServerSettingsMembersAdapter(binding.serverSettingsMembersRecycler, modern),
+        )
 
         // The guild id doubles as @everyone's role id, so seeding the filter with it means
         // "no role filter".
@@ -81,12 +92,24 @@ class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_
         // harmless: the restored spinner fires `onItemSelected` for its saved position immediately
         // after its adapter is attached, which overwrites this value with the user's real choice.
         roleFilterPublisher.onNext(guildId)
+
+        setFragmentResultListener(MembersRoleFilterSheet.REQUEST_KEY) { _, result ->
+            roleFilterPublisher.onNext(result.getLong(MembersRoleFilterSheet.RESULT_ROLE_ID, guildId))
+        }
+    }
+
+    override fun onDestroyView() {
+        binding.serverSettingsMembersRecycler.adapter = null
+        adapter = null
+        guildRoles = null
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onViewBoundOrOnResume() {
         super.onViewBoundOrOnResume()
 
-        val editText = nameSearch.editText
+        val editText = binding.serverSettingsMembersNameSearch.editText
         editText?.addBindedTextWatcher(this) { nameFilterPublisher.onNext(it.toString()) }
         nameFilterPublisher.onNext(editText?.text?.toString().orEmpty())
 
@@ -108,24 +131,30 @@ class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_
     }
 
     private fun configureUI(model: WidgetServerSettingsMembersModel?) {
+        if (_binding == null) return
         if (model == null) {
             // The guild is gone, or the acting user is no longer a member of it.
             appActivity?.onBackPressed()
             return
         }
 
-        configurePruneMenu(model)
-        setActionBarTitle(R.string.member_list)
-        setActionBarSubtitle(model.guild.name)
+        configureActionsMenu(model)
+        if (modern) {
+            // React Native titles the screen "Members", without the guild underneath.
+            setActionBarTitle(R.string.members)
+        } else {
+            setActionBarTitle(R.string.member_list)
+            setActionBarSubtitle(model.guild.name)
+        }
 
-        viewFlipper.displayedChild = if (model.memberItems.isEmpty()) {
+        binding.serverSettingsMembersViewFlipper.displayedChild = if (model.memberItems.isEmpty()) {
             VIEW_INDEX_NO_RESULTS
         } else {
             VIEW_INDEX_MEMBER_LIST
         }
 
         // Rebuilding the spinner resets its selection, so only do it when the roles really changed.
-        if (guildRoles != model.roles) {
+        if (!modern && guildRoles != model.roles) {
             guildRoles = model.roles
             setupRolesSpinner(model.guild.id, model.roles)
         }
@@ -165,21 +194,35 @@ class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_
     }
 
     /**
-     * Prune is a bulk kick and lives behind the toolbar overflow.
+     * Prune is a bulk kick and lives behind the toolbar overflow; the modern screen also puts the
+     * role filter there, as React Native's header actions do.
      *
-     * The menu is replaced with an empty one rather than merely disabled when the acting user
-     * cannot kick, so the option is not visible at all.
+     * Prune is removed rather than merely disabled when the acting user cannot kick, so the option
+     * is not visible at all.
      */
-    private fun configurePruneMenu(model: WidgetServerSettingsMembersModel) {
+    private fun configureActionsMenu(model: WidgetServerSettingsMembersModel) {
+        val menu = when {
+            modern -> R.menu.menu_server_settings_members_modern
+            model.canKick -> R.menu.menu_server_settings_members
+            else -> R.menu.menu_empty
+        }
         setActionBarOptionsMenu(
-            if (model.canKick) R.menu.menu_server_settings_members else R.menu.menu_empty,
+            menu,
             onSelected = { item ->
-                if (item.itemId == R.id.menu_server_settings_members_prune) {
+                when (item.itemId) {
                     // `WidgetPruneUsers` owns the confirmation: it previews how many members would
                     // be removed before the action becomes available.
-                    WidgetPruneUsers.create(model.guild.id, parentFragmentManager)
+                    R.id.menu_server_settings_members_prune ->
+                        WidgetPruneUsers.create(model.guild.id, parentFragmentManager)
+
+                    R.id.menu_server_settings_members_filter -> MembersRoleFilterSheet.show(
+                        this,
+                        model.guild.id,
+                        roleFilterPublisher.value ?: model.guild.id,
+                    )
                 }
             },
+            onConfigured = { it.findItem(R.id.menu_server_settings_members_prune)?.isVisible = model.canKick },
         )
     }
 
@@ -195,6 +238,7 @@ class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_
             if (role.id == everyoneRoleId) ordered.add(0, role) else ordered.add(role)
         }
         val spinnerAdapter = RolesSpinnerAdapter(requireContext(), ordered)
+        val rolesSpinner = binding.serverSettingsMembersRolesSpinner
         rolesSpinner.adapter = spinnerAdapter
         rolesSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(

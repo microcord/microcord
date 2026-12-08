@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the modern member list, after React Native's GuildSettingsModalMembers. Same ids as
+  widget_server_settings_members, so one binding serves both; the role filter is a toolbar sheet
+  here, so the legacy spinner stays hidden.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+        <LinearLayout android:id="@+id/server_settings_members_header_container" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="4dp" android:paddingBottom="12dp" style="@style/UiKit.ViewGroup.LinearLayout.Horizontal">
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/server_settings_members_name_search" android:layout_width="match_parent" android:layout_margin="0dp" android:background="@drawable/members_search_bg" app:boxBackgroundMode="none" app:endIconMode="clear_text" style="@style/UiKit.TextInputLayout.Search">
+                <com.google.android.material.textfield.TextInputEditText android:hint="@string/members_search_placeholder" android:background="@null" style="@style/UiKit.TextInputLayout.EditText.SingleLine.Search"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <Spinner android:id="@+id/server_settings_members_roles_spinner" android:visibility="gone" android:layout_width="0dp" android:layout_height="0dp"/>
+        </LinearLayout>
+    </com.google.android.material.appbar.AppBarLayout>
+    <com.discord.app.AppViewFlipper android:id="@+id/server_settings_members_view_flipper" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" style="@style/UiKit.ViewGroup.AppViewFlipper.InCoordinatorLayout">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/server_settings_members_recycler" android:scrollbars="vertical" android:clipToPadding="false" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="16dp" android:layout_height="match_parent" style="@style/UiKit.ViewGroup.RecyclerView"/>
+        <LinearLayout android:gravity="center" android:layout_gravity="center" android:paddingStart="24dp" android:paddingEnd="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <ImageView android:src="?attr/img_empty_search" android:layout_gravity="center_horizontal" android:importantForAccessibility="no" style="@style/UiKit.ImageView"/>
+            <TextView android:gravity="center" android:id="@+id/no_results_text" android:layout_marginTop="16dp" android:text="@string/guild_members_search_no_result" android:textSize="16sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+    </com.discord.app.AppViewFlipper>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

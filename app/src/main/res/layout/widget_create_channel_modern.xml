@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  React Native's Create Channel screen (CreateChannelModal) and its "Add members or roles" step.
+  Every id of widget_create_channel (the legacy layout) is here with the same view type, so its
+  binding serves both; the modern-only views come from this layout's own binding. A row's title is
+  its first child so the card's divider starts under the label, not the icon.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView android:id="@+id/create_channel_form" style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:id="@+id/create_channel_name_label" android:labelFor="@id/create_channel_name_input" android:text="@string/form_label_channel_name" style="@style/ChannelSettings.Label"/>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/create_channel_name_layout" style="@style/ChannelSettings.Input">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/create_channel_name_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/channel_name_placeholder" android:inputType="text" android:maxLines="1" android:maxLength="100" android:imeOptions="actionDone" style="@style/ChannelSettings.Input.EditText"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:id="@+id/create_channel_name_note" android:visibility="gone" android:text="@string/forum_channel_name_note" style="@style/ChannelSettings.Caption"/>
+
+            <LinearLayout android:id="@+id/create_channel_type_container" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/channel_type" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/create_channel_type_group" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/create_channel_text_container" style="@style/CreateChannel.TypeRow">
+                        <TextView android:id="@+id/create_channel_text_title" android:text="@string/text_channel_type" style="@style/CreateChannel.TypeRow.Title"/>
+                        <TextView android:text="@string/text_channel_desc" app:layout_constraintTop_toBottomOf="@id/create_channel_text_title" style="@style/CreateChannel.TypeRow.Description"/>
+                        <ImageView android:id="@+id/create_channel_text_icon" android:src="@drawable/ic_channel_text" style="@style/CreateChannel.TypeRow.Icon"/>
+                        <RadioButton android:id="@+id/create_channel_text_radio" style="@style/CreateChannel.TypeRow.Radio"/>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/create_channel_voice_container" style="@style/CreateChannel.TypeRow">
+                        <TextView android:id="@+id/create_channel_voice_title" android:text="@string/voice_channel_type" style="@style/CreateChannel.TypeRow.Title"/>
+                        <TextView android:text="@string/create_voice_channel_description" app:layout_constraintTop_toBottomOf="@id/create_channel_voice_title" style="@style/CreateChannel.TypeRow.Description"/>
+                        <ImageView android:id="@+id/create_channel_voice_icon" android:src="@drawable/ic_channel_voice_grey_header_24dp" style="@style/CreateChannel.TypeRow.Icon"/>
+                        <RadioButton android:id="@+id/create_channel_voice_radio" style="@style/CreateChannel.TypeRow.Radio"/>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/create_channel_forum_container" style="@style/CreateChannel.TypeRow">
+                        <TextView android:id="@+id/create_channel_forum_title" android:text="@string/forum_channel_type" style="@style/CreateChannel.TypeRow.Title"/>
+                        <TextView android:text="@string/create_channel_forum_type_description" app:layout_constraintTop_toBottomOf="@id/create_channel_forum_title" style="@style/CreateChannel.TypeRow.Description"/>
+                        <ImageView android:id="@+id/create_channel_forum_icon" android:src="@drawable/ic_discord_forum_filled" style="@style/CreateChannel.TypeRow.Icon"/>
+                        <RadioButton android:id="@+id/create_channel_forum_radio" style="@style/CreateChannel.TypeRow.Radio"/>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/create_channel_media_container" style="@style/CreateChannel.TypeRow">
+                        <TextView android:id="@+id/create_channel_media_title" android:text="@string/media" style="@style/CreateChannel.TypeRow.Title"/>
+                        <TextView android:id="@+id/create_channel_media_beta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:background="@drawable/automod_pill_bg" android:paddingStart="6dp" android:paddingEnd="6dp" android:text="@string/beta" android:textAllCaps="true" android:textSize="10sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" app:layout_constraintBaseline_toBaselineOf="@id/create_channel_media_title" app:layout_constraintStart_toEndOf="@id/create_channel_media_title" style="@style/UiKit.TextView"/>
+                        <TextView android:text="@string/create_channel_media_type_description" app:layout_constraintTop_toBottomOf="@id/create_channel_media_title" style="@style/CreateChannel.TypeRow.Description"/>
+                        <ImageView android:id="@+id/create_channel_media_icon" android:src="@drawable/ic_image_library_24dp" style="@style/CreateChannel.TypeRow.Icon"/>
+                        <RadioButton android:id="@+id/create_channel_media_radio" style="@style/CreateChannel.TypeRow.Radio"/>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/create_channel_announcements_container" style="@style/CreateChannel.TypeRow">
+                        <TextView android:id="@+id/create_channel_announcements_title" android:text="@string/news_channel_type" style="@style/CreateChannel.TypeRow.Title"/>
+                        <TextView android:text="@string/create_news_channel_description" app:layout_constraintTop_toBottomOf="@id/create_channel_announcements_title" style="@style/CreateChannel.TypeRow.Description"/>
+                        <ImageView android:id="@+id/create_channel_announcements_icon" android:src="@drawable/ic_channel_announcements" style="@style/CreateChannel.TypeRow.Icon"/>
+                        <RadioButton android:id="@+id/create_channel_announcements_radio" style="@style/CreateChannel.TypeRow.Radio"/>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                    <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/create_channel_stage_container" style="@style/CreateChannel.TypeRow">
+                        <TextView android:id="@+id/create_channel_stage_title" android:text="@string/stage_voice_channel_type" style="@style/CreateChannel.TypeRow.Title"/>
+                        <TextView android:text="@string/create_stage_channel_description" app:layout_constraintTop_toBottomOf="@id/create_channel_stage_title" style="@style/CreateChannel.TypeRow.Description"/>
+                        <ImageView android:id="@+id/create_channel_stage_icon" android:src="@drawable/ic_channel_stage_24dp" style="@style/CreateChannel.TypeRow.Icon"/>
+                        <RadioButton android:id="@+id/create_channel_stage_radio" style="@style/CreateChannel.TypeRow.Radio"/>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            </LinearLayout>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/create_channel_private_group" style="@style/ChannelSettings.Card">
+                <RelativeLayout android:id="@+id/create_channel_private_container" android:minHeight="52dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:id="@+id/create_channel_private_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_centerVertical="true" android:layout_toStartOf="@id/create_channel_private_switch" android:paddingTop="14dp" android:paddingBottom="14dp" android:drawablePadding="16dp" android:text="@string/private_channel" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" app:drawableStartCompat="@drawable/ic_lock_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.TextView"/>
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/create_channel_private_switch" android:background="@null" android:focusable="false" android:clickable="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerVertical="true" android:layout_alignParentEnd="true" android:importantForAccessibility="no" app:thumbTint="?attr/colorCompoundButton"/>
+                </RelativeLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:id="@+id/create_channel_private_info" android:text="@string/channel_permissions_private_channel_description" style="@style/ChannelSettings.Caption"/>
+            <TextView android:id="@+id/create_channel_private_error" android:visibility="gone" android:layout_marginTop="12dp" android:textSize="14sp" android:textColor="@color/status_red" style="@style/UiKit.TextView"/>
+            <TextView android:id="@+id/create_channel_error" android:visibility="gone" android:layout_marginTop="12dp" android:textSize="14sp" android:textColor="@color/status_red" style="@style/UiKit.TextView"/>
+
+            <!-- The legacy inline role list; the modern flow picks access on the next step instead. -->
+            <View android:id="@+id/create_channel_role_divider" android:visibility="gone" android:layout_width="0dp" android:layout_height="0dp"/>
+            <TextView android:id="@+id/create_channel_role_header" android:visibility="gone" style="@style/UiKit.TextView"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/create_channel_role_access_recycler" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <LinearLayout android:id="@+id/create_channel_members" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" app:layout_behavior="@string/action_bar_scrolling_view_behavior" style="@style/UiKit.ViewGroup.LinearLayout">
+        <com.discord.views.SearchInputView android:id="@+id/create_channel_members_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="16dp" android:layout_marginVertical="14dp" app:siv_hint="@string/private_channel_add_members_modal_search_placeholder_mobile"/>
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/create_channel_members_recycler" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="24dp"/>
+    </LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: React Native's role editor, Display section (GuildSettingsRoleEdit and
+  GuildSettingsRoleEditDisplay): name, colour, icon, the two switches, then the Permissions and
+  Members sub-screens and Delete Role.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="32dp" android:focusable="true" android:focusableInTouchMode="true" style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:id="@+id/roles_edit_managed_warning" android:visibility="gone" android:layout_marginTop="16dp" android:padding="12dp" android:drawablePadding="8dp" android:background="@drawable/channel_settings_input_bg" android:text="@string/roles_settings_managed_warning" android:textSize="14sp" android:textColor="?attr/colorHeaderPrimary" app:drawableStartCompat="@drawable/ic_info_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.TextView"/>
+
+            <TextView android:text="@string/roles_settings_role_name" style="@style/ChannelSettings.Label"/>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/roles_edit_name" style="@style/ChannelSettings.Input">
+                <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/roles_settings_role_name" android:inputType="textCapSentences" android:maxLines="1" android:maxLength="100" style="@style/ChannelSettings.Input.EditText"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <LinearLayout android:id="@+id/roles_edit_color" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="12dp" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingTop="10dp" android:paddingBottom="10dp">
+                        <TextView android:text="@string/roles_settings_role_color" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+                        <TextView android:id="@+id/roles_edit_color_value" android:layout_marginTop="2dp" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                    </LinearLayout>
+                    <View android:id="@+id/roles_edit_color_swatch" android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="8dp"/>
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/roles_edit_icon_group" style="@style/ChannelSettings.Card">
+                <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingTop="10dp" android:paddingBottom="10dp">
+                        <TextView android:text="@string/roles_settings_role_icon" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+                        <TextView android:layout_marginTop="2dp" android:text="@string/roles_settings_role_icon_desktop" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                    </LinearLayout>
+                    <FrameLayout android:layout_width="26dp" android:layout_height="26dp">
+                        <com.discord.widgets.roles.RoleIconView android:id="@+id/roles_edit_icon" android:layout_width="26dp" android:layout_height="26dp"/>
+                        <ImageView android:id="@+id/roles_edit_icon_placeholder" android:layout_width="26dp" android:layout_height="26dp" android:alpha="0.5" android:src="@drawable/ic_person_shield_24dp" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+                    </FrameLayout>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <com.discord.views.CheckedSetting android:id="@+id/roles_edit_hoist" app:cs_text="@string/roles_settings_hoist" app:cs_subtext="@string/roles_settings_hoist_description" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/roles_edit_mentionable" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup style="@style/ChannelSettings.Card">
+                <TextView android:id="@+id/roles_edit_permissions" android:text="@string/roles_settings_permissions" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+                <TextView android:id="@+id/roles_edit_members" android:text="@string/roles_settings_members" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/roles_edit_delete_group" style="@style/ChannelSettings.Card">
+                <TextView android:id="@+id/roles_edit_delete" android:text="@string/roles_settings_delete_role" style="@style/MessageMenu.Row.Danger"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <com.discord.utilities.dimmer.DimmerView android:id="@+id/roles_edit_dimmer" style="@style/UiKit.DimmerView"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

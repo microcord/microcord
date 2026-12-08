@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/menu_roles_settings_create" android:visible="false" android:icon="@drawable/ic_add_24dp" app:iconTint="?attr/colorInteractiveNormal" android:title="@string/roles_settings_create" app:showAsAction="always"/>
+    <item android:id="@+id/menu_roles_settings_save" android:visible="false" android:title="@string/save" app:showAsAction="always"/>
+</menu>

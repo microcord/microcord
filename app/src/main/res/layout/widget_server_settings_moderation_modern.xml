@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's GuildSettingsModalModeration. Same ids as widget_server_settings_moderation, so one view binding serves both; the content filter lists strictest first, as React Native does. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:text="@string/form_label_verification_level" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_verification_1" app:cs_subtext="@string/verification_level_none_criteria" app:cs_text="@string/verification_level_none" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_verification_2" app:cs_subtext="@string/verification_level_low_criteria" app:cs_text="@string/verification_level_low" app:cs_text_color="@color/status_green_600" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_verification_3" app:cs_text="@string/verification_level_medium" app:cs_text_color="@color/status_yellow_500" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_verification_4" app:cs_text="@string/verification_level_high" app:cs_text_color="@color/status_orange_500" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_verification_5" app:cs_subtext="@string/verification_level_very_high_criteria" app:cs_text="@string/verification_level_very_high" app:cs_text_color="@color/status_red_500" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:id="@+id/server_settings_moderation_verification_help" style="@style/ChannelSettings.Caption"/>
+
+            <TextView android:text="@string/safety_content_filter_title" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_explicit_3" app:cs_subtext="@string/safety_content_filter_all_help" app:cs_text="@string/safety_content_filter_all" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_explicit_2" app:cs_subtext="@string/safety_content_filter_no_roles_help" app:cs_text="@string/safety_content_filter_no_roles" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_explicit_1" app:cs_subtext="@string/safety_content_filter_none_help" app:cs_text="@string/safety_content_filter_none" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:id="@+id/server_settings_moderation_explicit_help" style="@style/ChannelSettings.Caption"/>
+
+            <LinearLayout android:id="@+id/server_settings_moderation_access_section" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/guild_settings_access_page" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <com.discord.views.CheckedSetting android:id="@+id/server_settings_moderation_age_restricted" app:cs_text="@string/form_label_nsfw_server" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <TextView android:id="@+id/server_settings_moderation_age_restricted_help" style="@style/ChannelSettings.Caption"/>
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

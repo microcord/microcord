@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the top of the emoji settings list, after React Native's GuildSettingsModalEmoji
+  HeaderRow: the upload button, the last upload's error, the description and the requirements.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="16dp">
+    <com.discord.views.LoadingButton android:id="@+id/emoji_settings_upload" android:layout_width="match_parent" android:layout_height="wrap_content" app:lb_text="@string/upload_emoji" app:lb_background_color="@color/brand_500" app:lb_progress_color="@color/white" app:lb_text_color="@color/white"/>
+    <TextView android:id="@+id/emoji_settings_upload_error" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="14sp" android:textColor="@color/status_red" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/emoji_settings_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textSize="14sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:text="@string/guild_settings_emoji_upload_heading" android:textAllCaps="true" android:textSize="12sp" android:textColor="?attr/colorTextMuted" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/emoji_settings_requirements" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:paddingEnd="8dp" android:lineSpacingExtra="2dp" android:textSize="12sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+</LinearLayout>

@@ -7,10 +7,28 @@ import com.discord.models.guild.Guild
 import com.discord.models.user.MeUser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
 class CommunityOverviewViewModelTest {
+
+    @Test
+    fun `community draft patches only changed picks`() {
+        val guild = Guild(id = 1L, rulesChannelId = 10L, publicUpdatesChannelId = 20L, preferredLocale = "en-US")
+        val draft = WidgetServerSettingsCommunityOverviewViewModel.Draft(
+            rulesChannel = WidgetServerSettingsCommunityOverviewViewModel.PickedChannel(10L, "rules"),
+            updatesChannel = WidgetServerSettingsCommunityOverviewViewModel.PickedChannel(30L, "mods"),
+            preferredLocale = "en-US",
+        )
+
+        val body = draft.toUpdate(guild)!!
+
+        assertNull(body.rulesChannelId)
+        assertEquals(30L, body.publicUpdatesChannelId)
+        assertNull(body.preferredLocale)
+        assertNull(WidgetServerSettingsCommunityOverviewViewModel.Draft(preferredLocale = "en-US").toUpdate(guild))
+    }
 
     @Test
     fun `owner can manage community without a permission snapshot`() {

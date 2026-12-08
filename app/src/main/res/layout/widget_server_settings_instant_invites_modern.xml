@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: React Native's GuildSettingsModalInstantInvites — the Pause Invites row in its own card,
+  then one card per invite. Same ids as widget_server_settings_instant_invites (the legacy one), so
+  one view binding serves both.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" app:layout_behavior="@string/appbar_scrolling_view_behavior" style="@style/UiKit.ViewGroup.LinearLayout">
+        <LinearLayout android:id="@+id/server_settings_instant_invites_pause_container" android:visibility="gone" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_instant_invites_pause" app:cs_text="@string/disable_invites" app:cs_view_type="check" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        </LinearLayout>
+        <com.discord.app.AppViewFlipper android:id="@+id/server_settings_instant_invites_view_flipper" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <ProgressBar android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:indeterminate="true" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/server_settings_instant_invites_recycler" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="16dp" android:clipToPadding="false" android:scrollbars="vertical" android:layout_height="match_parent" style="@style/UiKit.ViewGroup.RecyclerView"/>
+            <LinearLayout android:gravity="center" android:layout_gravity="center" android:layout_margin="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:id="@+id/no_invites_header" android:text="@string/no_invites_label" android:textSize="20sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" android:gravity="center" android:drawablePadding="16dp" app:drawableTopCompat="@drawable/asset_empty_no_invites" style="@style/UiKit.TextView"/>
+                <TextView android:gravity="center" android:id="@+id/no_invites_body" android:layout_marginTop="8dp" android:text="@string/no_invites_body" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+            </LinearLayout>
+        </com.discord.app.AppViewFlipper>
+    </LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

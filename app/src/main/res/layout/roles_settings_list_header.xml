@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the head of React Native's roles list. Without roles it is the "Organize your members"
+  empty state; otherwise the description, the @everyone row and the "Roles – N" title with Reorder.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <TextView android:id="@+id/roles_settings_description" android:paddingTop="16dp" android:paddingBottom="16dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:gravity="center_horizontal" android:text="@string/roles_settings_description" android:textSize="14sp" android:lineSpacingExtra="2dp" android:textColor="?attr/colorInteractiveNormal" style="@style/UiKit.TextView"/>
+    <LinearLayout android:id="@+id/roles_settings_empty" android:visibility="gone" android:orientation="vertical" android:gravity="center_horizontal" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="28dp" android:paddingBottom="24dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <ImageView android:layout_width="96dp" android:layout_height="96dp" android:src="@drawable/ic_person_shield_24dp" android:alpha="0.4" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+        <TextView android:layout_marginTop="16dp" android:gravity="center" android:text="@string/roles_settings_empty_title" android:textSize="24sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+        <TextView android:layout_marginTop="8dp" android:gravity="center" android:text="@string/roles_settings_description" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/roles_settings_empty_create" android:layout_marginTop="16dp" android:text="@string/roles_settings_create" style="@style/UiKit.Material.Button.Fit"/>
+    </LinearLayout>
+    <include android:id="@+id/roles_settings_everyone" layout="@layout/roles_settings_role_row"/>
+    <LinearLayout android:id="@+id/roles_settings_section_header" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="24dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/roles_settings_section_title" android:layout_width="0dp" android:layout_weight="1" android:layout_marginTop="0dp" android:paddingStart="4dp" style="@style/ChannelSettings.Label"/>
+        <TextView android:id="@+id/roles_settings_reorder" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:padding="4dp" android:gravity="center_vertical" android:drawablePadding="8dp" android:background="?attr/selectableItemBackground" android:text="@string/roles_settings_reorder" android:textSize="14sp" android:textColor="?attr/colorTextLink" android:fontFamily="?attr/font_primary_semibold" app:drawableStartCompat="@drawable/ic_sort_white_24dp" app:drawableTint="?attr/colorTextLink" style="@style/UiKit.TextView"/>
+    </LinearLayout>
+    <TextView android:id="@+id/roles_settings_reorder_hint" android:visibility="gone" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingBottom="16dp" android:text="@string/roles_settings_reorder_hint" android:textSize="14sp" android:lineSpacingExtra="2dp" android:textColor="?attr/colorInteractiveNormal" style="@style/UiKit.TextView"/>
+</LinearLayout>

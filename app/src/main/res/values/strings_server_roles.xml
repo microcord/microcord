@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: the React Native server settings Roles area (modules/guild_settings/roles/native). -->
+<resources>
+    <string name="roles_settings_title">Server Roles</string>
+    <string name="roles_settings_description">Use roles to group your server members and assign permissions.</string>
+    <string name="roles_settings_empty_title">Organize your members</string>
+    <string name="roles_settings_create">Create Role</string>
+    <string name="roles_settings_default_permissions">Default permissions for all server members</string>
+    <string name="roles_settings_section_title">Roles – {numRoles}</string>
+    <string name="roles_settings_reorder">Reorder</string>
+    <string name="roles_settings_reorder_hint">Members use the color of the highest role they have on this list. Drag roles to reorder them.</string>
+    <string name="roles_settings_move_up">Move up</string>
+    <string name="roles_settings_move_down">Move down</string>
+    <string name="roles_settings_subscription_role">Server Subscriptions role</string>
+    <plurals name="roles_settings_member_count">
+        <item quantity="one">{count} Member</item>
+        <item quantity="other">{count} Members</item>
+    </plurals>
+    <string name="roles_settings_delete_title">Delete {name}</string>
+    <string name="roles_settings_delete_body">This cannot be undone.</string>
+    <string name="roles_settings_changes_saved">Changes saved</string>
+
+    <string name="roles_settings_edit_subtitle">Role</string>
+    <string name="roles_settings_permissions">Permissions</string>
+    <string name="roles_settings_members">Members</string>
+    <string name="roles_settings_delete_role">Delete Role</string>
+    <string name="roles_settings_managed_warning">This role is automatically managed by an integration.\nIt cannot be manually assigned to members or deleted.</string>
+    <string name="roles_settings_unsaved_title">Save changes?</string>
+    <string name="roles_settings_unsaved_body">You\'ve made changes. Do you want to save them before leaving this page?</string>
+    <string name="roles_settings_dont_save">Don\'t Save</string>
+    <string name="roles_settings_role_name">Role name</string>
+    <string name="roles_settings_role_color">Role Color</string>
+    <string name="roles_settings_role_icon">Role icon</string>
+    <string name="roles_settings_role_icon_desktop">You can edit this on desktop</string>
+    <string name="roles_settings_hoist">Display separately</string>
+    <string name="roles_settings_hoist_description">Display role members separately from online members</string>
+    <string name="roles_settings_mentionable">Allow anyone to **@mention** this role</string>
+
+    <string name="roles_settings_search_permissions">Search permissions</string>
+    <string name="roles_settings_no_permissions">No permissions with the name **{query}**</string>
+
+    <string name="roles_settings_remove_member">Remove member</string>
+    <string name="roles_settings_remove_member_body">Remove **{username}** from role **{roleName}**?</string>
+    <string name="roles_settings_missing_members">Not all members are shown, use Search to find specific members</string>
+    <string name="roles_settings_add_members">Add members</string>
+    <string name="roles_settings_add">Add</string>
+    <string name="roles_settings_add_members_limit">Select up to {numMembers}</string>
+    <string name="roles_settings_search_members">Search members</string>
+    <string name="roles_settings_no_members_query">There are no members with the name **{query}**.</string>
+    <string name="roles_settings_no_members">No members were found.</string>
+</resources>

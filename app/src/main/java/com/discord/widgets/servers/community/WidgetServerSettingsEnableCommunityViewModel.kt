@@ -79,6 +79,8 @@ class WidgetServerSettingsEnableCommunityViewModel(
             val currentPage: Int,
             val isLoading: Boolean,
             val communityGuildConfig: CommunityGuildConfig,
+            /** React Native lets only administrators start the setup. */
+            val isAdmin: Boolean = true,
         ) : ViewState()
     }
 
@@ -168,6 +170,8 @@ class WidgetServerSettingsEnableCommunityViewModel(
             return ViewState.Loaded(
                 currentPage = 0,
                 isLoading = false,
+                isAdmin = valid.guild.isOwner(valid.me.id) ||
+                    PermissionUtils.can(Permission.ADMINISTRATOR, valid.permissions),
                 communityGuildConfig = CommunityGuildConfig(
                     rulesChannel = valid.rulesChannel,
                     updatesChannel = valid.updatesChannel,

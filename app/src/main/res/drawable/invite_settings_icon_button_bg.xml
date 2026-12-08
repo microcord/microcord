@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: RN's small secondary icon button, as on an invite card's actions button. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/colorBackgroundModifierActive">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="?attr/colorBackgroundModifierAccent"/>
+        </shape>
+    </item>
+</ripple>

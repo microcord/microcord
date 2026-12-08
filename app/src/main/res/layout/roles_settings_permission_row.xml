@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: one permission switch; its grouped-card background is set per position in code. -->
+<com.discord.views.CheckedSetting xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/roles_permission_switch" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>

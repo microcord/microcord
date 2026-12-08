@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's GuildSettingsModalOverview. Editable views keep the legacy layout's ids, which StatefulViews uses as keys. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView android:id="@+id/server_settings_overview_scroll" style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="32dp" android:focusable="true" android:focusableInTouchMode="true" style="@style/UiKit.ViewGroup.LinearLayout">
+
+            <FrameLayout android:layout_width="80dp" android:layout_height="80dp" android:layout_marginTop="16dp" android:layout_gravity="center_horizontal">
+                <com.discord.views.VitoImageView android:id="@+id/server_settings_overview_icon" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@string/upload_image" app:placeholderImage="?attr/color_brand_500" app:roundAsCircle="true" app:roundWithOverlayColor="?attr/colorBackgroundPrimary"/>
+                <TextView android:textSize="28sp" android:textColor="@color/primary_100" android:ellipsize="none" android:gravity="center" android:id="@+id/server_settings_overview_icon_text" android:layout_width="match_parent" android:layout_height="match_parent" android:singleLine="true" android:importantForAccessibility="no" style="@style/UiKit.TextView"/>
+                <ImageView android:background="@drawable/drawable_uikit_white_circle" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="top|end" android:src="@drawable/ic_upload_image_40dp" android:importantForAccessibility="no" android:elevation="@dimen/app_elevation" style="@style/UiKit.ImageView"/>
+            </FrameLayout>
+            <TextView android:id="@+id/server_settings_overview_icon_remove" android:visibility="gone" android:layout_gravity="center_horizontal" android:padding="8dp" android:text="@string/remove" android:textSize="14sp" android:textColor="?attr/colorTextLink" android:background="?attr/selectableItemBackground" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/UiKit.TextView"/>
+
+            <TextView android:text="@string/form_label_server_name" style="@style/ChannelSettings.Label"/>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/overview_name" style="@style/ChannelSettings.Input">
+                <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:maxLines="1" android:imeOptions="actionDone" style="@style/ChannelSettings.Input.EditText"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView android:text="@string/afk_settings" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:id="@+id/afk_channel_wrap" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/form_label_afk_channel" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/afk_channel" style="@style/AutoMod.RowValue"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/afk_timeout_wrap" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/form_label_afk_timeout" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/afk_timeout" style="@style/AutoMod.RowValue"/>
+                </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/form_help_afk_channel" style="@style/ChannelSettings.Caption"/>
+
+            <TextView android:text="@string/form_label_system_channel_settings" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:id="@+id/system_channel_wrap" android:orientation="horizontal" android:gravity="center_vertical" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:text="@string/channel" style="@style/MessageMenu.Row"/>
+                    <TextView android:id="@+id/system_channel" style="@style/AutoMod.RowValue"/>
+                </LinearLayout>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_join" app:cs_text="@string/form_help_system_channel_join_messages" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_join_replies" app:cs_text="@string/form_help_system_channel_join_message_replies" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_boost" app:cs_text="@string/form_help_system_channel_premium_subscription_messages" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_guild_reminders" app:cs_text="@string/form_help_system_channel_guild_reminders" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_role_subscription_purchase" android:visibility="gone" app:cs_text="@string/form_help_system_channel_role_subscription_purchase_messages" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_role_subscription_purchase_replies" android:visibility="gone" app:cs_text="@string/form_help_system_channel_role_subscription_purchase_message_replies" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/system_channel_voice_hangout" app:cs_text="@string/form_help_system_channel_voice_hangout_messages" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/form_help_system_channel" style="@style/ChannelSettings.Caption"/>
+
+            <TextView android:text="@string/form_label_default_notification_settings" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_overview_notification_all" app:cs_text="@string/form_label_all_messages" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+                <com.discord.views.CheckedSetting android:id="@+id/server_settings_overview_notification_only_mentions" app:cs_text="@string/form_label_only_mentions" app:cs_view_type="radio" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/form_help_default_notification_settings_mobile" style="@style/ChannelSettings.Caption"/>
+
+            <TextView android:text="@string/guild_settings_premium_progress_bar_section_title" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.discord.views.CheckedSetting android:id="@+id/premium_progress_bar" app:cs_text="@string/guild_settings_premium_progress_bar_title" app:cs_view_type="switchview" style="@style/UiKit.CheckedSetting.Themed"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:text="@string/guild_settings_premium_progress_bar_description" style="@style/ChannelSettings.Caption"/>
+
+            <TextView android:text="@string/form_label_server_description" style="@style/ChannelSettings.Label"/>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/overview_description" app:counterEnabled="true" app:counterMaxLength="300" style="@style/ChannelSettings.Input">
+                <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="top|start" android:hint="@string/server_desciption_empty" android:inputType="textMultiLine|textCapSentences" android:minLines="3" android:maxLines="8" android:maxLength="300" style="@style/ChannelSettings.Input.EditText"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:text="@string/form_help_server_description" style="@style/ChannelSettings.Caption"/>
+
+            <LinearLayout android:id="@+id/overview_banner_section" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/guild_settings_server_banner_background" style="@style/ChannelSettings.Label"/>
+                <FrameLayout android:id="@+id/server_settings_overview_upload_banner_container" android:layout_width="match_parent" android:layout_height="192dp" android:foreground="?attr/selectableItemBackground" android:contentDescription="@string/upload_image">
+                    <com.discord.views.VitoImageView android:id="@+id/upload_banner" android:background="?attr/primary_630" android:layout_width="match_parent" android:layout_height="match_parent" app:roundWithOverlayColor="?attr/colorBackgroundPrimary" app:roundedCornerRadius="4dp"/>
+                    <TextView android:id="@+id/upload_banner_empty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:drawableTop="@drawable/ic_image_upload" android:drawablePadding="8dp" android:drawableTint="?attr/colorTextMuted" android:text="@string/upload_image" android:textColor="?attr/colorTextMuted" android:textSize="14sp" android:importantForAccessibility="no" style="@style/UiKit.TextView"/>
+                    <ImageView android:background="@drawable/drawable_uikit_white_circle" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="bottom|end" android:layout_margin="10dp" android:src="@drawable/ic_upload_image_40dp" android:importantForAccessibility="no" android:elevation="@dimen/app_elevation" style="@style/UiKit.ImageView"/>
+                </FrameLayout>
+                <TextView android:id="@+id/server_settings_overview_upload_banner_remove" android:visibility="gone" android:paddingTop="8dp" android:paddingBottom="4dp" android:text="@string/remove" android:textSize="14sp" android:textColor="?attr/colorTextLink" android:background="?attr/selectableItemBackground" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/UiKit.TextView"/>
+                <TextView android:text="@string/form_help_server_banner" style="@style/ChannelSettings.Caption"/>
+                <TextView android:id="@+id/upload_banner_learn_more" android:textColorLink="?attr/colorTextLink" style="@style/ChannelSettings.Caption"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/overview_splash_section" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:text="@string/guild_settings_server_invite_background" style="@style/ChannelSettings.Label"/>
+                <FrameLayout android:id="@+id/server_settings_overview_upload_splash_container" android:layout_width="match_parent" android:layout_height="192dp" android:foreground="?attr/selectableItemBackground" android:contentDescription="@string/upload_image">
+                    <com.discord.views.VitoImageView android:id="@+id/upload_splash" android:background="?attr/primary_630" android:layout_width="match_parent" android:layout_height="match_parent" app:roundWithOverlayColor="?attr/colorBackgroundPrimary" app:roundedCornerRadius="4dp"/>
+                    <TextView android:id="@+id/upload_splash_empty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:drawableTop="@drawable/ic_image_upload" android:drawablePadding="8dp" android:drawableTint="?attr/colorTextMuted" android:text="@string/upload_image" android:textColor="?attr/colorTextMuted" android:textSize="14sp" android:importantForAccessibility="no" style="@style/UiKit.TextView"/>
+                    <ImageView android:background="@drawable/drawable_uikit_white_circle" android:layout_width="28dp" android:layout_height="28dp" android:layout_gravity="bottom|end" android:layout_margin="10dp" android:src="@drawable/ic_upload_image_40dp" android:importantForAccessibility="no" android:elevation="@dimen/app_elevation" style="@style/UiKit.ImageView"/>
+                </FrameLayout>
+                <TextView android:id="@+id/server_settings_overview_upload_splash_remove" android:visibility="gone" android:paddingTop="8dp" android:paddingBottom="4dp" android:text="@string/remove" android:textSize="14sp" android:textColor="?attr/colorTextLink" android:background="?attr/selectableItemBackground" android:layout_width="wrap_content" android:layout_height="wrap_content" style="@style/UiKit.TextView"/>
+                <TextView android:text="@string/guild_settings_splash_info" style="@style/ChannelSettings.Caption"/>
+                <TextView android:id="@+id/upload_splash_learn_more" android:textColorLink="?attr/colorTextLink" style="@style/ChannelSettings.Caption"/>
+            </LinearLayout>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/overview_delete_group" android:visibility="gone" android:layout_marginTop="24dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/overview_delete" android:text="@string/delete_server" app:drawableStartCompat="@drawable/ic_menu_delete" app:drawableTint="@color/status_red" style="@style/MessageMenu.Row.Danger"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

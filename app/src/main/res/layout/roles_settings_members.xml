@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's role members (GuildSettingsRoleMembers): search, "Add members", then the members with remove buttons. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <LinearLayout android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_width="match_parent" android:layout_height="match_parent" app:layout_behavior="@string/appbar_scrolling_view_behavior" style="@style/UiKit.ViewGroup.LinearLayout">
+        <com.discord.views.SearchInputView android:background="@drawable/members_search_bg" android:id="@+id/roles_members_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_marginBottom="12dp" app:siv_hint="@string/roles_settings_search_members"/>
+        <TextView android:id="@+id/roles_members_missing" android:visibility="gone" android:layout_marginBottom="12dp" android:padding="12dp" android:drawablePadding="8dp" android:background="@drawable/channel_settings_input_bg" android:text="@string/roles_settings_missing_members" android:textSize="14sp" android:textColor="?attr/colorHeaderPrimary" app:drawableStartCompat="@drawable/ic_info_24dp" app:drawableTint="?attr/colorTextLink" style="@style/UiKit.TextView"/>
+        <TextView android:id="@+id/roles_members_add" android:text="@string/roles_settings_add_members" android:background="@drawable/grouped_row_bg_single" android:foreground="?attr/selectableItemBackground" app:drawableStartCompat="@drawable/ic_menu_circle_plus" app:drawableEndCompat="@drawable/ic_menu_chevron" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+        <ProgressBar android:id="@+id/roles_members_loading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginTop="32dp" android:indeterminateTint="?attr/colorInteractiveNormal"/>
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/roles_members_recycler" android:paddingBottom="32dp" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" style="@style/UiKit.ViewGroup.RecyclerView"/>
+    </LinearLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

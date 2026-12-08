@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one member of a role, or a candidate in "Add members". The end holds the remove button
+  or the selection box; the grouped background is set per position in code.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="16dp" android:paddingEnd="8dp" android:background="@drawable/grouped_row_bg_single" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <com.discord.views.VitoImageView android:id="@+id/roles_member_avatar" android:layout_width="32dp" android:layout_height="32dp" app:roundAsCircle="true"/>
+    <TextView android:id="@+id/roles_member_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="24dp" android:singleLine="true" android:ellipsize="end" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+    <ImageView android:id="@+id/roles_member_remove" android:visibility="gone" android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_close_circle_grey_24dp" android:contentDescription="@string/roles_settings_remove_member" app:tint="?attr/colorInteractiveNormal"/>
+    <CheckBox android:id="@+id/roles_member_check" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:clickable="false" android:focusable="false" android:buttonTint="?attr/colorCompoundButton"/>
+</LinearLayout>

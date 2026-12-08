@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: one guild emoji's actions, after React Native's EmojiOverflowActionSheet. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="24dp" android:background="?attr/colorBackgroundPrimary">
+    <View android:layout_gravity="center_horizontal" android:layout_width="36dp" android:layout_height="4dp" android:layout_marginTop="8dp" android:background="@drawable/drawable_app_launcher_handle" android:importantForAccessibility="no"/>
+    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="16dp">
+        <com.discord.views.VitoImageView android:id="@+id/emoji_overflow_image" android:layout_width="48dp" android:layout_height="48dp" app:actualImageScaleType="fitCenter" app:placeholderImage="?attr/theme_expression_picker_item_placeholder"/>
+        <TextView android:id="@+id/emoji_overflow_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="16dp" android:singleLine="true" android:ellipsize="end" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+    </LinearLayout>
+    <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="16dp">
+        <TextView android:id="@+id/emoji_overflow_delete" android:text="@string/delete" app:drawableStartCompat="@drawable/ic_menu_delete" app:drawableTint="@color/status_red" style="@style/MessageMenu.Row.Danger"/>
+        <TextView android:id="@+id/emoji_overflow_edit" android:text="@string/edit" app:drawableStartCompat="@drawable/ic_menu_edit" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+        <TextView android:id="@+id/emoji_overflow_edit_roles" android:visibility="gone" android:text="@string/edit_roles" app:drawableStartCompat="@drawable/ic_menu_edit" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+        <TextView android:id="@+id/emoji_overflow_cancel" android:text="@string/cancel" app:drawableStartCompat="@drawable/ic_close_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+    </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+</LinearLayout>

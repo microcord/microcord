@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: the top of the sticker settings, after React Native's GuildSettingsModalStickers. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="16dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:text="@string/guild_sticker_upload_title" android:textSize="17sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/sticker_settings_requirements" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:textSize="14sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+    <com.google.android.material.button.MaterialButton android:id="@+id/sticker_settings_create" android:layout_width="match_parent" android:text="@string/guild_settings_action_filter_sticker_create" style="@style/UiKit.Material.Button"/>
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginTop="16dp" android:background="?attr/colorBackgroundModifierAccent"/>
+</LinearLayout>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: the square a sticker sits in on the sticker settings list (RN stickerSlot). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorBackgroundTertiary"/>
+    <corners android:radius="12dp"/>
+</shape>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one row of the modern ban list, after React Native's GuildSettingsModalBans row: avatar,
+  display name with the username under it, and a chevron. Same ids as widget_server_settings_ban_list_item.
+-->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/ban_container" android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="12dp" android:focusable="true" android:clickable="true" android:foreground="?attr/selectableItemBackground" style="@style/UiKit.ViewGroup.RelativeLayout">
+    <com.discord.views.VitoImageView android:id="@+id/ban_list_item_avatar" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:layout_alignParentStart="true" android:layout_centerVertical="true" style="@style/Avatar.Standard"/>
+    <ImageView android:id="@+id/ban_list_item_chevron" android:layout_width="24dp" android:layout_height="24dp" android:layout_alignParentEnd="true" android:layout_centerVertical="true" android:src="@drawable/ic_menu_chevron" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_centerVertical="true" android:layout_marginStart="16dp" android:layout_marginEnd="8dp" android:layout_toEndOf="@+id/ban_list_item_avatar" android:layout_toStartOf="@+id/ban_list_item_chevron">
+        <TextView android:id="@+id/ban_list_item_name" android:layout_width="match_parent" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView.Large.SingleLine"/>
+        <TextView android:id="@+id/ban_list_item_username" android:layout_width="match_parent" android:visibility="gone" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView.Subtext.SingleLine"/>
+    </LinearLayout>
+    <View android:id="@+id/ban_list_item_divider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_alignParentBottom="true" android:layout_toEndOf="@+id/ban_list_item_avatar" android:layout_marginStart="16dp" android:layout_marginEnd="-12dp" android:background="?attr/colorBackgroundModifierAccent"/>
+</RelativeLayout>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: React Native's GuildSettingsModalIntegrations — one card of Webhooks, Channels Followed
+  and the connected Twitch/YouTube accounts. Same ids as widget_server_settings_integrations (the
+  legacy one), so one view binding serves both. The "Bots and Apps" card follows the desktop
+  client; RN has none.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingTop="24dp" android:paddingEnd="16dp" android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
+            <TextView android:id="@+id/integrations_description" android:visibility="gone" style="@style/UiKit.Settings.Item.SubText"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:id="@+id/integrations_webhooks" android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="64dp" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_diag_link_24dp" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+                <LinearLayout android:layout_marginStart="16dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" style="@style/UiKit.ViewGroup.LinearLayout">
+                    <TextView android:text="@string/webhooks" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                    <TextView android:text="@string/integrations_webhooks_sub_label" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/integrations_channels_followed" android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="64dp" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_channel_announcements" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+                <LinearLayout android:layout_marginStart="16dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" style="@style/UiKit.ViewGroup.LinearLayout">
+                    <TextView android:text="@string/integrations_channel_following" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                    <TextView android:text="@string/integrations_channel_following_sub_label" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/integrations_twitch" android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="64dp" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_account_twitch_light_and_dark_24dp" android:importantForAccessibility="no"/>
+                <LinearLayout android:layout_marginStart="16dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" style="@style/UiKit.ViewGroup.LinearLayout">
+                    <TextView android:text="@string/integrations_twitch" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                    <TextView android:id="@+id/integrations_twitch_subtitle" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/integrations_youtube" android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="64dp" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_account_youtube_white_24dp" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+                <LinearLayout android:layout_marginStart="16dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" style="@style/UiKit.ViewGroup.LinearLayout">
+                    <TextView android:text="@string/integrations_youtube" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+                    <TextView android:id="@+id/integrations_youtube_subtitle" android:layout_marginTop="2dp" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" app:tint="?attr/colorInteractiveNormal" android:importantForAccessibility="no"/>
+            </LinearLayout>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:id="@+id/integrations_apps_header" android:visibility="gone" android:layout_marginTop="24dp" android:text="@string/integrations_bots_and_apps" style="@style/ChannelSettings.Label"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/integrations_apps" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

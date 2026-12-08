@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one role in React Native's roles list (GuildSettingsRoleItem): its icon (the role icon, or
+  a shield on the role colour), name, lock and member count. While reordering, a delete button and a
+  drag handle take the chevron's place. The grouped background is set per position in code.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/roles_settings_role_row" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="64dp" android:paddingStart="20dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:background="@drawable/grouped_row_bg_single" android:foreground="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <FrameLayout android:layout_width="32dp" android:layout_height="32dp">
+        <ImageView android:id="@+id/roles_settings_role_shield" android:layout_width="32dp" android:layout_height="32dp" android:padding="7dp" android:src="@drawable/ic_person_shield_24dp" android:importantForAccessibility="no" app:tint="@color/white"/>
+        <com.discord.widgets.roles.RoleIconView android:id="@+id/roles_settings_role_icon" android:visibility="gone" android:layout_width="32dp" android:layout_height="32dp"/>
+    </FrameLayout>
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="20dp">
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="wrap_content" android:layout_height="wrap_content">
+            <TextView android:id="@+id/roles_settings_role_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+            <ImageView android:id="@+id/roles_settings_role_subscription" android:visibility="gone" android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_sparkle" android:contentDescription="@string/roles_settings_subscription_role" app:tint="?attr/colorTextMuted"/>
+            <ImageView android:id="@+id/roles_settings_role_lock" android:visibility="gone" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="4dp" android:src="@drawable/ic_lock_24dp" android:contentDescription="@string/help_role_locked" app:tint="?attr/colorTextMuted"/>
+        </LinearLayout>
+        <TextView android:id="@+id/roles_settings_role_members" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:singleLine="true" android:ellipsize="end" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/roles_settings_role_delete" android:visibility="gone" android:layout_width="40dp" android:layout_height="40dp" android:padding="10dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_delete_24dp" app:tint="@color/status_red"/>
+    <ImageView android:id="@+id/roles_settings_role_drag" android:visibility="gone" android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_drag_handle_white_a60_24dp" android:contentDescription="@string/roles_settings_reorder" app:tint="?attr/colorInteractiveNormal"/>
+    <ImageView android:id="@+id/roles_settings_role_chevron" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+</LinearLayout>

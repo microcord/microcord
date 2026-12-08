@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: the search field of the modern member, ban and audit log lists. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorBackgroundModifierSelected"/>
+    <corners android:radius="8dp"/>
+</shape>

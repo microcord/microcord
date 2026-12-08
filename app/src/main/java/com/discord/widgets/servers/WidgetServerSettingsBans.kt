@@ -2,6 +2,8 @@ package com.discord.widgets.servers
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -14,6 +16,7 @@ import com.discord.models.domain.ModelBan
 import com.discord.models.guild.Guild
 import com.discord.models.user.CoreUser
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.locale.LocaleManager
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
@@ -31,6 +34,7 @@ import com.discord.utilities.rx.ui
 import com.discord.utilities.view.extensions.getTextOrEmpty
 import com.discord.utilities.view.extensions.setTextAndVisibilityBy
 import com.discord.utilities.view.text.addBindedTextWatcher
+import com.discord.widgets.servers.settings.members.MembersCardRows
 import com.discord.widgets.settings.SettingsNavigation
 import com.discord.widgets.settings.SettingsStrings
 import com.discord.widgets.notice.WidgetNoticeDialog
@@ -55,6 +59,8 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
             ?.takeIf { it != INVALID_GUILD_ID }
             ?: mostRecentIntent.getLongExtra(INTENT_EXTRA_GUILD_ID, INVALID_GUILD_ID)
 
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+
     private var adapter: Adapter? = null
     private val filterPublisher = BehaviorSubject.create("")
     private val isSearching get() = filterPublisher.value.isNotBlank()
@@ -68,6 +74,13 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
      */
     private val searchState = BehaviorSubject.create(Model.Search())
 
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_bans_modern else R.layout.widget_server_settings_bans,
+            container,
+            false,
+        )
+
     override fun onViewBound(view: View) {
         super.onViewBound(view)
         _binding = WidgetServerSettingsBansBinding.bind(view)
@@ -75,7 +88,7 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
         setActionBarTitle(R.string.bans)
 
         val recycler = binding.serverSettingsBansRecycler
-        adapter = MGRecyclerAdapter.configure<Model.BanItem, Adapter>(Adapter(recycler))
+        adapter = MGRecyclerAdapter.configure<Model.BanItem, Adapter>(Adapter(recycler, modern))
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || isSearching) return
@@ -136,7 +149,8 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
             appActivity?.onBackPressed()
             return
         }
-        setActionBarSubtitle(model.guildName)
+        // React Native titles the screen "Bans", without the guild underneath.
+        if (!modern) setActionBarSubtitle(model.guildName)
         binding.serverSettingsBansViewFlipper.displayedChild = when {
             model.isLoading -> VIEW_INDEX_LOADING
             model.totalBannedUsers == 0 -> VIEW_INDEX_NO_BANS
@@ -145,6 +159,8 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
         }
         adapter?.onBanSelected = { showConfirmUnbanDialog(model.guildId, it) }
         adapter?.setData(bans)
+        // A row's card corners and divider depend on its neighbours, which a diff does not rebind.
+        if (modern) adapter?.notifyDataSetChanged()
     }
 
     /** Shows the ban reason before the moderator confirms unbanning the user. */
@@ -168,7 +184,11 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
             .show(parentFragmentManager)
     }
 
-    private class Adapter(recycler: RecyclerView) : MGRecyclerAdapterSimple<Model.BanItem>(recycler) {
+    /** Manticord: [modern] rows form one rounded card with a chevron, as React Native's ban list does. */
+    private class Adapter(
+        recycler: RecyclerView,
+        private val modern: Boolean,
+    ) : MGRecyclerAdapterSimple<Model.BanItem>(recycler) {
 
         var onBanSelected: ((ModelBan) -> Unit)? = null
 
@@ -177,7 +197,10 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
 
         inner class BanListItem(
             adapter: Adapter,
-        ) : MGRecyclerViewHolder<Adapter, Model.BanItem>(R.layout.widget_server_settings_ban_list_item, adapter) {
+        ) : MGRecyclerViewHolder<Adapter, Model.BanItem>(
+            if (modern) R.layout.widget_server_settings_ban_list_item_modern else R.layout.widget_server_settings_ban_list_item,
+            adapter,
+        ) {
 
             private val binding = WidgetServerSettingsBanListItemBinding.bind(itemView)
 
@@ -196,6 +219,9 @@ class WidgetServerSettingsBans : AppFragment(R.layout.widget_server_settings_ban
                     user?.let(::CoreUser),
                     R.dimen.avatar_size_standard,
                 )
+                if (modern) {
+                    MembersCardRows.bind(binding.banContainer, binding.banListItemDivider, position, itemCount)
+                }
                 binding.banContainer.setOnClickListener {
                     ban?.let { adapter.onBanSelected?.invoke(it) }
                 }

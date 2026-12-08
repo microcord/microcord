@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
-import android.widget.TextView
 import androidx.fragment.app.FragmentManager
 import com.discord.R
 import com.discord.app.AppDialog
@@ -14,9 +13,11 @@ import com.discord.app.AppFragment
 import com.discord.app.AppViewModel
 import com.discord.app.appViewModels
 import com.discord.api.guild.GuildFeature
+import com.discord.databinding.WidgetServerSettingsSecurityBinding
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreStream
 import com.discord.utilities.color.ColorCompat
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.computationLatest
@@ -37,6 +38,10 @@ import rx.Observable
  * setting restricted to the **owner alone**: `Model.get` returns `null` — closing the screen —
  * unless `guild.ownerId == me.id`, regardless of permissions. Toggling it always requires the
  * owner's own 2FA code, so the button opens [ToggleMfaDialog] rather than writing directly.
+ *
+ * Manticord: unless the legacy UI flag is on, the page follows React Native's
+ * `GuildSettingsModalSecurity`: its label, a brand (enable) or destructive (disable) button, muted
+ * help text, and the button disabled until the owner has 2FA on their own account.
  */
 class WidgetServerSettingsSecurity : AppFragment(R.layout.widget_server_settings_security) {
 
@@ -49,15 +54,15 @@ class WidgetServerSettingsSecurity : AppFragment(R.layout.widget_server_settings
         ServerSettingsSecurityViewModel(guildId)
     }
 
-    private lateinit var toggleButton: MaterialButton
-    private lateinit var discoverableWarning: TextView
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+    private var _binding: WidgetServerSettingsSecurityBinding? = null
+    private val binding get() = requireNotNull(_binding)
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
+        _binding = WidgetServerSettingsSecurityBinding.bind(view)
         setActionBarDisplayHomeAsUpEnabled()
         setActionBarTitle(R.string.security)
-        toggleButton = view.findViewById(R.id.server_settings_security_toggle_mfa_button)
-        discoverableWarning = view.findViewById(R.id.server_settings_security_discoverable_warning)
 
         // A dialog restored from saved state has no guild bound to it yet; the reference drops it
         // and lets the next state emission put a correctly configured one back.
@@ -65,8 +70,17 @@ class WidgetServerSettingsSecurity : AppFragment(R.layout.widget_server_settings
             parentFragmentManager.beginTransaction().remove(it).commitAllowingStateLoss()
         }
 
-        view.findViewById<TextView>(R.id.mfa_description_text).text =
+        binding.mfaDescriptionText.text =
             SettingsStrings.render(view.context, R.string.guild_security_req_mfa_body)
+        if (modern) {
+            binding.serverSettingsSecurityLabel.setText(R.string.safety_mfa_title)
+            binding.mfaDescriptionText.setTextColor(ColorCompat.getThemedColor(view, R.attr.colorTextMuted))
+        }
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onViewBoundOrOnResume() {
@@ -81,6 +95,7 @@ class WidgetServerSettingsSecurity : AppFragment(R.layout.widget_server_settings
             is ServerSettingsSecurityViewModel.ViewState.Unauthorized -> appActivity?.onBackPressed()
             is ServerSettingsSecurityViewModel.ViewState.Loaded -> {
                 setActionBarSubtitle(viewState.guildName)
+                val toggleButton = binding.serverSettingsSecurityToggleMfaButton
                 // Turning the requirement off is the destructive direction, so it is the red one.
                 toggleButton.setText(
                     if (viewState.isMfaEnabled) {
@@ -92,14 +107,19 @@ class WidgetServerSettingsSecurity : AppFragment(R.layout.widget_server_settings
                 toggleButton.backgroundTintList = ColorStateList.valueOf(
                     ColorCompat.getColor(
                         requireContext(),
-                        if (viewState.isMfaEnabled) R.color.status_red_500 else R.color.status_green_600,
+                        when {
+                            viewState.isMfaEnabled -> R.color.status_red_500
+                            modern -> R.color.brand_500
+                            else -> R.color.status_green_600
+                        },
                     ),
                 )
                 // A dialog already on screen when the guild changes has to be re-pointed at the new
                 // state, otherwise its confirm button would send the stale level.
                 (parentFragmentManager.findFragmentByTag(TAG_TOGGLE_MFA_DIALOG) as? ToggleMfaDialog)
                     ?.configure(viewState.guildId, viewState.isMfaEnabled)
-                toggleButton.isEnabled = viewState.canToggle
+                // React Native also waits for the owner's own 2FA, which the server would demand.
+                toggleButton.isEnabled = viewState.canToggle && (!modern || viewState.ownerHasMfa)
                 toggleButton.setOnClickListener {
                     ToggleMfaDialog.show(
                         parentFragmentManager,
@@ -107,7 +127,7 @@ class WidgetServerSettingsSecurity : AppFragment(R.layout.widget_server_settings
                         viewState.isMfaEnabled,
                     )
                 }
-                discoverableWarning.visibility =
+                binding.serverSettingsSecurityDiscoverableWarning.visibility =
                     if (viewState.isDiscoverable) View.VISIBLE else View.GONE
             }
         }
@@ -232,6 +252,7 @@ class ServerSettingsSecurityViewModel(
         val isOwner: Boolean,
         val mfaLevel: Int,
         val isDiscoverable: Boolean = false,
+        val ownerHasMfa: Boolean = true,
     )
 
     sealed class ViewState {
@@ -245,6 +266,7 @@ class ServerSettingsSecurityViewModel(
             val guildName: String?,
             val isMfaEnabled: Boolean,
             val isDiscoverable: Boolean,
+            val ownerHasMfa: Boolean = true,
         ) : ViewState() {
             /** A guild in Server Discovery has to keep the requirement on. */
             val canToggle: Boolean get() = !(isMfaEnabled && isDiscoverable)
@@ -267,6 +289,7 @@ class ServerSettingsSecurityViewModel(
                     guildName = storeState.guildName,
                     isMfaEnabled = storeState.mfaLevel > 0,
                     isDiscoverable = storeState.isDiscoverable,
+                    ownerHasMfa = storeState.ownerHasMfa,
                 )
             }
 
@@ -280,6 +303,7 @@ class ServerSettingsSecurityViewModel(
                 isOwner = guild != null && guild.ownerId == meUser.id,
                 mfaLevel = guild?.mfaLevel ?: 0,
                 isDiscoverable = guild?.hasFeature(GuildFeature.DISCOVERABLE) == true,
+                ownerHasMfa = meUser.mfaEnabled,
             )
         }
     }

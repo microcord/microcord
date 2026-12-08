@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one row of the modern member list, after React Native's GuildSettingsModalMembers row:
+  avatar and name, the member's role pills underneath, and a chevron (a padlock when the acting user
+  cannot manage the member). Same ids as widget_server_settings_member_list_item.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/member_list_item_container" android:focusable="true" android:clickable="true" android:foreground="?attr/selectableItemBackground" style="@style/UiKit.ViewGroup">
+    <androidx.constraintlayout.widget.ConstraintLayout android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="12dp" style="@style/UiKit.ViewGroup.ConstraintLayout">
+        <com.discord.views.user.SettingsMemberView android:id="@+id/settings_member_view" android:paddingTop="12dp" android:paddingBottom="12dp" android:layout_width="0dp" android:layout_height="wrap_content" app:layout_constraintBottom_toTopOf="@+id/member_list_item_roles_list" app:layout_constraintEnd_toStartOf="@+id/member_list_item_lock" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent"/>
+        <com.discord.widgets.roles.RolesListView android:orientation="horizontal" android:id="@+id/member_list_item_roles_list" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="56dp" android:layout_marginBottom="12dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@+id/member_list_item_lock" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@+id/settings_member_view"/>
+        <ImageView android:id="@+id/member_list_item_lock" android:layout_marginStart="8dp" android:src="@drawable/ic_role_lock" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@+id/member_list_item_overflow" app:layout_constraintTop_toTopOf="parent" style="@style/UiKit.ImageView"/>
+        <ImageView android:id="@+id/member_list_item_overflow" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+    <View android:id="@+id/member_list_item_divider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="bottom" android:layout_marginStart="72dp" android:background="?attr/colorBackgroundModifierAccent"/>
+</FrameLayout>

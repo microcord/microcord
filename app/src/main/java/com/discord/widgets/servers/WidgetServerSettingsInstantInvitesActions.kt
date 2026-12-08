@@ -4,9 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.TextView
 import androidx.fragment.app.FragmentManager
 import com.discord.R
+import com.discord.databinding.WidgetServerSettingsInstantInviteActionsBinding
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.app.AppBottomSheet
 import com.discord.app.AppToast
 import com.discord.models.domain.ModelInvite
@@ -30,19 +31,24 @@ import com.discord.widgets.settings.SettingsStrings
  */
 class WidgetServerSettingsInstantInvitesActions : AppBottomSheet() {
 
-    private lateinit var title: TextView
-    private lateinit var revoke: TextView
-    private lateinit var copy: TextView
-    private lateinit var share: TextView
+    private var binding: WidgetServerSettingsInstantInviteActionsBinding? = null
 
-    override fun getContentViewResId(): Int = R.layout.widget_server_settings_instant_invite_actions
+    /** Manticord: React Native's Share/Copy/Revoke card unless the legacy UI flag is on; same ids. */
+    override fun getContentViewResId(): Int =
+        if (FeatureFlags.legacyUiEnabled()) {
+            R.layout.widget_server_settings_instant_invite_actions
+        } else {
+            R.layout.widget_server_settings_instant_invite_actions_modern
+        }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        title = view.findViewById(R.id.invite_actions_title)
-        revoke = view.findViewById(R.id.invite_actions_revoke)
-        copy = view.findViewById(R.id.invite_actions_copy)
-        share = view.findViewById(R.id.invite_actions_share)
+        binding = WidgetServerSettingsInstantInviteActionsBinding.bind(view)
+    }
+
+    override fun onDestroyView() {
+        binding = null
+        super.onDestroyView()
     }
 
     override fun onResume() {
@@ -54,14 +60,15 @@ class WidgetServerSettingsInstantInvitesActions : AppBottomSheet() {
             return
         }
         val inviteUrl = InviteUtils.createLinkFromCode(inviteCode)
-        title.text = inviteCode
+        val binding = binding ?: return
+        binding.inviteActionsTitle.text = inviteCode
 
-        revoke.setOnClickListener { revokeInvite(inviteCode) }
-        copy.setOnClickListener {
+        binding.inviteActionsRevoke.setOnClickListener { revokeInvite(inviteCode) }
+        binding.inviteActionsCopy.setOnClickListener {
             AppToast.copyToClipboard(it.context, inviteUrl)
             dismiss()
         }
-        share.setOnClickListener {
+        binding.inviteActionsShare.setOnClickListener {
             performChooserSendIntent(
                 it.context,
                 inviteUrl,

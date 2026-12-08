@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one guild emoji, after React Native's GuildSettingsModalEmoji EmojiRow: the image, its
+  :name: (an inline field while it is being renamed), then who uploaded it and the overflow button.
+  The background is set per row, so consecutive rows read as one card.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:id="@+id/emoji_settings_row" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:focusable="true" android:clickable="true">
+        <com.discord.views.VitoImageView android:id="@+id/emoji_settings_row_image" android:layout_width="30dp" android:layout_height="30dp" app:actualImageScaleType="fitCenter" app:placeholderImage="?attr/theme_expression_picker_item_placeholder"/>
+        <LinearLayout android:id="@+id/emoji_settings_row_name_container" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="16dp" android:layout_marginEnd="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=":" android:textSize="16sp" android:textColor="?attr/colorTextMuted" android:importantForAccessibility="no" style="@style/UiKit.TextView"/>
+            <TextView android:id="@+id/emoji_settings_row_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=":" android:textSize="16sp" android:textColor="?attr/colorTextMuted" android:importantForAccessibility="no" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+        <EditText android:id="@+id/emoji_settings_row_name_input" android:visibility="gone" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="16dp" android:layout_marginEnd="8dp" android:padding="0dp" android:background="@null" android:inputType="text|textNoSuggestions" android:imeOptions="actionDone" android:maxLines="1" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:hint="@string/emoji_settings_name_hint"/>
+        <LinearLayout android:orientation="vertical" android:gravity="end" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp">
+            <TextView android:id="@+id/emoji_settings_row_nickname" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="150dp" android:singleLine="true" android:ellipsize="end" android:textSize="13sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+            <TextView android:id="@+id/emoji_settings_row_username" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="150dp" android:singleLine="true" android:ellipsize="end" android:textSize="13sp" android:textColor="?attr/colorTextMuted" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+        <com.discord.views.VitoImageView android:id="@+id/emoji_settings_row_avatar" android:layout_width="18dp" android:layout_height="18dp" app:roundAsCircle="true"/>
+        <ImageView android:id="@+id/emoji_settings_row_overflow" android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:layout_marginStart="4dp" android:src="@drawable/ic_more_horizontal_24dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="@string/more_options" app:tint="?attr/colorInteractiveNormal"/>
+    </LinearLayout>
+    <View android:id="@+id/emoji_settings_row_divider" android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_gravity="bottom" android:layout_marginStart="62dp" android:background="?attr/colorBackgroundModifierAccent"/>
+</FrameLayout>

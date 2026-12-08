@@ -17,6 +17,7 @@ import com.discord.app.AppToast
 import com.discord.app.appViewModels
 import com.discord.databinding.WidgetGuildProfileSheetBinding
 import com.discord.databinding.WidgetGuildProfileActionsBinding
+import com.discord.databinding.WidgetGuildProfileActionsModernBinding
 import com.discord.i18n.i18nFormat
 import com.discord.i18n.i18nPlural
 import com.discord.utilities.feature.FeatureFlags
@@ -29,6 +30,7 @@ import com.discord.views.CheckedSetting
 import com.discord.widgets.channels.WidgetCreateChannel
 import com.discord.widgets.guilds.antiraid.WidgetGuildReportRaid
 import com.discord.widgets.guilds.contextmenu.ContextMenuNavigation
+import com.discord.widgets.guild_automod.WidgetAutoModIncidentActions
 import com.discord.widgets.guilds.invite.WidgetGuildInviteShare
 import com.discord.widgets.guilds.onboarding.WidgetChannelsAndRoles
 import com.discord.widgets.guildscheduledevent.WidgetGuildScheduledEventLocationSelect
@@ -37,6 +39,7 @@ import com.discord.widgets.servers.WidgetServerNotifications
 import com.discord.widgets.channels.WidgetChannelContent
 import com.discord.widgets.servers.WidgetServerSettings
 import com.discord.widgets.servers.WidgetServerSettingsEmojis
+import com.discord.widgets.settings.WidgetMuteSettingsSheet
 import com.discord.widgets.settings.profile.WidgetEditUserOrGuildMemberProfile
 import com.discord.views.VitoImageView
 import rx.subscriptions.CompositeSubscription
@@ -52,6 +55,10 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
     }
     private var actionsRoot: View? = null
     private var profileActionsBinding: WidgetGuildProfileActionsBinding? = null
+    private var modernActionsBinding: WidgetGuildProfileActionsModernBinding? = null
+
+    /** The modern (RN GuildActionSheet) layout is the default; the legacy one follows the legacy UI flag. */
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
     private val emojisAdapter = WidgetGuildProfileSheetEmojisAdapter()
 
     override fun getContentViewResId() = R.layout.widget_guild_profile_sheet
@@ -64,6 +71,7 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
     override fun onDestroyView() {
         actionsRoot = null
         profileActionsBinding = null
+        modernActionsBinding = null
         _binding = null
         super.onDestroyView()
     }
@@ -188,9 +196,10 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
 
     private fun bindTabs(state: WidgetGuildProfileSheetViewModel.ViewState.Loaded) {
         val tabs = state.tabItems
-        binding.guildProfileSheetTabItems.visibility =
-            if (tabs == null || state.isGuildHub) View.GONE else View.VISIBLE
-        if (tabs == null || state.isGuildHub) return
+        // Both layouts keep the existing round Boost/Invite/Notifications/Settings buttons.
+        val hidden = tabs == null || state.isGuildHub
+        binding.guildProfileSheetTabItems.visibility = if (hidden) View.GONE else View.VISIBLE
+        if (tabs == null || hidden) return
         binding.guildProfileSheetNotifications.setOnClickAndDismissListener {
             WidgetServerNotifications.launch(requireContext(), state.guildId)
         }
@@ -221,6 +230,13 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
     }
 
     private fun bindActions(state: WidgetGuildProfileSheetViewModel.ViewState.Loaded) {
+        if (actionsRoot == null && modern && !state.isGuildHub) {
+            binding.widgetGuildProfileActions.layoutResource = R.layout.widget_guild_profile_actions_modern
+            actionsRoot = binding.widgetGuildProfileActions.inflate().also {
+                modernActionsBinding = WidgetGuildProfileActionsModernBinding.bind(it)
+            }
+        }
+        modernActionsBinding?.let { return bindModernActions(it, state) }
         if (actionsRoot == null) {
             actionsRoot = if (state.isGuildHub) {
                 binding.widgetGuildHubProfileActions.inflate()
@@ -236,7 +252,9 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
             if (actions == null) View.GONE else View.VISIBLE
         actions?.let { bindMemberActions(actionsRoot, state, it) }
 
-        bindEmojis(actionsRoot, state)
+        actionsRoot.findViewById<CardView>(R.id.guild_profile_sheet_emojis)?.let { card ->
+            bindEmojis(card, actionsRoot.findViewById(R.id.guild_profile_sheet_emojis_recycler), state)
+        }
 
         val bottom = state.bottomActions
         profileActionsBinding?.guildProfileSheetBottomActions?.visibility =
@@ -255,11 +273,9 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
         }
     }
 
-    private fun bindEmojis(root: View, state: WidgetGuildProfileSheetViewModel.ViewState.Loaded) {
-        val card = root.findViewById<CardView>(R.id.guild_profile_sheet_emojis) ?: return
+    private fun bindEmojis(card: View, recycler: RecyclerView?, state: WidgetGuildProfileSheetViewModel.ViewState.Loaded) {
         card.visibility = if (state.emojis.isEmpty()) View.GONE else View.VISIBLE
-        if (state.emojis.isEmpty()) return
-        val recycler = root.findViewById<RecyclerView>(R.id.guild_profile_sheet_emojis_recycler) ?: return
+        if (state.emojis.isEmpty() || recycler == null) return
         if (recycler.adapter == null) {
             recycler.layoutManager = LinearLayoutManager(requireContext(), RecyclerView.HORIZONTAL, false)
             recycler.adapter = emojisAdapter
@@ -348,6 +364,189 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
         }
     }
 
+    /** RN `GuildActionSheet`: unread, primary, secondary and developer groups, then the emoji section. */
+    private fun bindModernActions(
+        b: WidgetGuildProfileActionsModernBinding,
+        state: WidgetGuildProfileSheetViewModel.ViewState.Loaded,
+    ) {
+        val actions = state.actions
+        b.guildProfileSheetActions.visibility = if (actions == null) View.GONE else View.VISIBLE
+        if (actions != null) {
+            val bannerHash = state.banner.hash.takeIf { state.banner.type == WidgetGuildProfileSheetViewModel.Banner.Type.BANNER }
+            val rows = WidgetGuildProfileSheetViewModel.modernRows(actions, state.guildIcon != null, bannerHash != null)
+            bindModernUnreadGroup(b, state, actions, rows)
+            bindModernPrimaryGroup(b, state, rows)
+            bindModernSecondaryGroup(b, state, actions, rows)
+            bindModernDeveloperGroup(b, state, rows, bannerHash)
+        }
+
+        bindEmojis(b.guildProfileSheetEmojis, b.guildProfileSheetEmojisRecycler, state)
+        b.guildProfileSheetEmojis.refresh()
+
+        val bottom = state.bottomActions
+        b.guildProfileSheetBottomActions.visibility =
+            if (bottom.showUploadEmoji || bottom.showViewServer) View.VISIBLE else View.GONE
+        b.guildProfileSheetUploadEmoji.apply {
+            visibility = if (bottom.showUploadEmoji) View.VISIBLE else View.GONE
+            setOnClickAndDismissListener { WidgetServerSettingsEmojis.launch(requireContext(), state.guildId) }
+        }
+        b.guildProfileSheetViewServer.apply {
+            visibility = if (bottom.showViewServer) View.VISIBLE else View.GONE
+            (layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+                params.marginStart = if (bottom.showUploadEmoji) (8 * resources.displayMetrics.density).toInt() else 0
+                layoutParams = params
+            }
+            setOnClickAndDismissListener { viewModel.onClickViewServer(state.guildId, channelId) }
+        }
+    }
+
+    /** RN `GuildUnreadAction`, with the new-notification-system Mute row since the Notifications button is gone. */
+    private fun bindModernUnreadGroup(
+        b: WidgetGuildProfileActionsModernBinding,
+        state: WidgetGuildProfileSheetViewModel.ViewState.Loaded,
+        actions: WidgetGuildProfileSheetViewModel.Actions,
+        rows: WidgetGuildProfileSheetViewModel.ModernRows,
+    ) {
+        b.guildProfileSheetMarkAsRead.apply {
+            isEnabled = rows.markAsReadEnabled
+            alpha = if (rows.markAsReadEnabled) 1f else DISABLED_ALPHA
+            setOnClickListener { viewModel.onClickMarkAsRead(state.guildId) }
+        }
+        b.guildProfileSheetMute.apply {
+            setText(if (actions.isMuted) R.string.unmute_server else R.string.mute_server)
+            setOnClickAndDismissListener {
+                if (actions.isMuted) {
+                    viewModel.setMuted(requireContext().applicationContext, state.guildId, false)
+                } else {
+                    WidgetMuteSettingsSheet.showForGuild(state.guildId, parentFragmentManager)
+                }
+            }
+        }
+        b.guildProfileSheetChannelsAndRoles.apply {
+            visibility = if (rows.channelsAndRoles) View.VISIBLE else View.GONE
+            setText(
+                if (actions.hasOnboardingPrompts) R.string.guild_onboarding_channels_and_roles
+                else R.string.guild_onboarding_browse_channels,
+            )
+            setOnClickAndDismissListener {
+                WidgetChannelsAndRoles.launch(requireContext(), state.guildId, browse = !actions.hasOnboardingPrompts)
+            }
+        }
+        b.guildProfileSheetUnreadGroup.refresh()
+    }
+
+    /** RN `GuildActionSheetPrimaryActions`. */
+    private fun bindModernPrimaryGroup(
+        b: WidgetGuildProfileActionsModernBinding,
+        state: WidgetGuildProfileSheetViewModel.ViewState.Loaded,
+        rows: WidgetGuildProfileSheetViewModel.ModernRows,
+    ) {
+        b.guildProfileSheetCreateChannel.apply {
+            visibility = if (rows.createChannelAndCategory) View.VISIBLE else View.GONE
+            setOnClickAndDismissListener { WidgetCreateChannel.show(requireContext(), state.guildId, Channel.GUILD_TEXT) }
+        }
+        b.guildProfileSheetCreateCategory.apply {
+            visibility = if (rows.createChannelAndCategory) View.VISIBLE else View.GONE
+            setOnClickAndDismissListener { WidgetCreateChannel.show(requireContext(), state.guildId, Channel.CATEGORY) }
+        }
+        b.guildProfileSheetCreateEvent.apply {
+            visibility = if (rows.createEvent) View.VISIBLE else View.GONE
+            setOnClickAndDismissListener { WidgetGuildScheduledEventLocationSelect.launch(requireContext(), state.guildId) }
+        }
+        b.guildProfileSheetPrimaryGroup.refresh()
+    }
+
+    /** RN `GuildActionSheetSecondaryActions`. */
+    private fun bindModernSecondaryGroup(
+        b: WidgetGuildProfileActionsModernBinding,
+        state: WidgetGuildProfileSheetViewModel.ViewState.Loaded,
+        actions: WidgetGuildProfileSheetViewModel.Actions,
+        rows: WidgetGuildProfileSheetViewModel.ModernRows,
+    ) {
+        b.guildProfileSheetChangeIdentity.setOnClickAndDismissListener {
+            WidgetEditUserOrGuildMemberProfile.launch(requireContext(), state.guildId)
+        }
+        b.guildProfileSheetIdentityContainer.visibility =
+            if (actions.displayGuildIdentityRow) View.VISIBLE else View.GONE
+        b.guildProfileSheetNickname.text = actions.nick ?: actions.username
+        b.guildProfileSheetGuildAvatar.apply {
+            visibility = if (actions.guildAvatar.isNullOrEmpty()) View.GONE else View.VISIBLE
+            IconUtils.getForGuildMember(actions.guildAvatar, state.guildId, state.meUser.id, 16)
+                ?.let { MGImages.setImage(this, it) }
+        }
+        b.guildProfileSheetShowAllChannels.apply {
+            visibility = if (rows.showAllChannels) View.VISIBLE else View.GONE
+            isChecked = actions.showAllChannels
+            setOnCheckedListener { viewModel.setShowAllChannels(requireContext().applicationContext, state.guildId, it) }
+        }
+        b.guildProfileSheetHideMutedChannels.apply {
+            isChecked = actions.hideMutedChannels
+            setOnCheckedListener { viewModel.setHideMutedChannels(state.guildId, it) }
+        }
+        b.guildProfileSheetAllowDm.apply {
+            isChecked = actions.isAllowDMChecked
+            setOnCheckedListener { viewModel.setAllowDM(state.guildId, it) }
+        }
+        b.guildProfileSheetAllowMessageRequests.apply {
+            isChecked = rows.allowMessageRequestsChecked
+            setOnCheckedListener { viewModel.setAllowMessageRequests(state.guildId, it) }
+            // RN disables the switch while server DMs are off; its value then reads off.
+            isEnabled = rows.allowMessageRequestsEnabled
+            setChildrenEnabled(this, rows.allowMessageRequestsEnabled)
+            alpha = if (rows.allowMessageRequestsEnabled) 1f else DISABLED_ALPHA
+        }
+        b.guildProfileSheetReportRaid.apply {
+            visibility = if (rows.reportRaid) View.VISIBLE else View.GONE
+            setOnClickAndDismissListener { WidgetGuildReportRaid.launch(requireContext(), state.guildId) }
+        }
+        b.guildProfileSheetSecurityActions.apply {
+            visibility = if (rows.securityActions) View.VISIBLE else View.GONE
+            setText(
+                if (actions.isUnderLockdown) R.string.guild_action_sheet_edit_security_actions
+                else R.string.guild_action_sheet_security_actions,
+            )
+            setOnClickAndDismissListener { WidgetAutoModIncidentActions.show(parentFragmentManager, state.guildId) }
+        }
+        b.guildProfileSheetLeaveServer.apply {
+            visibility = if (rows.leaveServer) View.VISIBLE else View.GONE
+            setOnClickAndDismissListener { ContextMenuNavigation.showLeaveGuild(parentFragmentManager, state.guildId) }
+        }
+        b.guildProfileSheetSecondaryGroup.refresh()
+    }
+
+    /** RN `GuildDeveloperOptionAction`. */
+    private fun bindModernDeveloperGroup(
+        b: WidgetGuildProfileActionsModernBinding,
+        state: WidgetGuildProfileSheetViewModel.ViewState.Loaded,
+        rows: WidgetGuildProfileSheetViewModel.ModernRows,
+        bannerHash: String?,
+    ) {
+        b.guildProfileSheetDeveloperSection.visibility = if (rows.developer) View.VISIBLE else View.GONE
+        b.guildProfileSheetCopyId.setOnClickListener {
+            AppToast.copyToClipboard(requireContext(), state.guildId.toString())
+        }
+        b.guildProfileSheetCopyIconLink.apply {
+            visibility = if (rows.copyIconLink) View.VISIBLE else View.GONE
+            setOnClickListener {
+                IconUtils.getForGuild(state.guildId, state.guildIcon, allowAnimation = true, size = IconUtils.AVATAR_MAX_SIZE_DP)
+                    ?.let { AppToast.copyToClipboard(requireContext(), it, R.string.link_copied) }
+            }
+        }
+        b.guildProfileSheetCopyBannerLink.apply {
+            visibility = if (rows.copyBannerLink) View.VISIBLE else View.GONE
+            setOnClickListener {
+                IconUtils.getBannerForGuild(state.guildId, bannerHash, IconUtils.AVATAR_MAX_SIZE_DP, true)
+                    ?.let { AppToast.copyToClipboard(requireContext(), it, R.string.link_copied) }
+            }
+        }
+        b.guildProfileSheetDeveloperGroup.refresh()
+    }
+
+    private fun setChildrenEnabled(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is ViewGroup) for (i in 0 until view.childCount) setChildrenEnabled(view.getChildAt(i), enabled)
+    }
+
     private fun bindPrimaryActions(
         root: View,
         state: WidgetGuildProfileSheetViewModel.ViewState.Loaded,
@@ -378,6 +577,7 @@ class WidgetGuildProfileSheet : AppBottomSheet() {
     companion object {
         /** Deliberately above the 80dp it renders at, matching the reference. */
         private const val GUILD_PROFILE_ICON_SIZE_DP = 96
+        private const val DISABLED_ALPHA = 0.4f
 
         private const val EXTRA_GUILD_ID = "com.discord.intent.extra.EXTRA_GUILD_ID"
         private const val EXTRA_VIEWING_GUILD = "com.discord.intent.extra.EXTRA_VIEWING_GUILD"

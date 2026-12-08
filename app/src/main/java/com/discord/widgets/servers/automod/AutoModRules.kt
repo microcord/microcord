@@ -36,7 +36,7 @@ object AutoModRules {
     val USER_PROFILE = TriggerConfig(
         AutoModRule.TRIGGER_USER_PROFILE, AutoModRule.EVENT_GUILD_MEMBER_JOIN_OR_UPDATE, 1,
         listOf(AutoModAction.QUARANTINE_USER, AutoModAction.FLAG_TO_CHANNEL),
-        R.string.guild_automod_user_profile_filter_name, R.string.automod_setup_user_profile, R.drawable.ic_members_24dp,
+        R.string.guild_automod_user_profile_filter_name, R.string.automod_setup_user_profile, R.drawable.ic_automod_24dp,
     )
 
     /** The "Members" section. */

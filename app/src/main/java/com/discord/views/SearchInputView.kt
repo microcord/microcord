@@ -31,7 +31,8 @@ class SearchInputView @JvmOverloads constructor(context: Context, attrs: Attribu
         editText = requireNotNull(findViewById(R.id.search_input_edit_text))
         onClearClicked = { editText.setText("") }
 
-        background = ContextCompat.getDrawable(context, R.drawable.drawable_bg_corners_4dp)?.mutate()?.also {
+        // A background set in XML wins, for pages whose surface is the tertiary colour itself.
+        if (background == null) background = ContextCompat.getDrawable(context, R.drawable.drawable_bg_corners_4dp)?.mutate()?.also {
             DrawableCompat.setTint(it, ThemedColor.resolve(context, R.attr.colorBackgroundTertiary))
         }
         if (attrs != null) {

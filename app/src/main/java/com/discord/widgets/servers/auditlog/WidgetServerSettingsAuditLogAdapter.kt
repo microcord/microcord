@@ -2,12 +2,10 @@ package com.discord.widgets.servers.auditlog
 
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.RelativeLayout
-import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
+import com.discord.databinding.WidgetServerSettingsAuditLogListItemBinding
 import com.discord.models.domain.ModelAuditLogEntry
 import com.discord.models.member.GuildMember
 import com.discord.models.user.User
@@ -28,6 +26,8 @@ import com.discord.utilities.mg_recycler.MGRecyclerViewHolder
  */
 class WidgetServerSettingsAuditLogAdapter(
     recycler: RecyclerView,
+    /** Manticord: React Native's flat rounded entry cards instead of the 126.21 raised ones. */
+    private val modern: Boolean = false,
 ) : MGRecyclerAdapterSimple<MGRecyclerDataPayload>(recycler, deferredDiffs = false) {
 
     /** Opens the acting user's profile sheet. `guildId` is null when the user is not a member. */
@@ -81,17 +81,22 @@ class WidgetServerSettingsAuditLogAdapter(
     private class AuditLogEntryViewHolder(
         adapter: WidgetServerSettingsAuditLogAdapter,
     ) : MGRecyclerViewHolder<WidgetServerSettingsAuditLogAdapter, MGRecyclerDataPayload>(
-        R.layout.widget_server_settings_audit_log_list_item,
+        if (adapter.modern) {
+            R.layout.widget_server_settings_audit_log_list_item_modern
+        } else {
+            R.layout.widget_server_settings_audit_log_list_item
+        },
         adapter,
     ) {
-        private val topContainer: RelativeLayout = itemView.findViewById(R.id.audit_log_listitem_top_container)
-        private val actionTypeImage: ImageView = itemView.findViewById(R.id.audit_log_listitem_actiontype_image)
-        private val targetTypeImage: ImageView = itemView.findViewById(R.id.audit_log_listitem_targettype_image)
-        private val avatar: ImageView = itemView.findViewById(R.id.audit_log_listitem_avatar)
-        private val headerText: TextView = itemView.findViewById(R.id.audit_log_listitem_header_text)
-        private val dateText: TextView = itemView.findViewById(R.id.audit_log_listitem_date_text)
-        private val changeText: TextView = itemView.findViewById(R.id.audit_log_listitem_change_text)
-        private val arrow: ImageView = itemView.findViewById(R.id.audit_log_listitem_arrow)
+        private val binding = WidgetServerSettingsAuditLogListItemBinding.bind(itemView)
+        private val topContainer get() = binding.auditLogListitemTopContainer
+        private val actionTypeImage get() = binding.auditLogListitemActiontypeImage
+        private val targetTypeImage get() = binding.auditLogListitemTargettypeImage
+        private val avatar get() = binding.auditLogListitemAvatar
+        private val headerText get() = binding.auditLogListitemHeaderText
+        private val dateText get() = binding.auditLogListitemDateText
+        private val changeText get() = binding.auditLogListitemChangeText
+        private val arrow get() = binding.auditLogListitemArrow
 
         override fun onConfigure(position: Int, data: MGRecyclerDataPayload) {
             super.onConfigure(position, data)
@@ -123,7 +128,14 @@ class WidgetServerSettingsAuditLogAdapter(
             // same text column as rows with them.
             arrow.visibility = if (item.hasChangesToRender) View.VISIBLE else View.INVISIBLE
 
-            if (expanded) {
+            if (adapter.modern) {
+                // The card keeps its colour; the chevron turns down while the changes show.
+                if (expanded) {
+                    changeText.text = item.changeText
+                    scrollIntoViewIfRequested()
+                }
+                arrow.rotation = if (expanded) EXPANDED_ARROW_ROTATION else 0f
+            } else if (expanded) {
                 changeText.text = item.changeText
                 arrow.setImageResource(R.drawable.ic_chevron_down_grey_12dp)
                 topContainer.setBackgroundColor(
@@ -181,5 +193,8 @@ class WidgetServerSettingsAuditLogAdapter(
 
         /** Constant: there is at most one loading row, always at the tail. */
         private const val KEY_LOADING = "audit-log-loading"
+
+        /** The modern row's chevron points down while its changes are shown. */
+        private const val EXPANDED_ARROW_ROTATION = 90f
     }
 }

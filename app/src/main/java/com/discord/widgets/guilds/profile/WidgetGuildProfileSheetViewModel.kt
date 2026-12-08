@@ -76,6 +76,9 @@ class WidgetGuildProfileSheetViewModel(
             isCommunity = GuildFeature.COMMUNITY in guild.features,
             showAllChannels = !state.guildChannelsInfo.notificationSettings.isOptInChannelsEnabled,
             canReportRaid = canReportRaid(guild, state.guildPermissions),
+            hasOnboardingPrompts = GuildFeature.GUILD_ONBOARDING_HAS_PROMPTS in guild.features,
+            canUseIncidentActions = (state.guildPermissions ?: 0L) and INCIDENT_MODERATOR_PERMISSIONS != 0L,
+            isUnderLockdown = isUnderLockdown(guild.incidentsData),
         )
         return ViewState.Loaded(
             guildId = guild.id,
@@ -190,6 +193,13 @@ class WidgetGuildProfileSheetViewModel(
             (incidents?.dmSpamDetectedAt?.dateTimeMillis ?: 0) > cutoff
     }
 
+    /** RN `GuildAntiRaidUtils.isUnderLockdown`: invites or DMs are still paused. */
+    private fun isUnderLockdown(incidents: GuildIncidentsData?): Boolean {
+        val now = ClockFactory.get().currentTimeMillis()
+        return (incidents?.invitesDisabledUntil?.dateTimeMillis ?: 0) > now ||
+            (incidents?.dmsDisabledUntil?.dateTimeMillis ?: 0) > now
+    }
+
     fun setShowAllChannels(context: android.content.Context, guildId: Long, showAll: Boolean) =
         StoreStream.getUserGuildSettings().setGuildOptInChannels(context, guildId, optInOnly = !showAll)
 
@@ -213,9 +223,34 @@ class WidgetGuildProfileSheetViewModel(
         val isCommunity: Boolean,
         val showAllChannels: Boolean,
         val canReportRaid: Boolean,
+        val hasOnboardingPrompts: Boolean,
+        /** RN `useGuildIncidentsState().shouldShowIncidentActions`. */
+        val canUseIncidentActions: Boolean,
+        val isUnderLockdown: Boolean,
     ) {
         val displayGuildIdentityRow = !nick.isNullOrEmpty() || !guildAvatar.isNullOrEmpty()
     }
+
+    /**
+     * Which rows the modern sheet shows, following RN `GuildActionSheetActions`. Mark As Read is
+     * always present but disabled without unreads; Security Actions takes Leave Server's slot for
+     * moderators, so a moderator who is not the owner gets no Leave Server row.
+     */
+    data class ModernRows(
+        val markAsReadEnabled: Boolean,
+        val channelsAndRoles: Boolean,
+        val createChannelAndCategory: Boolean,
+        val createEvent: Boolean,
+        val showAllChannels: Boolean,
+        val allowMessageRequestsChecked: Boolean,
+        val allowMessageRequestsEnabled: Boolean,
+        val reportRaid: Boolean,
+        val securityActions: Boolean,
+        val leaveServer: Boolean,
+        val developer: Boolean,
+        val copyIconLink: Boolean,
+        val copyBannerLink: Boolean,
+    )
 
     data class Banner(val guildId: Long, val hash: String?, val type: Type) {
         enum class Type { BANNER, SPLASH }
@@ -265,6 +300,26 @@ class WidgetGuildProfileSheetViewModel(
 
     companion object {
         private const val RAID_ALERT_WINDOW_MS = 2 * 60 * 60 * 1000L
+
+        /** RN `IncidentAlertModeratorPermissions`. */
+        private const val INCIDENT_MODERATOR_PERMISSIONS = Permission.ADMINISTRATOR or Permission.MANAGE_GUILD or
+            Permission.BAN_MEMBERS or Permission.KICK_MEMBERS or Permission.MODERATE_MEMBERS
+
+        fun modernRows(actions: Actions, hasIcon: Boolean, hasBanner: Boolean) = ModernRows(
+            markAsReadEnabled = actions.isUnread,
+            channelsAndRoles = actions.isCommunity,
+            createChannelAndCategory = actions.canManageChannels,
+            createEvent = actions.canManageEvents,
+            showAllChannels = actions.isCommunity,
+            allowMessageRequestsChecked = actions.isAllowDMChecked && actions.isAllowMessageRequestsChecked,
+            allowMessageRequestsEnabled = actions.isAllowDMChecked,
+            reportRaid = actions.canReportRaid,
+            securityActions = actions.canUseIncidentActions,
+            leaveServer = !actions.canUseIncidentActions && actions.canLeaveGuild,
+            developer = actions.isDeveloper,
+            copyIconLink = actions.isDeveloper && hasIcon,
+            copyBannerLink = actions.isDeveloper && hasBanner,
+        )
 
         private fun badge(features: Collection<GuildFeature>): Int? = when {
             GuildFeature.VERIFIED in features -> R.drawable.ic_verified_badge

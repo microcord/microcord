@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: React Native's role permissions (GuildSettingsRoleEditPermissions): a search over grouped switch rows. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" app:layout_behavior="@string/appbar_scrolling_view_behavior" style="@style/UiKit.ViewGroup.LinearLayout">
+        <com.discord.views.SearchInputView android:background="@drawable/members_search_bg" android:id="@+id/roles_permissions_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="16dp" android:layout_marginEnd="16dp" app:siv_hint="@string/roles_settings_search_permissions"/>
+        <TextView android:id="@+id/roles_permissions_empty" android:visibility="gone" android:paddingTop="40dp" android:paddingStart="32dp" android:paddingEnd="32dp" android:gravity="center_horizontal" android:drawablePadding="16dp" android:textSize="15sp" android:textColor="?attr/colorHeaderSecondary" app:drawableTopCompat="@drawable/ic_search_no_results" style="@style/UiKit.TextView"/>
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/roles_permissions_recycler" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="32dp" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" style="@style/UiKit.ViewGroup.RecyclerView"/>
+    </LinearLayout>
+    <com.discord.utilities.dimmer.DimmerView android:id="@+id/roles_permissions_dimmer" style="@style/UiKit.DimmerView"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

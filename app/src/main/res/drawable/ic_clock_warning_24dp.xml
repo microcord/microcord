@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: a clock beside an exclamation mark, for AutoMod's timeout response. Drawn for the project, after the meaning of React Native's ClockWarning icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:pathData="M2,12A8,8 0,1 0,18 12A8,8 0,1 0,2 12Z"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,8V12L12.5,14M21.5,6V13"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M20.25,17.25A1.25,1.25 0,1 0,22.75 17.25A1.25,1.25 0,1 0,20.25 17.25Z"/>
+</vector>

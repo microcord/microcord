@@ -2,6 +2,8 @@ package com.discord.widgets.servers.settings.invites
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -9,7 +11,7 @@ import com.discord.R
 import com.discord.api.channel.getDisplayName
 import com.discord.api.guild.GuildFeature
 import com.discord.app.AppFragment
-import com.discord.app.AppViewFlipper
+import com.discord.databinding.WidgetServerSettingsInstantInvitesBinding
 import com.discord.models.domain.ModelInvite
 import com.discord.models.guild.Guild
 import com.discord.models.member.GuildMember
@@ -17,6 +19,7 @@ import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreGuilds
 import com.discord.stores.StoreInstantInvites
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
 import com.discord.utilities.mg_recycler.MGRecyclerAdapterSimple
 import com.discord.utilities.mg_recycler.MGRecyclerDataPayload
@@ -27,13 +30,19 @@ import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
 import com.discord.utilities.user.UserUtils
-import com.discord.views.CheckedSetting
 import com.discord.widgets.servers.WidgetServerSettingsInstantInvitesActions
 import com.discord.widgets.settings.SettingsNavigation
 import com.discord.widgets.settings.SettingsStrings
 import rx.Observable
 import rx.subjects.BehaviorSubject
 
+/**
+ * A server's (or one channel's, or a group DM's) invites.
+ *
+ * Manticord: unless the legacy UI flag is on, the screen follows React Native's
+ * GuildSettingsModalInstantInvites: Pause Invites in a card, then each invite as an
+ * [InviteSettingsCard]. Both layouts share every id, so one binding drives either.
+ */
 class WidgetServerSettingsInstantInvites :
     AppFragment(R.layout.widget_server_settings_instant_invites) {
 
@@ -47,24 +56,32 @@ class WidgetServerSettingsInstantInvites :
         BehaviorSubject.create<List<ModelInvite>?>(null as List<ModelInvite>?)
     private val isPrivate: Boolean get() = guildId <= 0L
     private val storeInstantInvites: StoreInstantInvites = StoreStream.getInstantInvites()
-    private lateinit var viewFlipper: AppViewFlipper
-    private lateinit var pauseContainer: View
-    private lateinit var pauseInvites: CheckedSetting
+    private val modern by lazy { !FeatureFlags.legacyUiEnabled() }
+    private var _binding: WidgetServerSettingsInstantInvitesBinding? = null
+    private val binding get() = requireNotNull(_binding)
     private var adapter: Adapter? = null
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(
+            if (modern) R.layout.widget_server_settings_instant_invites_modern else R.layout.widget_server_settings_instant_invites,
+            container,
+            false,
+        )
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
+        _binding = WidgetServerSettingsInstantInvitesBinding.bind(view)
         setActionBarDisplayHomeAsUpEnabled()
-        viewFlipper = view.findViewById(R.id.server_settings_instant_invites_view_flipper)
-        pauseContainer = view.findViewById(R.id.server_settings_instant_invites_pause_container)
-        pauseInvites = view.findViewById(R.id.server_settings_instant_invites_pause)
-        adapter = MGRecyclerAdapter.configure(
-            Adapter(view.findViewById(R.id.server_settings_instant_invites_recycler)),
-        )
+        adapter = MGRecyclerAdapter.configure(Adapter(binding.serverSettingsInstantInvitesRecycler, modern))
         if (isPrivate) fetchPrivateInvites() else {
             storeInstantInvites.clearInvites(guildId)
             storeInstantInvites.fetchGuildInvites(guildId)
         }
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     private fun fetchPrivateInvites() {
@@ -90,7 +107,7 @@ class WidgetServerSettingsInstantInvites :
             appActivity?.onBackPressed()
             return
         }
-        viewFlipper.displayedChild = when {
+        binding.serverSettingsInstantInvitesViewFlipper.displayedChild = when {
             model.inviteItems == null -> VIEW_INDEX_INVITES_LOADING
             model.inviteItems.isEmpty() -> VIEW_INDEX_NO_INVITES
             else -> VIEW_INDEX_INVITES_LIST
@@ -120,7 +137,8 @@ class WidgetServerSettingsInstantInvites :
      * rather than disappearing.
      */
     private fun configurePauseInvites(guild: Guild) {
-        pauseContainer.visibility = View.VISIBLE
+        val pauseInvites = binding.serverSettingsInstantInvitesPause
+        binding.serverSettingsInstantInvitesPauseContainer.visibility = View.VISIBLE
         val disabled = guild.hasFeature(GuildFeature.INVITES_DISABLED)
         pauseInvites.setChecked(disabled, false)
         if (!guild.hasFeature(GuildFeature.COMMUNITY)) {
@@ -155,7 +173,7 @@ class WidgetServerSettingsInstantInvites :
             .appSubscribe(WidgetServerSettingsInstantInvites::class.java, context) { }
     }
 
-    class Adapter(recycler: RecyclerView) :
+    class Adapter(recycler: RecyclerView, private val modern: Boolean = false) :
         MGRecyclerAdapterSimple<Model.InviteItem>(recycler, deferredDiffs = false) {
 
         private var onInviteSelectedListener: (ModelInvite) -> Unit = {}
@@ -179,7 +197,7 @@ class WidgetServerSettingsInstantInvites :
             parent: ViewGroup,
             viewType: Int,
         ): MGRecyclerViewHolder<*, Model.InviteItem> = if (viewType == Model.InviteItem.TYPE_INVITE) {
-            WidgetServerSettingsInstantInvitesListItem(this)
+            if (modern) InviteSettingsCard(this) else WidgetServerSettingsInstantInvitesListItem(this)
         } else {
             throw invalidViewTypeException(viewType)
         }

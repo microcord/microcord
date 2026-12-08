@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: strings of the modern (React Native) safety, community and server-level settings pages. -->
+<resources>
+    <string name="safety_verification_level_help">Members of the server must meet the following criteria before they can send messages in text channels or initiate a direct message conversation. If a member has an assigned role and server onboarding is not enabled, this does not apply. **We recommend setting a verification level for a Community Server.**</string>
+    <string name="safety_content_filter_title">Sensitive content filters</string>
+    <string name="safety_content_filter_help">Choose if server members can share image-based media detected by Discord’s sensitive content filters. This setting will apply to channels that are not age-restricted. [Learn more](helpdeskArticle)</string>
+    <string name="safety_content_filter_all">Filter messages from all members</string>
+    <string name="safety_content_filter_all_help">All messages will be filtered for sensitive image-based media.</string>
+    <string name="safety_content_filter_no_roles">Filter messages from server members without roles</string>
+    <string name="safety_content_filter_no_roles_help">Messages from server members without a role will be filtered for sensitive image-based media.</string>
+    <string name="safety_content_filter_none">Do not filter</string>
+    <string name="safety_content_filter_none_help">Messages will not be filtered for sensitive image-based media.</string>
+    <string name="safety_mfa_title">Require 2FA for moderator actions</string>
+</resources>

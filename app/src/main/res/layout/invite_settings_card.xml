@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one invite, after React Native's InstantInvite card: the code and its actions button,
+  the channel and the time left, then who made it and how often it was used.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" android:paddingBottom="8dp">
+    <LinearLayout android:id="@+id/invite_card" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp" android:background="@drawable/message_menu_group_bg">
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/invite_card_code" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:singleLine="true" android:ellipsize="end" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_bold" android:fontFeatureSettings="tnum" style="@style/UiKit.TextView"/>
+            <ImageView android:id="@+id/invite_card_actions" android:layout_width="32dp" android:layout_height="32dp" android:padding="6dp" android:src="@drawable/ic_more_horizontal_24dp" android:background="@drawable/invite_settings_icon_button_bg" android:contentDescription="@string/invite_settings_actions" app:tint="?attr/colorInteractiveNormal"/>
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+            <ImageView android:id="@+id/invite_card_channel_icon" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_channel_text_16dp" android:importantForAccessibility="no" app:tint="?attr/colorHeaderSecondary"/>
+            <TextView android:id="@+id/invite_card_channel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:singleLine="true" android:ellipsize="end" android:textSize="16sp" android:textColor="?attr/colorHeaderSecondary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/invite_card_expiry" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_clock_20dp" android:importantForAccessibility="no" app:tint="?attr/colorHeaderSecondary"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="@string/expires_in" android:textSize="16sp" android:textColor="?attr/colorHeaderSecondary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+            <TextView android:id="@+id/invite_card_expiry_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="16sp" android:textColor="@color/status_green_500_dark" android:fontFamily="?attr/font_primary_semibold" android:fontFeatureSettings="tnum" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+            <LinearLayout android:id="@+id/invite_card_inviter" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+                <com.discord.views.VitoImageView android:id="@+id/invite_card_inviter_avatar" android:layout_width="24dp" android:layout_height="24dp" app:roundAsCircle="true"/>
+                <TextView android:id="@+id/invite_card_inviter_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:singleLine="true" android:ellipsize="end" android:textSize="15sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+            </LinearLayout>
+            <TextView android:id="@+id/invite_card_uses" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

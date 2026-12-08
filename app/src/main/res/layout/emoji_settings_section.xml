@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: "EMOJI - 48 SLOTS AVAILABLE", above one pool of the emoji settings list. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/emoji_settings_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="16dp" android:paddingBottom="16dp" android:textAllCaps="true" android:textSize="12sp" android:textColor="?attr/colorHeaderSecondary" android:fontFamily="?attr/font_primary_semibold" style="@style/UiKit.TextView"/>
