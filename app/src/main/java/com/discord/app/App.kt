@@ -62,7 +62,6 @@ class App : Application(), Configuration.Provider {
         // Before anything builds a network client; OkHttp captures the selector at build time.
         com.discord.utilities.rest.ClientProxy.install()
         ApplicationProvider.init(this)
-        KrispAssetPack.install(this)
         ActivityProvider.init(this)
         // Must precede StoreStream.initialize, which builds the REST clients.
         CaptchaSolver.install(ActivityCaptchaSolver())
@@ -115,6 +114,7 @@ class App : Application(), Configuration.Provider {
         GooglePlayBillingManager.init(this)
         Handler(Looper.getMainLooper()).postDelayed(
             {
+                rx.schedulers.Schedulers.io().createWorker().schedule { KrispAssetPack.install(this) }
                 VoiceEngineServiceController.INSTANCE.init(this)
                 // Initializes WorkManager, which also reschedules work a force-stop cancelled.
                 WorkManager.getInstance(this)

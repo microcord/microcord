@@ -10,12 +10,15 @@ class StoreExpressionPickerNavigation(
     private val observationDeck: ObservationDeck,
     private val dispatcher: Dispatcher,
     private val selectedTabPersister: Persister<ExpressionTrayTab> =
-        Persister(CACHE_KEY_SELECTED_EXPRESSION_TRAY_TAB, ExpressionTrayTab.EMOJI),
+        Persister(CACHE_KEY_SELECTED_EXPRESSION_TRAY_TAB, ExpressionTrayTab.EMOJI, preload = false),
 ) : StoreV2(), ExpressionPickerNavigationStore {
-    private var selectedTab = selectedTabPersister.get()
+    @Volatile private var selectedTab: ExpressionTrayTab? = null
+
+    private fun currentTab(): ExpressionTrayTab =
+        selectedTab ?: selectedTabPersister.get().also { selectedTab = it }
 
     override fun observeSelectedTab(): Observable<ExpressionTrayTab> =
-        observationDeck.connectRx(this, updateOnConnect = false) { selectedTab }.distinctUntilChanged()
+        observationDeck.connectRx(this, updateOnConnect = false) { currentTab() }.distinctUntilChanged()
 
     override fun onSelectTab(expressionTrayTab: ExpressionTrayTab) = dispatcher.schedule {
         selectedTab = expressionTrayTab
@@ -24,7 +27,7 @@ class StoreExpressionPickerNavigation(
 
     @StoreThread
     override fun snapshotData() {
-        selectedTabPersister.set(selectedTab, persist = true)
+        selectedTab?.let { selectedTabPersister.set(it, persist = true) }
     }
 
     companion object {

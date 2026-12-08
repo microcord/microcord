@@ -4,8 +4,19 @@ import com.discord.api.channel.Channel
 import com.discord.api.channel.ChannelRecipientNick
 import com.discord.api.channel.ForumTag
 import com.discord.api.permission.PermissionOverwrite
+import com.discord.api.thread.MuteConfig
+import com.discord.api.thread.ThreadMember
 import com.discord.api.thread.ThreadMetadata
+import com.discord.api.user.AvatarDecorationData
+import com.discord.api.user.Collectibles
+import com.discord.api.user.DisplayNameStyles
+import com.discord.api.user.Nameplate
+import com.discord.api.user.Phone
+import com.discord.api.user.PrimaryGuild
+import com.discord.api.user.User
+import com.discord.api.user.UserStoreCountry
 import com.discord.api.utcdatetime.UtcDateTime
+import com.discord.nullserializable.NullSerializable
 import com.discord.utilities.persister.Persister
 import java.nio.file.Files
 import org.junit.After
@@ -40,6 +51,19 @@ class CachedChannelListTest {
         val restored = Persister("new", emptyList<Channel>()).get()
         assertEquals(channels, restored)
         assertTrue(restored is CachedChannelList)
+
+        val threadChannel = bare(4L, null).copy(
+            member = ThreadMember(4L, 5L, 1, UtcDateTime(1_700_000_000_000L), true, MuteConfig("2026-12-31")),
+        )
+        Persister("thread", emptyList<Channel>()).set(CachedChannelList().apply { add(threadChannel) }, persist = true)
+        Persister.init(directory, Observable.never())
+        val restoredMember = requireNotNull(Persister("thread", emptyList<Channel>()).get().single().member)
+        assertEquals(4L, restoredMember.id)
+        assertEquals(5L, restoredMember.userId)
+        assertEquals(1, restoredMember.flags)
+        assertEquals(UtcDateTime(1_700_000_000_000L), restoredMember.joinTimestamp)
+        assertEquals(true, restoredMember.muted)
+        assertEquals(MuteConfig("2026-12-31"), restoredMember.muteConfig)
     }
 
     @Test
@@ -69,6 +93,25 @@ class CachedChannelListTest {
         lastMessageId = 900L,
         ownerId = 901L,
         recipientIds = arrayListOf(5L, 6L),
+        recipients = arrayListOf(
+            User(
+                id = 5L,
+                username = "alice",
+                avatar = NullSerializable.Value("avatar_hash"),
+                banner = NullSerializable.Null(),
+                globalName = "Alice",
+                phone = Phone.PhoneNumber("+15550100"),
+                collectibles = NullSerializable.Value(
+                    Collectibles(Nameplate("asset", 99L, "lbl", "sky", 1234L)),
+                ),
+                displayNameStyles = NullSerializable.Value(
+                    DisplayNameStyles(11, 2, arrayListOf(0x112233, 0x445566)),
+                ),
+                avatarDecorationData = NullSerializable.Value(AvatarDecorationData("deco", 88L, null)),
+                storeCountry = UserStoreCountry("TR", "2026-01-01", true),
+                primaryGuild = PrimaryGuild(true, 1L, "TAG", "bdg"),
+            ),
+        ),
         userLimit = 10,
         bitrate = 64_000,
         icon = "icon",

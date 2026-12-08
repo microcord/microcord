@@ -14,10 +14,13 @@ import com.discord.utilities.websocket.OkHttpGatewayWebSocketFactory
 
 /** Starts one identified Gateway socket before the store graph finishes constructing. */
 object FastConnectBootstrap {
-    @Volatile private var identifyDataProvider: () -> IdentifyData? = { null }
-    @Volatile private var identifyProperties: () -> Map<String, Any?> = { emptyMap() }
+    @Volatile private var fastConnectActive = false
+    @Volatile private var initialIdentify: IdentifyData? = null
+    @Volatile private var initialProperties: Map<String, Any?> = emptyMap()
+    @Volatile private var liveIdentifyDataProvider: () -> IdentifyData? = { null }
+    @Volatile private var liveIdentifyProperties: () -> Map<String, Any?> = { emptyMap() }
     private var socket: GatewaySocket? = null
-    private val deferredHandler = DeferredGatewayEventHandler()
+    private var deferredHandler = DeferredGatewayEventHandler()
 
     @Synchronized
     fun start(preferences: SharedPreferences, sessionDurablePreferences: SharedPreferences) {
@@ -32,18 +35,17 @@ object FastConnectBootstrap {
         val installation = sessionDurablePreferences
             .getString(StoreAuthentication.CACHE_KEY_INSTALLATION, null)
             ?.takeIf(String::isNotBlank)
-        val initialIdentify = IdentifyData(token, clientState)
-        val initialProperties = AnalyticSuperProperties.superProperties +
+        initialIdentify = IdentifyData(token, clientState)
+        initialProperties = AnalyticSuperProperties.superProperties +
             mapOf(
                 "client_app_state" to "focused",
                 "is_fast_connect" to true,
                 "gateway_connect_reasons" to "cold_start",
             ) + if (installation != null) mapOf("installation_id" to installation) else emptyMap()
-        identifyDataProvider = { initialIdentify }
-        identifyProperties = { initialProperties }
+        fastConnectActive = true
         socket = GatewaySocket(
-            identifyDataProvider = { identifyDataProvider() },
-            identifyProperties = { identifyProperties() },
+            identifyDataProvider = ::currentIdentifyData,
+            identifyProperties = ::currentIdentifyProperties,
             eventHandler = deferredHandler,
             scheduler = RealGatewayScheduler(),
             discovery = GatewayDiscovery(preferences) { ModelGateway(ClientBackend.active.gateway) },
@@ -59,16 +61,43 @@ object FastConnectBootstrap {
         identifyDataProvider: () -> IdentifyData?,
         identifyProperties: () -> Map<String, Any?>,
     ): GatewaySocket? {
-        this.identifyDataProvider = identifyDataProvider
-        this.identifyProperties = identifyProperties
+        this.liveIdentifyDataProvider = identifyDataProvider
+        this.liveIdentifyProperties = identifyProperties
         return socket
     }
 
     fun attach(eventHandler: GatewayEventHandler) {
+        // Keep the bootstrap IDENTIFY credentials and CLIENT_STATE_V2 active until cache restore
+        // finishes here; switching in adopt() happened before the gateway store had a token or
+        // restored client state, dropping the fast-connect socket with 4004 and forcing a full READY.
+        fastConnectActive = false
         deferredHandler.attach(eventHandler)
         socket?.completeFastConnect()
     }
 
+    internal fun currentIdentifyData(): IdentifyData? =
+        if (fastConnectActive) initialIdentify else liveIdentifyDataProvider()
+
+    internal fun currentIdentifyProperties(): Map<String, Any?> =
+        if (fastConnectActive) initialProperties else liveIdentifyProperties()
+
+    @Synchronized
+    internal fun seedForTesting(identify: IdentifyData, properties: Map<String, Any?>) {
+        initialIdentify = identify
+        initialProperties = properties
+        fastConnectActive = true
+    }
+
+    @Synchronized
+    internal fun resetForTesting() {
+        fastConnectActive = false
+        initialIdentify = null
+        initialProperties = emptyMap()
+        liveIdentifyDataProvider = { null }
+        liveIdentifyProperties = { emptyMap() }
+        socket = null
+        deferredHandler = DeferredGatewayEventHandler()
+    }
 }
 
 internal class DeferredGatewayEventHandler : GatewayEventHandler {

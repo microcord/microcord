@@ -4,14 +4,22 @@ import com.discord.api.emoji.GuildEmoji
 import com.discord.api.guild.GuildExplicitContentFilter
 import com.discord.api.guild.GuildFeature
 import com.discord.api.guild.GuildHubType
+import com.discord.api.guild.GuildIncidentsData
 import com.discord.api.guild.GuildMaxVideoChannelUsers
 import com.discord.api.guild.GuildNsfwLevel
+import com.discord.api.guild.GuildTagProfile
 import com.discord.api.guild.GuildVerificationLevel
+import com.discord.api.guild.welcome.GuildWelcomeChannel
+import com.discord.api.guild.welcome.GuildWelcomeScreen
 import com.discord.api.role.GuildRole
+import com.discord.api.role.GuildRoleColors
+import com.discord.api.role.GuildRoleTags
 import com.discord.api.sticker.Sticker
 import com.discord.api.sticker.StickerFormatType
 import com.discord.api.sticker.StickerType
+import com.discord.api.utcdatetime.UtcDateTime
 import com.discord.models.guild.Guild
+import com.discord.nullserializable.NullSerializable
 import com.discord.utilities.persister.Persister
 import java.nio.file.Files
 import org.junit.After
@@ -69,7 +77,17 @@ class CachedGuildCachesTest {
 
     private fun role(id: Long) = GuildRole(
         position = 3, name = "role $id", id = id, color = 0xFF00FF, hoist = true, permissions = 1L shl 40,
-        mentionable = true, managed = true, icon = "icon", tags = null, unicodeEmoji = "x",
+        mentionable = true, managed = true, icon = "icon",
+        tags = GuildRoleTags(
+            premiumSubscriber = NullSerializable.Null(),
+            botId = "123",
+            integrationId = null,
+            skuId = "456",
+            subscriptionListingId = null,
+            purchasableOrHasSubscribers = null,
+        ),
+        unicodeEmoji = "x",
+        colors = GuildRoleColors(0xFF00FF, 0x00FF00, null),
     )
 
     @Suppress("UNCHECKED_CAST")
@@ -120,6 +138,12 @@ class CachedGuildCachesTest {
         premiumProgressBarEnabled = true,
         nsfwLevel = GuildNsfwLevel.AGE_RESTRICTED,
         ownerConfiguredContentLevel = GuildNsfwLevel.SAFE,
+        welcomeScreen = GuildWelcomeScreen(
+            description = "welcome",
+            welcomeChannels = arrayListOf(GuildWelcomeChannel(10L, "general", 11L, null)),
+        ),
+        incidentsData = GuildIncidentsData(raidDetectedAt = UtcDateTime(1_700_000_000_000L)),
         officialMessageColor = 0x123456,
+        profile = GuildTagProfile(tag = "TAG", badge = "badge_hash"),
     )
 }

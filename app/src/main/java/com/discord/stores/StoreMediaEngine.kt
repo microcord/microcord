@@ -171,11 +171,11 @@ class StoreMediaEngine(
     }
 
     private val hasNativeEngineEverInitializedCache =
-        Persister(NATIVE_ENGINE_EVER_INITIALIZED_CACHE_KEY, false)
+        Persister(NATIVE_ENGINE_EVER_INITIALIZED_CACHE_KEY, false, preload = false)
     private var hasNativeEngineEverInitialized = false
 
     private val preferredVideoInputDeviceGuidCache =
-        Persister(PREFERRED_VIDEO_INPUT_DEVICE_GUID_CACHE_KEY, DEFAULT_VIDEO_DEVICE_GUID)
+        Persister(PREFERRED_VIDEO_INPUT_DEVICE_GUID_CACHE_KEY, DEFAULT_VIDEO_DEVICE_GUID, preload = false)
     private var preferredVideoInputDeviceGUID: String = DEFAULT_VIDEO_DEVICE_GUID
 
     private val isNativeEngineInitializedSubject =

@@ -1,12 +1,15 @@
 package com.discord.api.user
 
+import com.discord.utilities.persister.CachedFormat
 import com.discord.utilities.rest.ClientBackend
 import java.io.Serializable
 
+@CachedFormat
 data class Collectibles(
     val nameplate: Nameplate? = null,
 ) : Serializable
 
+@CachedFormat
 data class Nameplate(
     val asset: String,
     val skuId: Long,

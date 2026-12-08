@@ -59,7 +59,7 @@ class CacheFormatProcessor(
 
     private fun generate(declaration: KSClassDeclaration) {
         val files = HashSet<KSFile>()
-        val signature = StringBuilder().also { signature(declaration, it, HashSet(), files) }.toString()
+        val signature = StringBuilder("v3:").also { signature(declaration, it, HashSet(), files) }.toString()
         val name = formatName(declaration)
         val packageName = declaration.packageName.asString()
         val code = StringBuilder()
@@ -83,24 +83,53 @@ class CacheFormatProcessor(
         val type = declaration.qualifiedName!!.asString()
         val parameters = persistedParameters(declaration)
         val persisted = parameters.mapTo(HashSet()) { it.name!!.asString() }
+        val paramIndex = parameters.withIndex().associate { (i, p) -> p.name!!.asString() to i }
+        val count = parameters.size
+        val useLongMask = count > 32
+        val wordBits = if (useLongMask) 64 else 32
+        val maskWords = if (count == 0) 0 else (count + wordBits - 1) / wordBits
+        val zeroLit = if (useLongMask) "0L" else "0"
+        fun maskVar(i: Int) = "m${i / wordBits}"
+        fun maskBit(i: Int) = if (useLongMask) "(1L shl ${i % 64})" else "(1 shl ${i % 32})"
+        fun maskCheck(i: Int) = "((${maskVar(i)} and ${maskBit(i)}) != $zeroLit)"
+
         val helpers = StringBuilder()
         code.appendLine()
         code.appendLine("    fun write(kryo: com.esotericsoftware.kryo.Kryo, output: com.esotericsoftware.kryo.io.Output, value: $type) {")
+        for (w in 0 until maskWords) code.appendLine("        var m$w = $zeroLit")
         parameters.forEachIndexed { index, parameter ->
-            writeField(parameter, "value.${parameter.name!!.asString()}", "f$index", code)
+            prepareFieldMask(parameter, "value.${parameter.name!!.asString()}", "f$index", maskVar(index), maskBit(index), code)
+        }
+        when {
+            count == 0 -> Unit
+            count <= 8 -> code.appendLine("        output.writeByte(m0)")
+            count <= 32 -> code.appendLine("        output.writeInt(m0)")
+            else -> for (w in 0 until maskWords) code.appendLine("        output.writeLong(m$w)")
+        }
+        parameters.forEachIndexed { index, parameter ->
+            writeMaskedField(parameter, "f$index", maskCheck(index), code)
         }
         code.appendLine("    }")
         code.appendLine()
-        code.appendLine("    fun read(kryo: com.esotericsoftware.kryo.Kryo, input: com.esotericsoftware.kryo.io.Input): $type = $type(")
+        code.appendLine("    fun read(kryo: com.esotericsoftware.kryo.Kryo, input: com.esotericsoftware.kryo.io.Input): $type {")
+        when {
+            count == 0 -> Unit
+            count <= 8 -> code.appendLine("        val m0 = input.readByte().toInt() and 0xFF")
+            count <= 32 -> code.appendLine("        val m0 = input.readInt()")
+            else -> for (w in 0 until maskWords) code.appendLine("        val m$w = input.readLong()")
+        }
+        code.appendLine("        return $type(")
         declaration.primaryConstructor!!.parameters.forEach { parameter ->
             val name = parameter.name!!.asString()
             if (name in persisted) {
-                code.appendLine("        $name = ${readField(parameter, helpers)},")
+                val idx = paramIndex.getValue(name)
+                code.appendLine("            $name = ${readMaskedField(parameter, maskCheck(idx), helpers)},")
             } else if (!parameter.hasDefault) {
-                code.appendLine("        $name = null,")
+                code.appendLine("            $name = null,")
             }
         }
-        code.appendLine("    )")
+        code.appendLine("        )")
+        code.appendLine("    }")
         code.append(helpers)
     }
 
@@ -135,81 +164,184 @@ class CacheFormatProcessor(
         code.appendLine("        }")
     }
 
-    private fun writeField(parameter: KSValueParameter, expression: String, local: String, code: StringBuilder) {
+    private fun prepareFieldMask(
+        parameter: KSValueParameter,
+        expression: String,
+        local: String,
+        maskVar: String,
+        bit: String,
+        code: StringBuilder,
+    ) {
         val type = parameter.type.resolve().expanded()
+        val nullable = type.isMarkedNullable
         val rendered = render(type.makeNullable())
         when (val kind = kindOf(type)) {
-            is Kind.Primitive -> if (type.isMarkedNullable) {
+            is Kind.Primitive -> if (nullable) {
                 code.appendLine("        val $local: $rendered = $expression")
-                code.appendLine("        output.writeBoolean($local != null)")
-                code.appendLine("        if ($local != null) ${kind.write(local)}")
+                code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
             } else {
-                code.appendLine("        ${kind.write(expression)}")
+                code.appendLine("        val $local = $expression")
+                code.appendLine("        if (${kind.nonZero(local)}) $maskVar = $maskVar or $bit")
             }
-            Kind.Str -> code.appendLine("        output.writeString($expression)")
+            Kind.Str -> {
+                code.appendLine("        val $local: kotlin.String? = $expression")
+                if (nullable) {
+                    code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
+                } else {
+                    code.appendLine("        if (!$local.isNullOrEmpty()) $maskVar = $maskVar or $bit")
+                }
+            }
             is Kind.Enum -> {
                 code.appendLine("        val $local: $rendered = $expression")
-                code.appendLine("        output.writeVarInt($local?.ordinal?.plus(1) ?: 0, true)")
+                if (nullable) {
+                    code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
+                } else {
+                    code.appendLine("        if ($local != null && $local.ordinal != 0) $maskVar = $maskVar or $bit")
+                }
             }
             is Kind.Codec -> {
                 code.appendLine("        val $local: $rendered = $expression")
-                code.appendLine("        output.writeBoolean($local != null)")
-                code.appendLine("        if ($local != null) ${codecName(kind.declaration)}.write(kryo, output, $local)")
+                code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
             }
             is Kind.Collection -> {
                 val element = render(kind.element.makeNullable())
                 code.appendLine("        val $local: kotlin.collections.Collection<$element>? = $expression")
-                code.appendLine("        output.writeVarInt($local?.size?.plus(1) ?: 0, true)")
-                code.appendLine("        if ($local != null) for (element in $local) ${writeElement(kind)}")
+                if (nullable) {
+                    code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
+                } else {
+                    code.appendLine("        if (!$local.isNullOrEmpty()) $maskVar = $maskVar or $bit")
+                }
             }
-            Kind.Kryo -> code.appendLine("        kryo.writeClassAndObject(output, $expression)")
+            is Kind.NullSer -> {
+                code.appendLine("        val $local: $rendered = $expression")
+                code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
+            }
+            Kind.Kryo -> {
+                code.appendLine("        val $local: $rendered = $expression")
+                if (nullable) code.appendLine("        if ($local != null) $maskVar = $maskVar or $bit")
+            }
         }
     }
 
-    private fun writeElement(kind: Kind.Collection): String = when (val element = kind.elementKind) {
-        is Kind.Primitive -> element.write("element!!")
-        Kind.Str -> "output.writeString(element)"
-        is Kind.Enum -> "output.writeVarInt(element?.ordinal?.plus(1) ?: 0, true)"
-        is Kind.Codec -> "${codecName(element.declaration)}.write(kryo, output, element!!)"
+    private fun writeMaskedField(
+        parameter: KSValueParameter,
+        local: String,
+        maskCheck: String,
+        code: StringBuilder,
+    ) {
+        val type = parameter.type.resolve().expanded()
+        val nullable = type.isMarkedNullable
+        when (val kind = kindOf(type)) {
+            is Kind.Primitive -> if (nullable) {
+                code.appendLine("        if ($local != null) ${kind.write(local)}")
+            } else if (!kind.inlineInMask) {
+                code.appendLine("        if ($maskCheck) ${kind.write(local)}")
+            }
+            Kind.Str -> code.appendLine("        if ($maskCheck) output.writeString($local)")
+            is Kind.Enum -> code.appendLine("        if ($maskCheck) output.writeVarInt($local!!.ordinal, true)")
+            is Kind.Codec -> code.appendLine("        if ($local != null) ${codecName(kind.declaration)}.write(kryo, output, $local)")
+            is Kind.Collection -> {
+                code.appendLine("        if ($maskCheck) {")
+                code.appendLine("            output.writeVarInt($local!!.size, true)")
+                code.appendLine("            for (element in $local) ${writeElement(kind)}")
+                code.appendLine("        }")
+            }
+            is Kind.NullSer -> {
+                val inner = render(kind.element.makeNullable())
+                code.appendLine("        if ($local != null) {")
+                code.appendLine("            when ($local) {")
+                code.appendLine("                is $NULL_SERIALIZABLE.Null -> output.writeBoolean(false)")
+                code.appendLine("                is $NULL_SERIALIZABLE.Value -> {")
+                code.appendLine("                    val inner: $inner = $local.value")
+                code.appendLine("                    if (inner == null) output.writeBoolean(false) else { output.writeBoolean(true); ${writeInner(kind.elementKind, "inner")} }")
+                code.appendLine("                }")
+                code.appendLine("            }")
+                code.appendLine("        }")
+            }
+            Kind.Kryo -> if (nullable) {
+                code.appendLine("        if ($local != null) kryo.writeClassAndObject(output, $local)")
+            } else {
+                code.appendLine("        kryo.writeClassAndObject(output, $local)")
+            }
+        }
+    }
+
+    private fun writeElement(kind: Kind.Collection): String = writeInner(kind.elementKind, "element")
+
+    private fun writeInner(kind: Kind, value: String): String = when (kind) {
+        is Kind.Primitive -> kind.write("$value!!")
+        Kind.Str -> "output.writeString($value)"
+        is Kind.Enum -> "output.writeVarInt($value?.ordinal?.plus(1) ?: 0, true)"
+        is Kind.Codec -> "${codecName(kind.declaration)}.write(kryo, output, $value!!)"
+        Kind.Kryo -> "kryo.writeClassAndObject(output, $value)"
         else -> error("unreachable")
     }
 
-    private fun readField(parameter: KSValueParameter, helpers: StringBuilder): String {
+    private fun readMaskedField(parameter: KSValueParameter, maskCheck: String, helpers: StringBuilder): String {
         val type = parameter.type.resolve().expanded()
         val nullable = type.isMarkedNullable
         return when (val kind = kindOf(type)) {
-            is Kind.Primitive -> if (nullable) "if (input.readBoolean()) ${kind.read} else null" else kind.read
-            Kind.Str -> if (nullable) "input.readString()" else "(input.readString() ?: \"\")"
-            is Kind.Enum -> readEnum(kind.declaration, nullable)
+            is Kind.Primitive -> when {
+                nullable -> "if ($maskCheck) ${kind.read} else null"
+                kind.inlineInMask -> maskCheck
+                else -> "if ($maskCheck) ${kind.read} else ${kind.zero}"
+            }
+            Kind.Str -> if (nullable) {
+                "if ($maskCheck) input.readString() else null"
+            } else {
+                "if ($maskCheck) (input.readString() ?: \"\") else \"\""
+            }
+            is Kind.Enum -> {
+                val enumType = kind.declaration.qualifiedName!!.asString()
+                val absent = if (nullable) "null" else "$enumType.entries[0]"
+                "if ($maskCheck) $enumType.entries[input.readVarInt(true)] else $absent"
+            }
             is Kind.Codec -> {
                 val read = "${codecName(kind.declaration)}.read(kryo, input)"
-                if (nullable) "if (input.readBoolean()) $read else null"
-                else "if (input.readBoolean()) $read else throw com.esotericsoftware.kryo.KryoException(\"null ${parameter.name!!.asString()}\")"
+                if (nullable) "if ($maskCheck) $read else null"
+                else "if ($maskCheck) $read else throw com.esotericsoftware.kryo.KryoException(\"null ${parameter.name!!.asString()}\")"
             }
             is Kind.Collection -> {
                 val helper = "read_${parameter.name!!.asString()}"
                 val element = render(kind.element.makeNullable())
                 val container = if (kind.isSet) "java.util.HashSet<$element>(size * 2)" else "java.util.ArrayList<$element>(size)"
-                val empty = if (kind.isSet) "java.util.HashSet()" else "java.util.ArrayList()"
+                val empty = if (kind.isSet) "kotlin.collections.emptySet<$element>()" else "kotlin.collections.emptyList<$element>()"
                 helpers.appendLine()
                 helpers.appendLine("    private fun $helper(kryo: com.esotericsoftware.kryo.Kryo, input: com.esotericsoftware.kryo.io.Input): ${render(type)} {")
-                helpers.appendLine("        val size = input.readVarInt(true) - 1")
-                helpers.appendLine("        if (size < 0) return ${if (nullable) "null" else empty}")
+                helpers.appendLine("        val size = input.readVarInt(true)")
+                helpers.appendLine("        if (size == 0) return $empty as ${render(type)}")
                 helpers.appendLine("        val result = $container")
                 helpers.appendLine("        repeat(size) { result.add(${readElement(kind)}) }")
                 helpers.appendLine("        return result as ${render(type)}")
                 helpers.appendLine("    }")
-                "$helper(kryo, input)"
+                val absent = if (nullable) "null" else "$empty as ${render(type)}"
+                "if ($maskCheck) $helper(kryo, input) else $absent"
             }
-            Kind.Kryo -> "(kryo.readClassAndObject(input) as ${render(type)})"
+            is Kind.NullSer -> {
+                val helper = "read_${parameter.name!!.asString()}"
+                val absent = if (nullable) "null" else "$NULL_SERIALIZABLE.Null()"
+                helpers.appendLine()
+                helpers.appendLine("    private fun $helper(kryo: com.esotericsoftware.kryo.Kryo, input: com.esotericsoftware.kryo.io.Input): ${render(type)} =")
+                helpers.appendLine("        if (!input.readBoolean()) $NULL_SERIALIZABLE.Null()")
+                helpers.appendLine("        else $NULL_SERIALIZABLE.Value(${readInner(kind.elementKind, kind.element)}) as ${render(type)}")
+                "if ($maskCheck) $helper(kryo, input) else $absent"
+            }
+            Kind.Kryo -> if (nullable) {
+                "if ($maskCheck) (kryo.readClassAndObject(input) as ${render(type)}) else null"
+            } else {
+                "(kryo.readClassAndObject(input) as ${render(type)})"
+            }
         }
     }
 
-    private fun readElement(kind: Kind.Collection): String = when (val element = kind.elementKind) {
-        is Kind.Primitive -> element.read
-        Kind.Str -> "input.readString()"
-        is Kind.Enum -> readEnum(element.declaration, nullable = true)
-        is Kind.Codec -> "${codecName(element.declaration)}.read(kryo, input)"
+    private fun readElement(kind: Kind.Collection): String = readInner(kind.elementKind, kind.element, nullable = true)
+
+    private fun readInner(kind: Kind, type: KSType, nullable: Boolean = false): String = when (kind) {
+        is Kind.Primitive -> kind.read
+        Kind.Str -> if (nullable) "input.readString()" else "(input.readString() ?: \"\")"
+        is Kind.Enum -> readEnum(kind.declaration, nullable = nullable)
+        is Kind.Codec -> "${codecName(kind.declaration)}.read(kryo, input)"
+        Kind.Kryo -> "(kryo.readClassAndObject(input) as ${render(type)})"
         else -> error("unreachable")
     }
 
@@ -224,13 +356,21 @@ class CacheFormatProcessor(
     // region Model
 
     private sealed interface Kind {
-        class Primitive(private val writer: String, val read: String) : Kind {
+        class Primitive(
+            private val writer: String,
+            val read: String,
+            val zero: String,
+            private val nonZeroExpr: String,
+            val inlineInMask: Boolean = false,
+        ) : Kind {
             fun write(value: String) = writer.replace("#", value)
+            fun nonZero(value: String) = nonZeroExpr.replace("#", value)
         }
         data object Str : Kind
         class Enum(val declaration: KSClassDeclaration) : Kind
         class Codec(val declaration: KSClassDeclaration) : Kind
         class Collection(val isSet: Boolean, val element: KSType, val elementKind: Kind) : Kind
+        class NullSer(val element: KSType, val elementKind: Kind) : Kind
         data object Kryo : Kind
     }
 
@@ -240,6 +380,10 @@ class CacheFormatProcessor(
         PRIMITIVES[name]?.let { return it }
         return when {
             name == "kotlin.String" -> Kind.Str
+            name == NULL_SERIALIZABLE -> {
+                val element = type.arguments.single().type?.resolve()?.expanded() ?: return Kind.Kryo
+                Kind.NullSer(element, kindOf(element, allowCollections = false))
+            }
             declaration.classKind == ClassKind.ENUM_CLASS -> Kind.Enum(declaration)
             declaration.isCodec() -> Kind.Codec(declaration)
             allowCollections && name in COLLECTIONS -> {
@@ -373,18 +517,19 @@ class CacheFormatProcessor(
 
     companion object {
         const val ANNOTATION = "com.discord.utilities.persister.CachedFormat"
+        private const val NULL_SERIALIZABLE = "com.discord.nullserializable.NullSerializable"
 
         private val COLLECTIONS = setOf("kotlin.collections.List", "kotlin.collections.Set", "kotlin.collections.Collection")
 
         private val PRIMITIVES = mapOf(
-            "kotlin.Int" to Kind.Primitive("output.writeVarInt(#, true)", "input.readVarInt(true)"),
-            "kotlin.Long" to Kind.Primitive("output.writeVarLong(#, true)", "input.readVarLong(true)"),
-            "kotlin.Short" to Kind.Primitive("output.writeVarInt((#).toInt(), true)", "input.readVarInt(true).toShort()"),
-            "kotlin.Boolean" to Kind.Primitive("output.writeBoolean(#)", "input.readBoolean()"),
-            "kotlin.Byte" to Kind.Primitive("output.writeByte(#)", "input.readByte()"),
-            "kotlin.Char" to Kind.Primitive("output.writeChar(#)", "input.readChar()"),
-            "kotlin.Float" to Kind.Primitive("output.writeFloat(#)", "input.readFloat()"),
-            "kotlin.Double" to Kind.Primitive("output.writeDouble(#)", "input.readDouble()"),
+            "kotlin.Int" to Kind.Primitive("output.writeVarInt(#, true)", "input.readVarInt(true)", "0", "# != 0"),
+            "kotlin.Long" to Kind.Primitive("output.writeLong(#)", "input.readLong()", "0L", "# != 0L"),
+            "kotlin.Short" to Kind.Primitive("output.writeVarInt((#).toInt(), true)", "input.readVarInt(true).toShort()", "0.toShort()", "# != 0.toShort()"),
+            "kotlin.Boolean" to Kind.Primitive("output.writeBoolean(#)", "input.readBoolean()", "false", "#", inlineInMask = true),
+            "kotlin.Byte" to Kind.Primitive("output.writeByte(#)", "input.readByte()", "0.toByte()", "# != 0.toByte()"),
+            "kotlin.Char" to Kind.Primitive("output.writeChar(#)", "input.readChar()", "'\\u0000'", "# != '\\u0000'"),
+            "kotlin.Float" to Kind.Primitive("output.writeFloat(#)", "input.readFloat()", "0f", "#.toRawBits() != 0"),
+            "kotlin.Double" to Kind.Primitive("output.writeDouble(#)", "input.readDouble()", "0.0", "#.toRawBits() != 0L"),
         )
     }
 }

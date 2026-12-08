@@ -287,6 +287,9 @@ class StoreGatewayConnection(
     fun init(socket: GatewaySocket, awaitingRestoredToken: Boolean = false) {
         this.socket = socket
         var waitingForToken = awaitingRestoredToken
+        if (awaitingRestoredToken) {
+            this.token = stream.getAuthenticationInternal().getAuthState()?.token
+        }
         tokenSubscription?.unsubscribe()
         tokenSubscription = stream.getAuthenticationInternal().observeAuthState()
             .map { it?.token }
@@ -334,7 +337,7 @@ class StoreGatewayConnection(
             token == null -> socket?.close()
             // `connect` only acts on a disconnected socket, so replacing a token in place would
             // leave the live connection identified as the account that just went away.
-            previous != null -> socket?.reconnectWithNewSession("Token changed")
+            previous != null && previous != token -> socket?.reconnectWithNewSession("Token changed")
             else -> socket?.connect()
         }
     }

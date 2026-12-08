@@ -1,5 +1,6 @@
 package com.discord.api.user
 
+import com.discord.utilities.persister.CachedFormat
 import java.io.Serializable
 
 /**
@@ -15,6 +16,7 @@ import java.io.Serializable
  * @param colors RGB values with no alpha, decimal on the wire. How many are meaningful depends on
  *   the effect ([colorCountFor]); an empty list means "use the theme's normal text colour".
  */
+@CachedFormat
 data class DisplayNameStyles(
     val fontId: Int = FONT_DEFAULT,
     val effectId: Int = EFFECT_SOLID,

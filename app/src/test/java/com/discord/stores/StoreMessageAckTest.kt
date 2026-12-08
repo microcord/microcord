@@ -169,7 +169,23 @@ class StoreMessageAckTest {
         assertEquals(emptyMap<Long, StoreMessageAck.Ack>(), Fixture().ackStore.getAll())
     }
 
-    private class Fixture(markUnreadMentionCount: Int = 0, guildEventAcks: Map<Long, Long> = emptyMap()) {
+    @Test
+    fun `uninitialized channel selection before restore does not clobber persisted acks`() {
+        persistAcks(mapOf(10L to ack(100), DM_ID to ack(200)))
+        val fixture = Fixture(restoreOnInit = false)
+
+        // Mirrors StoreStream.installChatStoreWiring() emitting Uninitialized before cache restore.
+        fixture.dispatch { ackStore.handleChannelSelected(StoreChannelsSelected.ID_UNINITIALIZED) }
+        fixture.dispatch { ackStore.restore() }
+
+        assertEquals(mapOf(10L to ack(100), DM_ID to ack(200)), fixture.ackStore.getAll())
+    }
+
+    private class Fixture(
+        markUnreadMentionCount: Int = 0,
+        guildEventAcks: Map<Long, Long> = emptyMap(),
+        restoreOnInit: Boolean = true,
+    ) {
         val scheduler = TestScheduler()
         val dispatcher = Dispatcher(scheduler)
         val deck = ObservationDeck()
@@ -214,6 +230,7 @@ class StoreMessageAckTest {
                     deck,
                 ),
             )
+            if (restoreOnInit) dispatch { ackStore.restore() }
         }
 
         fun ready(payload: ModelPayload) = dispatch {

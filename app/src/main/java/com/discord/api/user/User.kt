@@ -3,8 +3,10 @@ package com.discord.api.user
 import com.discord.api.guildmember.GuildMember
 import com.discord.api.premium.PremiumTier
 import com.discord.nullserializable.NullSerializable
+import com.discord.utilities.persister.CachedFormat
 import java.io.Serializable
 
+@CachedFormat
 data class User(
     val id: Long,
     val username: String,

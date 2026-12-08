@@ -44,10 +44,10 @@ class StoreDirectories(
     private var directoryGuildScheduledEventsMapSnapshot:
         Map<Long, RestCallState<List<DirectoryEntryEvent>>> = emptyMap()
 
-    private val discordHubClickedPersister = Persister(DISCORD_HUB_VERIFICATION_CLICKED_KEY, false)
+    private val discordHubClickedPersister = Persister(DISCORD_HUB_VERIFICATION_CLICKED_KEY, false, preload = false)
     private val guildScheduledEventsHeaderDismissed =
-        Persister(GUILD_SCHEDULED_EVENTS_HEADER_DISMISSED, false)
-    private val hubNamePromptPersister = Persister(HUB_NAME_PROMPT, emptySet<Long>())
+        Persister(GUILD_SCHEDULED_EVENTS_HEADER_DISMISSED, false, preload = false)
+    private val hubNamePromptPersister = Persister(HUB_NAME_PROMPT, emptySet<Long>(), preload = false)
 
     override fun init(context: Context) {
         super.init(context)

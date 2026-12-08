@@ -1,14 +1,18 @@
 package com.discord.stores
 
+import android.content.SharedPreferences
 import com.discord.api.emoji.GuildEmojisUpdate
 import com.discord.api.message.Message
 import com.discord.api.sticker.GuildStickersUpdate
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
 import com.google.gson.FieldNamingPolicy
+import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import java.lang.reflect.Modifier
+import java.lang.reflect.Proxy
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import com.discord.utilities.persister.Persister
 
@@ -45,6 +49,20 @@ class StoreClientDataStateTest {
 
         assertEquals(mapOf(1L to 9L), store.getClientDataState().guildVersions)
         assertEquals(null, store.getClientDataState().privateChannelsVersion)
+    }
+
+    @Test
+    fun `stale cache signature requests a full read state`() {
+        Persister.init(Files.createTempDirectory("client-state-read-resync").toFile())
+        val cached = StoreClientDataState.ClientDataState(readStateVersion = 3, userGuildSettingsVersion = 4)
+        Persister(StoreClientDataState.CACHE_KEY, StoreClientDataState.ClientDataState()).set(cached, persist = true)
+
+        val store = StoreClientDataState()
+        store.init(isCacheSignatureCurrent = { false })
+        store.snapshotData()
+
+        assertEquals(-1, store.getClientDataState().readStateVersion)
+        assertEquals(4, store.getClientDataState().userGuildSettingsVersion)
     }
 
     @Test
@@ -91,5 +109,39 @@ class StoreClientDataStateTest {
 
         assertEquals(100L, store.getClientDataState().highestLastMessageId)
         assertEquals(200L, store.getClientDataState().privateChannelsVersion)
+    }
+
+    @Test
+    fun `fast connect state is ignored when cache layout signature is absent or stale`() {
+        val state = StoreClientDataState.ClientDataState(guildVersions = mapOf(1L to 9L), readStateVersion = 3)
+        val json = Gson().toJson(state)
+        fun prefs(values: Map<String, String>): SharedPreferences = Proxy.newProxyInstance(
+            SharedPreferences::class.java.classLoader,
+            arrayOf(SharedPreferences::class.java),
+        ) { _, method, args ->
+            if (method.name == "getString") values[args[0] as String] ?: args[1] else null
+        } as SharedPreferences
+
+        val fastConnectKey = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_TX3"
+        // Legacy upgrade: no layout signature saved yet.
+        assertNull(StoreClientDataState.readFastConnectState(prefs(mapOf(fastConnectKey to json))))
+        // Schema bump: stale layout signature.
+        assertNull(
+            StoreClientDataState.readFastConnectState(
+                prefs(mapOf(fastConnectKey to json, StoreClientDataState.FAST_CONNECT_LAYOUT_KEY to "old-layout")),
+            ),
+        )
+        // Matching layout signature: returns the cached state for warm Fast Connect.
+        assertEquals(
+            state,
+            StoreClientDataState.readFastConnectState(
+                prefs(
+                    mapOf(
+                        fastConnectKey to json,
+                        StoreClientDataState.FAST_CONNECT_LAYOUT_KEY to StoreClientDataState.CURRENT_CACHE_LAYOUT_SIGNATURE,
+                    ),
+                ),
+            ),
+        )
     }
 }

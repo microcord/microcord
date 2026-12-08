@@ -180,12 +180,14 @@ class StoreUserRelationships(
 
     override fun snapshotData() {
         relationshipsStateSnapshot = when (val state = relationshipsState) {
-            is UserRelationshipsState.Loaded -> UserRelationshipsState.Loaded(LinkedHashMap(state.relationships).also(relationshipsCache::set))
+            is UserRelationshipsState.Loaded -> UserRelationshipsState.Loaded(
+                CachedLongIntMap((state.relationships.size * 4) / 3 + 2).apply { putAll(state.relationships) }.also(relationshipsCache::set),
+            )
             UserRelationshipsState.Unloaded -> UserRelationshipsState.Unloaded.also { relationshipsCache.clear() }
         }
         nicknamesSnapshot = LinkedHashMap(nicknames).also(nicknamesCache::set)
         ignoredSnapshot = LinkedHashSet(ignored).also(ignoredCache::set)
-        sinceSnapshot = LinkedHashMap(since).also(sinceCache::set)
+        sinceSnapshot = CachedLongLongMap((since.size * 4) / 3 + 2).apply { putAll(since) }.also(sinceCache::set)
         notesSnapshot = LinkedHashMap(notes).also(notesCache::set)
     }
 

@@ -40,7 +40,7 @@ class StoreNotices(
     private val clock: Clock,
     private val sessionDurablePreferences: SharedPreferences,
     private val noticesSeenCache: Persister<HashMap<String, Long>> =
-        Persister(NOTICES_SEEN_CACHE_KEY, HashMap()),
+        Persister(NOTICES_SEEN_CACHE_KEY, HashMap(), preload = false),
 ) : Store() {
 
     /**
@@ -89,7 +89,6 @@ class StoreNotices(
     override fun init(context: Context) {
         super.init(context)
         AppLog.d("Notices init")
-        AppLog.d("Notices prev seen: ${noticesSeenCache.get().entries}")
         // switchMap, so re-triggering restarts the interval at the *current* poll rate; the 50 ms
         // debounce collapses the burst of triggers a batch of requestToShow calls produces.
         processTrigger

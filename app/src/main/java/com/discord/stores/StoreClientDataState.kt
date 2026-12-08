@@ -3,14 +3,17 @@ package com.discord.stores
 import android.util.Log
 import android.content.SharedPreferences
 import com.discord.api.channel.Channel
+import com.discord.api.channel.ChannelCacheFormat
 import com.discord.api.emoji.GuildEmojisUpdate
 import com.discord.api.guild.Guild
 import com.discord.api.message.Message
+import com.discord.api.role.GuildRoleCacheFormat
 import com.discord.api.sticker.GuildStickersUpdate
 import com.discord.gateway.io.IdentifyClientState
 import com.discord.models.domain.ModelNotificationSettings
 import com.discord.models.domain.ModelPayload
 import com.discord.models.domain.ModelReadState
+import com.discord.models.guild.GuildCacheFormat
 import com.discord.stores.updates.ObservationDeck
 import com.discord.stores.updates.ObservationDeckProvider
 import com.discord.utilities.persister.Persister
@@ -79,6 +82,7 @@ class StoreClientDataState(
     fun init(
         isGuildCached: (Long) -> Boolean = { true },
         arePrivateChannelsCached: () -> Boolean = { true },
+        isCacheSignatureCurrent: () -> Boolean = ::isStoredSignatureCurrent,
     ) {
         val restored = cache.get()
         // A version tells the gateway this client already holds that data, so it is left out of
@@ -86,7 +90,8 @@ class StoreClientDataState(
         // cache file), keeping the version would leave them missing until the guild next changes.
         guildVersions.putAll(restored.guildVersions.filterKeys(isGuildCached))
         highestLastMessageId = restored.highestLastMessageId
-        readStateVersion = restored.readStateVersion
+        // A stale signature means the local acks may be missing entries, so ask for a full read state.
+        readStateVersion = if (isCacheSignatureCurrent()) restored.readStateVersion else -1
         userGuildSettingsVersion = restored.userGuildSettingsVersion
         privateChannelsVersion = restored.privateChannelsVersion?.takeIf { arePrivateChannelsCached() }
         apiCodeVersion = restored.apiCodeVersion
@@ -128,7 +133,10 @@ class StoreClientDataState(
         apiCodeVersion = null
         cache.clear(persist = persist)
         if (persist) runCatching {
-            SharedPreferencesProvider.get().edit().remove(FAST_CONNECT_CACHE_KEY).commit()
+            SharedPreferencesProvider.get().edit()
+                .remove(FAST_CONNECT_CACHE_KEY)
+                .remove(FAST_CONNECT_LAYOUT_KEY)
+                .commit()
         }
         markChanged()
     }
@@ -264,6 +272,12 @@ class StoreClientDataState(
         // rejected (see ReadyPayloadHydrator's partial-channels guard) are resent in full.
         const val CACHE_KEY = "STORE_CLIENT_DATA_STATE_V3"
         private const val FAST_CONNECT_CACHE_KEY = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_TX3"
+        internal const val FAST_CONNECT_LAYOUT_KEY = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_LAYOUT"
+        // rs1: one forced full read state to recover acks pruned before READY by INITIAL_GUILD.
+        internal val CURRENT_CACHE_LAYOUT_SIGNATURE: String =
+            "rs1:${CachedChannelList.MAGIC}:${ChannelCacheFormat.LAYOUT_HASH}:" +
+                "${CachedGuildMap.MAGIC}:${GuildCacheFormat.LAYOUT_HASH}:" +
+                "${CachedGuildRoles.MAGIC}:${GuildRoleCacheFormat.LAYOUT_HASH}"
         private val REQUIRED_CACHE_KEYS = setOf(
             CACHE_KEY,
             StoreGuilds.GUILDS_CACHE_KEY,
@@ -275,14 +289,31 @@ class StoreClientDataState(
         )
         private val gson = Gson()
 
-        fun readFastConnectState(preferences: SharedPreferences): ClientDataState? =
-            preferences.getString(FAST_CONNECT_CACHE_KEY, null)?.let { json ->
+        private fun isStoredSignatureCurrent(): Boolean = runCatching {
+            SharedPreferencesProvider.get().getString(FAST_CONNECT_LAYOUT_KEY, null) == CURRENT_CACHE_LAYOUT_SIGNATURE
+        }.getOrDefault(true)
+
+        fun readFastConnectState(
+            preferences: SharedPreferences,
+            expectedLayoutSignature: String = CURRENT_CACHE_LAYOUT_SIGNATURE,
+        ): ClientDataState? {
+            // Fast Connect sends IDENTIFY before Persister reads disk caches. If an app upgrade
+            // changed any @CachedFormat layout, those files will be discarded during restore, so we
+            // must not advertise stale guildVersions that would make Discord omit them from READY.
+            if (preferences.getString(FAST_CONNECT_LAYOUT_KEY, null) != expectedLayoutSignature) {
+                return null
+            }
+            return preferences.getString(FAST_CONNECT_CACHE_KEY, null)?.let { json ->
                 runCatching { gson.fromJson(json, ClientDataState::class.java) }
                     .onFailure { Log.w("ManticordGateway", "fast connect mirror read failed: ${it.javaClass.simpleName}: ${it.message}") }
                     .getOrNull()
             }
+        }
 
         private fun persistFastConnectState(preferences: SharedPreferences, state: ClientDataState): Boolean =
-            preferences.edit().putString(FAST_CONNECT_CACHE_KEY, gson.toJson(state)).commit()
+            preferences.edit()
+                .putString(FAST_CONNECT_CACHE_KEY, gson.toJson(state))
+                .putString(FAST_CONNECT_LAYOUT_KEY, CURRENT_CACHE_LAYOUT_SIGNATURE)
+                .commit()
     }
 }

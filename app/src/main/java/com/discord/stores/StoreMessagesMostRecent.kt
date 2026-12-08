@@ -113,8 +113,9 @@ class StoreMessagesMostRecent @JvmOverloads constructor(
         observeRecentMessageIds().map { it[channelId] ?: 0L }.distinctUntilChanged()
 
     override fun snapshotData() {
-        snapshot = Collections.unmodifiableMap(HashMap(mostRecentIds))
-        cache.set(HashMap(snapshot))
+        val cached = CachedLongLongMap((mostRecentIds.size * 4) / 3 + 2).apply { putAll(mostRecentIds) }
+        snapshot = Collections.unmodifiableMap(cached)
+        cache.set(cached)
     }
 
     /**

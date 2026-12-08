@@ -1,5 +1,6 @@
 package com.discord.api.guild
 
+import com.discord.utilities.persister.CachedFormat
 import java.io.Serializable
 
 /**
@@ -10,6 +11,7 @@ import java.io.Serializable
  * badge as an artwork kind plus colours, while this one is the two fields the gateway already sends
  * with every guild and is what decides whether a guild can lend its tag.
  */
+@CachedFormat
 data class GuildTagProfile(
     val tag: String? = null,
     /** CDN hash for `clan-badges/{guildId}/{badge}.png`, not a [com.discord.api.guild.profile.GuildProfile] badge kind. */

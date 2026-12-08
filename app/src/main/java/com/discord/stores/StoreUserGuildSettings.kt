@@ -91,6 +91,7 @@ class StoreUserGuildSettings(
     private var guildsToHideMutedChannelsInSnapshot: Set<Long> = emptySet()
     private var accountSettings = AccountNotificationSettings()
     private var accountSettingsSnapshot = AccountNotificationSettings()
+    private var restoringFromCache = false
     private val eventSubject = PublishSubject.create<Event>()
     private var recomputeSettingsSubscription: Subscription? = null
     private val pendingPrivateWriteRevisions = HashMap<Long, Long>()
@@ -113,6 +114,7 @@ class StoreUserGuildSettings(
         guildSettings.putAll(guildSettingsCache.get())
         guildsToHideMutedChannelsIn.addAll(hiddenMutedChannelsCache.get())
         accountSettings = AccountNotificationSettings(notificationFlagsCache.get())
+        restoringFromCache = true
         markChanged()
         scheduleMuteRecompute()
     }
@@ -134,12 +136,15 @@ class StoreUserGuildSettings(
 
     @StoreThread
     override fun snapshotData() {
-        guildSettingsSnapshot = guildSettings.toMap()
+        val shouldPersist = !restoringFromCache
+        restoringFromCache = false
+        val settingsCopy = CachedGuildSettings((guildSettings.size * 4) / 3 + 2).apply { putAll(guildSettings) }
+        guildSettingsSnapshot = settingsCopy
         guildsToHideMutedChannelsInSnapshot = guildsToHideMutedChannelsIn.toSet()
         accountSettingsSnapshot = accountSettings
-        guildSettingsCache.set(guildSettingsSnapshot)
-        hiddenMutedChannelsCache.set(guildsToHideMutedChannelsInSnapshot, persist = true)
-        notificationFlagsCache.set(accountSettings.flags, persist = true)
+        guildSettingsCache.set(settingsCopy)
+        hiddenMutedChannelsCache.set(guildsToHideMutedChannelsInSnapshot, persist = shouldPersist)
+        notificationFlagsCache.set(accountSettings.flags, persist = shouldPersist)
     }
 
     // -- Reads ----------------------------------------------------------------------------------

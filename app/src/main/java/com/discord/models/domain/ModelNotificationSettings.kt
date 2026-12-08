@@ -32,6 +32,7 @@ class ModelNotificationSettings(
 ) {
     val isMuted: Boolean get() = derivedMute
     val muteEndTime: String? get() = muteConfig?.endTime
+    internal val rawMuted: Boolean get() = muted
 
     /** The guild's own unread default, before the channel and category overrides are applied. */
     val unreadSetting: UnreadSetting get() = GuildNotificationSettingsFlags.unreadSetting(flags)

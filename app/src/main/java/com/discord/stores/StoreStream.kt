@@ -208,6 +208,33 @@ class StoreStream private constructor(
         // Named late so logout can drop this device's registration; the store is declared below.
         pushTokenProvider = { notifications.getPushToken() },
     )
+    private lateinit var lurking: StoreLurking
+    private lateinit var analytics: StoreAnalytics
+    // Constructed first so the largest cold-start caches (channels, guilds, roles) grab both
+    // Preloader threads immediately instead of queuing behind small settings caches.
+    private val channels = StoreChannels(
+        dispatcher,
+        observationDeck,
+        getLurkingGuildIds = {
+            if (::lurking.isInitialized) lurking.getLurkingGuildIdsSync().toList() else emptyList()
+        },
+        isAuthenticated = { authentication.isAuthed() || users.getMeInternal().id != 0L },
+    )
+    private val users = StoreUser(
+        dispatcher = dispatcher,
+        observationDeck = observationDeck,
+        requestUser = { userId, callback ->
+            if (!::restApi.isInitialized) callback(null)
+            else restApi.userGet(userId).subscribeOn(Schedulers.io()).subscribe(callback, { callback(null) })
+        },
+    )
+    private val guilds: StoreGuilds = StoreGuilds(
+        users,
+        dispatcher,
+        observationDeck,
+        getLurkingGuildIds = { if (::lurking.isInitialized) lurking.getLurkingGuildIdsSync() else emptySet() },
+        onMeCommunicationEnabled = { permissions.handleGuildMemberAdd(it) },
+    )
     private val accountTokens = AccountTokens(sessionDurablePreferences)
     private val multiAccount = StoreMultiAccount(dispatcher, accountTokens, sessionDurablePreferences)
     private val multiAccountSwitch = StoreMultiAccountSwitch(dispatcher)
@@ -220,32 +247,7 @@ class StoreStream private constructor(
         preferences,
         sessionDurablePreferences,
     )
-    private val users = StoreUser(
-        dispatcher = dispatcher,
-        observationDeck = observationDeck,
-        requestUser = { userId, callback ->
-            if (!::restApi.isInitialized) callback(null)
-            else restApi.userGet(userId).subscribeOn(Schedulers.io()).subscribe(callback, { callback(null) })
-        },
-    )
     private val userRelationships = StoreUserRelationships(observationDeck)
-    private lateinit var lurking: StoreLurking
-    private lateinit var analytics: StoreAnalytics
-    private val guilds: StoreGuilds = StoreGuilds(
-        users,
-        dispatcher,
-        observationDeck,
-        getLurkingGuildIds = { if (::lurking.isInitialized) lurking.getLurkingGuildIdsSync() else emptySet() },
-        onMeCommunicationEnabled = { permissions.handleGuildMemberAdd(it) },
-    )
-    private val channels = StoreChannels(
-        dispatcher,
-        observationDeck,
-        getLurkingGuildIds = {
-            if (::lurking.isInitialized) lurking.getLurkingGuildIdsSync().toList() else emptyList()
-        },
-        isAuthenticated = { authentication.isAuthed() || users.getMeInternal().id != 0L },
-    )
     // -- Threads --------------------------------------------------------------------------------
     // Declared before `permissions` because StorePermissions takes `storeThreadsJoined` eagerly:
     // private-thread permissions depend on whether the user is a member (StorePermissions.java:92-95).
@@ -1323,13 +1325,16 @@ class StoreStream private constructor(
         applicationContext = context.applicationContext
         // Read in the background; the first emoji lookup waits for it (long after startup).
         emoji.startPreload(context)
+        userSettingsProto.startPreload()
         val api = createRestApi(context)
         val networkMonitor = NetworkMonitor(context)
-        val rtcLatencyApi = RestAPIBuilder(ClientBackend.active.api, CookieJars.persistent(context)).build(
-            RestAPIInterface.RtcLatency::class.java,
-            addVersion = false,
-            clientName = "rtc-latency",
-        )
+        val rtcLatencyApi by lazy {
+            RestAPIBuilder(ClientBackend.active.api, CookieJars.persistent(context)).build(
+                RestAPIInterface.RtcLatency::class.java,
+                addVersion = false,
+                clientName = "rtc-latency",
+            )
+        }
         rtcRegion = StoreRtcRegion(
             dispatcher = dispatcher,
             clock = clock,
@@ -1340,7 +1345,7 @@ class StoreStream private constructor(
             rankRegionsByLatency = { regions, callback ->
                 voiceTransport.storeMediaEngine.getRankedRtcRegions(regions, callback)
             },
-        ).also(StoreRtcRegion::init)
+        )
         voiceTransport = VoiceTransport.install {
             VoiceTransport(
                 context = context,
@@ -1489,23 +1494,6 @@ class StoreStream private constructor(
         }
         installChatStoreWiring()
         readStates.init(context)
-        // These mutate store state, so they belong on the store thread. `App.onCreate` calls
-        // `initialize` from the main thread, and `dispatcher.schedule` preserves FIFO order, so the
-        // relative ordering below is unchanged.
-        dispatcher.schedule {
-            experiments.init(context)
-            guildsNsfw.init(context)
-            channelSpoilerAgree.init(context)
-            maskedLinks.init(context)
-            userConnections.init(context)
-            spotify.init(context)
-            contactSync.init(context)
-            mediaSettings.init()
-            observeCanUseVad()
-            analytics.init(context)
-            notifications.restore()
-            applicationInteractions.init(context)
-        }
         // Order is load-bearing. `DiscordParser` builds its rule set once and the unicode-emoji
         // rule captures the catalog pattern at that moment, so `setEmojiDataProvider` must run
         // before anything parses a message. It no longer reads the catalog itself, so it does not
@@ -1521,7 +1509,6 @@ class StoreStream private constructor(
             },
         )
         Rules.setEmojiDataProvider(emoji)
-        stickers.init()
         authentication.observeFingerprint().subscribe(
             { fingerprint -> dispatcher.schedule {
                 experiments.handleFingerprint(fingerprint)
@@ -1733,6 +1720,12 @@ class StoreStream private constructor(
         }
         BootLog.record(BootLogEvent.CACHE_RESTORE_STARTED)
         dispatcher.schedule {
+            StartupMetrics.restoreStep("experiments.init") {
+                experiments.init(context)
+                guildsNsfw.init(context)
+                channelSpoilerAgree.init(context)
+                maskedLinks.init(context)
+            }
             StartupMetrics.restoreStep("users.restore") { users.restore() }
             StartupMetrics.restoreStep("userRelationships.init") { userRelationships.init() }
             StartupMetrics.restoreStep("guilds.restore") { guilds.restore() }
@@ -1753,9 +1746,8 @@ class StoreStream private constructor(
                 )
             }
             StartupMetrics.restoreStep("userSettingsProto.init") { userSettings.handleUserSettingsProto(userSettingsProto.init()) }
-            StartupMetrics.restoreStep("frecencyProto.init") { handleFrecencyProtoInternal(frecencyProto.init()) }
-            StartupMetrics.restoreStep("unreadSettingNotice.restore") { unreadSettingNotice.restore() }
             StartupMetrics.restoreStep("messagesMostRecent.restore") { messagesMostRecent.restore() }
+            StartupMetrics.restoreStep("messageAck.restore") { messageAck.restore() }
             StartupMetrics.restoreStep("messages.restore") { messages.restore() }
             // Cached history renders before any load, so its authors must resolve too (profiles, mentions).
             StartupMetrics.restoreStep("users.handleMessagesLoaded") { users.handleMessagesLoaded(messages.holder.getAll().values.flatten()) }
@@ -1767,6 +1759,34 @@ class StoreStream private constructor(
             BootLog.record(BootLogEvent.CACHE_RESTORE_FINISHED)
             BootLog.record(BootLogEvent.RUNTIME_READY)
         }
+        // Secondary stores that are not needed to paint the first screen run once the initial
+        // channel selection has resolved (or after a short fallback for logged-out boots), so their
+        // disk I/O and protobuf parsing never sit ahead of `onSelectedChannelResolved` on the store
+        // thread.
+        Observable.merge(
+            channelsSelected.observeInitializedForAuthedUser().filter { it },
+            Observable.timer(400L, TimeUnit.MILLISECONDS, Schedulers.io()),
+        )
+            .take(1)
+            .observeOn(Schedulers.io())
+            .subscribe({
+                frecencyProto.preloadNow()
+                dispatcher.schedule {
+                    handleFrecencyProtoInternal(frecencyProto.init(), persist = false)
+                    stickers.init()
+                    unreadSettingNotice.restore()
+                    rtcRegion.init()
+                    voiceTransport.storeMediaEngine.init()
+                    userConnections.init(context)
+                    spotify.init(context)
+                    contactSync.init(context)
+                    mediaSettings.init()
+                    observeCanUseVad()
+                    analytics.init(context)
+                    notifications.restore()
+                    applicationInteractions.init(context)
+                }
+            }, {})
     }
 
     private fun initForTesting() {
@@ -1804,6 +1824,7 @@ class StoreStream private constructor(
             clientDataState.init()
             userSettings.handleUserSettingsProto(userSettingsProto.init())
             frecencyProto.init()
+            messageAck.restore()
             messages.restore()
             // Cached history renders before any load, so its authors must resolve too (profiles, mentions).
             users.handleMessagesLoaded(messages.holder.getAll().values.flatten())
@@ -2077,10 +2098,10 @@ class StoreStream private constructor(
     }
 
     @StoreThread
-    private fun handleFrecencyProtoInternal(settings: FrecencyUserSettings) {
+    private fun handleFrecencyProtoInternal(settings: FrecencyUserSettings, persist: Boolean = true) {
         mediaFavorites.handleFrecencySettings(settings)
-        stickers.handleFrecencySettings(settings)
-        frecency.handleFrecencySettings(settings)
+        stickers.handleFrecencySettings(settings, persist = persist)
+        frecency.handleFrecencySettings(settings, persist = persist)
     }
 
     @StoreThread

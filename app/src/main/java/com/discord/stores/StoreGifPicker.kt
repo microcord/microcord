@@ -28,13 +28,14 @@ class StoreGifPicker(
     private val observationDeck: ObservationDeck,
     private val mediaFavorites: StoreMediaFavorites,
     private val frecencyCache: Persister<ExpressionFrecencyTracker> =
-        Persister(GIF_FRECENCY_CACHE_KEY, ExpressionFrecencyTracker()),
+        Persister(GIF_FRECENCY_CACHE_KEY, ExpressionFrecencyTracker(), preload = false),
     private val gifHistoryCache: Persister<Map<String, ModelGif>> =
-        Persister(GIF_HISTORY_CACHE_KEY, emptyMap()),
+        Persister(GIF_HISTORY_CACHE_KEY, emptyMap(), preload = false),
 ) : StoreV2(), GifPickerStore {
-    private var frecency = frecencyCache.get()
-    private val gifHistory = gifHistoryCache.get().toMutableMap()
-    private var frequentlyUsedGifsSnapshot: List<ModelGif> = buildFrequentlyUsedGifs()
+    @Volatile private var restored = false
+    private var frecency = ExpressionFrecencyTracker()
+    private val gifHistory = HashMap<String, ModelGif>()
+    private var frequentlyUsedGifsSnapshot: List<ModelGif> = emptyList()
     private val gifCategories = ArrayList<ModelGifCategory>()
     private var gifCategoriesSnapshot: List<ModelGifCategory> = emptyList()
     private val gifSearchHistory = CacheHistory<String, List<ModelGif>>()
@@ -106,10 +107,13 @@ class StoreGifPicker(
     override fun observeFavoriteGifs(): Observable<List<ModelGif>> =
         mediaFavorites.observeFavoriteGifs().map { favorites -> favorites.map { it.toModelGif() } }
 
-    override fun observeFrequentlyUsedGifs(): Observable<List<ModelGif>> =
-        observationDeck.connectRx(this) { frequentlyUsedGifsSnapshot }.distinctUntilChanged()
+    override fun observeFrequentlyUsedGifs(): Observable<List<ModelGif>> {
+        dispatcher.schedule { ensureRestored() }
+        return observationDeck.connectRx(this) { frequentlyUsedGifsSnapshot }.distinctUntilChanged()
+    }
 
     override fun onGifUsed(gif: ModelGif) = dispatcher.schedule {
+        ensureRestored()
         val key = StoreMediaFavorites.canonicalGifKey(gif.tenorGifUrl)
         frecency.track(key)
         gifHistory[key] = gif.copy(tenorGifUrl = key)
@@ -295,6 +299,17 @@ class StoreGifPicker(
     }
 
     @StoreThread
+    private fun ensureRestored() {
+        if (restored) return
+        restored = true
+        frecency = frecencyCache.get()
+        gifHistory.clear()
+        gifHistory.putAll(gifHistoryCache.get())
+        frequentlyUsedGifsSnapshot = buildFrequentlyUsedGifs()
+        markChanged()
+    }
+
+    @StoreThread
     override fun snapshotData() {
         super.snapshotData()
         gifCategoriesSnapshot = ArrayList(gifCategories)
@@ -302,13 +317,16 @@ class StoreGifPicker(
         suggestedSearchTermsSnapshot = HashMap(gifSuggestedSearchTermsHistory)
         gifTrendingSearchTermsSnapshot = ArrayList(gifTrendingSearchTerms)
         trendingCategoryGifsSnapshot = ArrayList(trendingCategoryGifs)
-        frequentlyUsedGifsSnapshot = buildFrequentlyUsedGifs()
-        frecencyCache.set(frecency, persist = true)
-        gifHistoryCache.set(HashMap(gifHistory), persist = true)
+        if (restored) {
+            frequentlyUsedGifsSnapshot = buildFrequentlyUsedGifs()
+            frecencyCache.set(frecency, persist = true)
+            gifHistoryCache.set(HashMap(gifHistory), persist = true)
+        }
     }
 
     @StoreThread
     fun handlePreLogout() {
+        restored = true
         frecencyCache.clear(persist = true)
         gifHistoryCache.clear(persist = true)
         frecency = ExpressionFrecencyTracker()

@@ -42,10 +42,11 @@ class StoreStickers(
     private val frecencyCache: Persister<MediaFrecencyTracker> = Persister(
         STICKER_FRECENCY_CACHE_KEY,
         MediaFrecencyTracker(MAX_FREQUENTLY_USED_STICKERS, STICKER_MIN_SCORE_THRESHOLD),
+        preload = false,
     ),
 ) : StoreV2(), StickerStore {
 
-    private val frecency: MediaFrecencyTracker = frecencyCache.get()
+    private val frecency: MediaFrecencyTracker by lazy { frecencyCache.get() }
 
     /** Sticker frecency is the account's, but is only serialised when a write is already going out. */
     val beforeSend = object : UserSettingsProtoWriter.BeforeSend<FrecencyUserSettings.Builder>() {
@@ -59,9 +60,9 @@ class StoreStickers(
     }
 
     @StoreThread
-    fun handleFrecencySettings(settings: FrecencyUserSettings) {
+    fun handleFrecencySettings(settings: FrecencyUserSettings, persist: Boolean = true) {
         frecency.restore(settings.stickerFrecency.stickersMap.mapKeys { it.key.toString() }.mapValues { it.value.toEntry() })
-        frecencyCache.set(frecency, persist = true)
+        frecencyCache.set(frecency, persist = persist)
     }
 
     private var stickerPacks: Map<Long, StickerPackState> = emptyMap()

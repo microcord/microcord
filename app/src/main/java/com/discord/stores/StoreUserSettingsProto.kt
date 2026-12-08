@@ -12,6 +12,8 @@ import com.google.protobuf.Message
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import rx.Observable
+import rx.schedulers.Schedulers
+import java.util.concurrent.FutureTask
 
 /**
  * One of the account's settings protos, replacing the legacy `user_settings` object.
@@ -27,7 +29,7 @@ class StoreUserSettingsProto<T : Message>(
     cacheKey: String,
     private val lazy: Boolean = false,
     private val observationDeck: ObservationDeck = ObservationDeckProvider.get(),
-    private val cache: Persister<String> = Persister(cacheKey, ""),
+    private val cache: Persister<String> = Persister(cacheKey, "", preload = !lazy),
     private val api: () -> RestAPIInterface? = RestAPI::apiOrNull,
 ) : StoreV2() {
 
@@ -35,10 +37,36 @@ class StoreUserSettingsProto<T : Message>(
     private var settingsSnapshot: T = settings
     private var loaded = false
     private var loading = false
+    private var cacheDirty = false
+    @Volatile private var preloaded: FutureTask<T?>? = null
+
+    /**
+     * Decodes the cached Base64 protobuf off the store thread so [init] does not pay first-use
+     * protobuf initialization and parsing latency on the critical path to the first frame.
+     */
+    fun startPreload() {
+        if (lazy || preloaded != null) return
+        val task = FutureTask<T?> { decode(cache.get()) }
+        preloaded = task
+        Schedulers.io().createWorker().schedule { task.run() }
+    }
+
+    /** Synchronously decodes the cache on the caller's background thread for a subsequent [init]. */
+    fun preloadNow() {
+        if (preloaded != null) return
+        val task = FutureTask<T?> { decode(cache.get()) }
+        preloaded = task
+        task.run()
+    }
 
     @StoreThread
     fun init(): T {
-        decode(cache.get())?.let { settings = it }
+        val pending = preloaded
+        preloaded = null
+        if (!loaded) {
+            val restored = if (pending != null) runCatching { pending.get() }.getOrNull() else decode(cache.get())
+            restored?.let { settings = it }
+        }
         markChanged()
         return settings
     }
@@ -62,6 +90,7 @@ class StoreUserSettingsProto<T : Message>(
             decode(it)?.let { decoded ->
                 settings = decoded
                 loaded = true
+                cacheDirty = true
                 markChanged()
             }
         }
@@ -81,6 +110,7 @@ class StoreUserSettingsProto<T : Message>(
                         loaded = true
                         decode(response.settings)?.let {
                             settings = it
+                            cacheDirty = true
                             markChanged()
                         }
                     }
@@ -94,6 +124,7 @@ class StoreUserSettingsProto<T : Message>(
         if (update.settings.type != type) return settings
         val incoming = decode(update.settings.proto) ?: return settings
         settings = if (update.partial) mergeTopLevel(settings, incoming) else incoming.also { loaded = true }
+        cacheDirty = true
         markChanged()
         return settings
     }
@@ -101,6 +132,7 @@ class StoreUserSettingsProto<T : Message>(
     @StoreThread
     fun handleLocalUpdate(partial: T) {
         settings = mergeTopLevel(settings, partial)
+        cacheDirty = true
         markChanged()
     }
 
@@ -109,6 +141,8 @@ class StoreUserSettingsProto<T : Message>(
         settings = empty
         loaded = false
         loading = false
+        cacheDirty = false
+        preloaded = null
         cache.clear(persist = true)
         markChanged()
     }
@@ -116,7 +150,10 @@ class StoreUserSettingsProto<T : Message>(
     override fun snapshotData() {
         super.snapshotData()
         settingsSnapshot = settings
-        cache.set(settings.toByteArray().toByteString().base64())
+        if (cacheDirty) {
+            cacheDirty = false
+            cache.set(settings.toByteArray().toByteString().base64())
+        }
     }
 
     /**

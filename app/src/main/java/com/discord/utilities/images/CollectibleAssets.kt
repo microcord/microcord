@@ -15,18 +15,24 @@ import okhttp3.OkHttpClient
 object CollectibleAssets {
 
     @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
     private var installed: OkHttpClient? = null
 
     fun init(context: Context) {
-        val cache = runCatching {
-            Cache(File(context.cacheDir, "collectible-assets"), CACHE_BYTES)
-        }.getOrNull()
-        installed = OkHttpClient.Builder().apply { cache?.let(::cache) }.build()
+        appContext = context.applicationContext
     }
 
     val client: OkHttpClient
         get() = installed ?: synchronized(this) {
-            installed ?: OkHttpClient().also { installed = it }
+            installed ?: OkHttpClient.Builder().apply {
+                appContext?.let { context ->
+                    runCatching { Cache(File(context.cacheDir, "collectible-assets"), CACHE_BYTES) }
+                        .getOrNull()
+                        ?.let(::cache)
+                }
+            }.build().also { installed = it }
         }
 
     private const val CACHE_BYTES = 64L * 1024 * 1024

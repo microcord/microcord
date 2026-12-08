@@ -143,7 +143,6 @@ class VoiceTransport(
     private var released = false
 
     init {
-        storeMediaEngine.init()
         audioOutput.start()
 
         // The engine is the only consumer of these settings, so the subscription lives here rather

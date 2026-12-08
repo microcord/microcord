@@ -42,9 +42,9 @@ class StoreFrecency(
     fun getSortedChannelIds(): Collection<Long> = channels.getSortedKeys()
 
     @StoreThread
-    fun handleFrecencySettings(settings: FrecencyUserSettings) {
+    fun handleFrecencySettings(settings: FrecencyUserSettings, persist: Boolean = true) {
         channels.restore(settings.guildAndChannelFrecency.guildAndChannelsMap.mapValues { it.value.toEntry() })
-        applicationCommands()?.handleFrecencySettings(settings)
+        applicationCommands()?.handleFrecencySettings(settings, persist)
         markChanged()
     }
 

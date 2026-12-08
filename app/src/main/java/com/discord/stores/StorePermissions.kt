@@ -50,6 +50,7 @@ class StorePermissions(
     private var permissionsForGuildsSnapshot: Map<Long, Long> = emptyMap()
     private var permissionsForChannelsSnapshot: Map<Long, Map<Long, Long>> = emptyMap()
     private var permissionsForChannelsFlattenedSnapshot: Map<Long, Long> = emptyMap()
+    private var restoringFromCache = false
 
     private val meId: Long
         get() = storeUser.getMeInternal().id
@@ -58,6 +59,7 @@ class StorePermissions(
 
     fun init() {
         restoreFromCache()
+        restoringFromCache = true
         markChanged()
     }
 
@@ -276,13 +278,19 @@ class StorePermissions(
 
     @StoreThread
     override fun snapshotData() {
-        permissionsForGuildsSnapshot = HashMap(permissionsForGuilds)
-        permissionsForChannelsSnapshot = permissionsForChannels.mapValues { HashMap(it.value) }
+        val shouldPersist = !restoringFromCache
+        restoringFromCache = false
+        val guildsCopy = CachedLongLongMap((permissionsForGuilds.size * 4) / 3 + 2).apply { putAll(permissionsForGuilds) }
+        val channelsCopy = CachedNestedLongMap((permissionsForChannels.size * 4) / 3 + 2).apply {
+            permissionsForChannels.forEach { (guildId, channelPerms) -> put(guildId, HashMap(channelPerms)) }
+        }
+        permissionsForGuildsSnapshot = guildsCopy
+        permissionsForChannelsSnapshot = channelsCopy
         val flattened = HashMap<Long, Long>(permissionsForChannels.values.sumOf { it.size })
         permissionsForChannels.values.forEach(flattened::putAll)
         permissionsForChannelsFlattenedSnapshot = flattened
-        permissionsForGuildsCache.set(permissionsForGuildsSnapshot, persist = true)
-        permissionsForChannelsCache.set(permissionsForChannelsSnapshot, persist = true)
+        permissionsForGuildsCache.set(guildsCopy, persist = shouldPersist)
+        permissionsForChannelsCache.set(channelsCopy, persist = shouldPersist)
     }
 
     companion object {

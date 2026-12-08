@@ -102,9 +102,12 @@ object NotificationClient {
     }
 
     fun init(application: Application) {
-        applicationContext = application.applicationContext
-        if (isOsLevelNotificationEnabled()) renderer.initNotificationChannels(application)
-        requestRegistrationId()
+        val app = application.applicationContext
+        applicationContext = app
+        rx.schedulers.Schedulers.io().createWorker().schedule {
+            if (isOsLevelNotificationEnabled()) renderer.initNotificationChannels(app)
+            requestRegistrationId()
+        }
     }
 
     /**

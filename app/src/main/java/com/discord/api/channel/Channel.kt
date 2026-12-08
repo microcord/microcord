@@ -82,8 +82,10 @@ data class Channel(
     }
 }
 
+@CachedFormat
 data class ChannelRecipientNick(val id: Long, val nick: String)
 
+@CachedFormat
 data class ForumTag(
     val id: ForumTagId,
     val name: String,

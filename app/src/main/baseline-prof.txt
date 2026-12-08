@@ -8,6 +8,9 @@ HSPLcom/discord/utilities/persister/**->**(**)**
 HSPLcom/google/gson/**->**(**)**
 HSPLcom/discord/stores/StoreEmoji**->**(**)**
 HSPLcom/discord/stores/StoreChannels**->**(**)**
+HSPLcom/discord/stores/StoreGuilds**->**(**)**
+HSPLcom/discord/stores/StoreMessages**->**(**)**
+HSPLcom/discord/stores/StoreMessageAck**->**(**)**
 HSPLcom/discord/stores/StoreReadStates**->**(**)**
 HSPLcom/discord/stores/updates/ObservationDeck**->**(**)**
 HSPLcom/discord/utilities/permissions/PermissionUtils**->**(**)**
@@ -24,7 +27,12 @@ HSPLcom/discord/api/channel/**->**(**)**
 HSPLcom/discord/api/permission/PermissionOverwrite**->**(**)**
 HSPLcom/discord/api/utcdatetime/**->**(**)**
 HSPLcom/discord/api/role/**->**(**)**
+HSPLcom/discord/api/thread/**->**(**)**
+HSPLcom/discord/api/user/**->**(**)**
 HSPLcom/discord/api/emoji/GuildEmoji**->**(**)**
 HSPLcom/discord/api/sticker/Sticker**->**(**)**
 HSPLcom/discord/models/guild/Guild**->**(**)**
-HSPLcom/discord/api/guild/GuildMaxVideoChannelUsers**->**(**)**
+HSPLcom/discord/api/guild/**->**(**)**
+HSPLcom/discord/models/domain/ModelNotificationSettings**->**(**)**
+HSPLcom/discord/models/domain/ModelMuteConfig**->**(**)**
+HSPLcom/discord/nullserializable/**->**(**)**

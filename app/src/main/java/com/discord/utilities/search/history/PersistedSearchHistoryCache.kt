@@ -24,7 +24,7 @@ class PersistedSearchHistoryCache : SearchHistoryCache {
     )
 
     private val backingCache =
-        Persister<LinkedList<TargetHistory>>(PERSISTENCE_KEY, LinkedList())
+        Persister<LinkedList<TargetHistory>>(PERSISTENCE_KEY, LinkedList(), preload = false)
 
     override fun getHistory(searchTarget: SearchTarget): Observable<Collection<List<QueryNode>>> =
         backingCache.getObservable().map { it.historyFor(searchTarget) }

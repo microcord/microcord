@@ -213,9 +213,18 @@ class StoreUserSettings(
             putBoolean(KEY_INLINE_EMBED_MEDIA, UserSettings.inlineEmbedMedia.get(settings))
             putBoolean(KEY_INLINE_ATTACHMENT_MEDIA, UserSettings.inlineAttachmentMedia.get(settings))
             setIsRenderEmbedsLocal(UserSettings.renderEmbeds.get(settings))
-            allowAnimatedEmojisPublisher.set(UserSettings.animateEmoji.get(settings), persist = true)
-            stickerAnimationSettingsPublisher.set(UserSettings.animateStickers.get(settings), persist = true)
-            autoPlayGifsPublisher.set(UserSettings.gifAutoPlay.get(settings), persist = true)
+            val animateEmoji = UserSettings.animateEmoji.get(settings)
+            if (allowAnimatedEmojisPublisher.get() != animateEmoji) {
+                allowAnimatedEmojisPublisher.set(animateEmoji, persist = true)
+            }
+            val animateStickers = UserSettings.animateStickers.get(settings)
+            if (stickerAnimationSettingsPublisher.get() != animateStickers) {
+                stickerAnimationSettingsPublisher.set(animateStickers, persist = true)
+            }
+            val gifAutoPlay = UserSettings.gifAutoPlay.get(settings)
+            if (autoPlayGifsPublisher.get() != gifAutoPlay) {
+                autoPlayGifsPublisher.set(gifAutoPlay, persist = true)
+            }
         }
         guildFoldersPublisher.set(ArrayList(UserSettings.guildFolders.get(settings)))
         restrictedGuildIdsPublisher.set(ArrayList(UserSettings.restrictedGuildIds.get(settings)))

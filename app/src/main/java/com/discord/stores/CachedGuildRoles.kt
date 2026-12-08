@@ -20,7 +20,7 @@ class CachedGuildRoles(capacity: Int = 16) : HashMap<Long, Map<Long, GuildRole>>
             CacheHeader.write(output, MAGIC, GuildRoleCacheFormat.LAYOUT_HASH)
             output.writeVarInt(map.size, true)
             map.forEach { (guildId, roles) ->
-                output.writeVarLong(guildId, true)
+                output.writeLong(guildId)
                 output.writeVarInt(roles.size, true)
                 roles.values.forEach { GuildRoleCacheFormat.write(kryo, output, it) }
             }
@@ -31,7 +31,7 @@ class CachedGuildRoles(capacity: Int = 16) : HashMap<Long, Map<Long, GuildRole>>
             val guilds = input.readVarInt(true)
             return CachedGuildRoles(guilds * 2).apply {
                 repeat(guilds) {
-                    val guildId = input.readVarLong(true)
+                    val guildId = input.readLong()
                     val count = input.readVarInt(true)
                     put(guildId, HashMap<Long, GuildRole>(count * 2).apply {
                         repeat(count) { GuildRoleCacheFormat.read(kryo, input).let { put(it.id, it) } }
@@ -43,6 +43,6 @@ class CachedGuildRoles(capacity: Int = 16) : HashMap<Long, Map<Long, GuildRole>>
 
     internal companion object {
         /** "ROL" and the header revision. */
-        const val MAGIC = 0x524F4C03
+        const val MAGIC = 0x524F4C04
     }
 }

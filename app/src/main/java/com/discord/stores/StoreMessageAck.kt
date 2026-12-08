@@ -132,8 +132,33 @@ class StoreMessageAck @JvmOverloads constructor(
     }
 
     private val acksPersister = Persister<Map<Long, Ack>>(ACKS_CACHE_KEY, HashMap())
-    private var acksSnapshot: Map<Long, Ack> = acksPersister.get()
-    private val acks: MutableMap<Long, Ack> = HashMap(acksSnapshot)
+    @Volatile private var acksSnapshot: Map<Long, Ack> = emptyMap()
+    private val acks: MutableMap<Long, Ack> = HashMap()
+    private var restored = false
+    private var restoringFromCache = false
+    private var needsCacheUpgrade = false
+    /** INITIAL_GUILD lands before READY, when channel and thread stores are still incomplete. */
+    private var readyReceived = false
+
+    @StoreThread
+    fun restore() {
+        if (restored) return
+        restored = true
+        val cached = acksPersister.get()
+        acks.clear()
+        acks.putAll(cached)
+        acksSnapshot = HashMap(acks)
+        restoringFromCache = true
+        needsCacheUpgrade = cached !is CachedMessageAcks && cached.isNotEmpty()
+        markChanged()
+    }
+
+    @StoreThread
+    private fun ensureRestored() {
+        if (restored) return
+        restored = true
+        acks.putAll(acksPersister.get())
+    }
 
     private var threadSyncSubscription: Subscription? = null
 
@@ -291,7 +316,14 @@ class StoreMessageAck @JvmOverloads constructor(
     @StoreThread
     fun handleConnectionOpen(payload: ModelPayload) {
         val readState = requireNotNull(payload.readState)
-        if (!readState.isPartial) acks.clear()
+        if (!readState.isPartial) {
+            restored = true
+            acks.clear()
+        } else {
+            ensureRestored()
+        }
+        restoringFromCache = false
+        readyReceived = true
 
         // Guild-event and onboarding read states key on the guild id, so they would otherwise be
         // filed as acks for channels that do not exist.
@@ -410,10 +442,12 @@ class StoreMessageAck @JvmOverloads constructor(
      * and the request is still reported as unseen.
      */
     fun ackPins(channelId: Long) = dispatcher.schedule {
+        ensureRestored()
         val seenUpTo = lastPinTimestamps[channelId] ?: return@schedule
         val ack = acks[channelId] ?: return@schedule
         if (ack.ackPinTimestampMs >= seenUpTo) return@schedule
         acks[channelId] = ack.copy(ackPinTimestampMs = seenUpTo)
+        restoringFromCache = false
         markChanged()
         pinAckRequest(channelId)
     }
@@ -428,10 +462,21 @@ class StoreMessageAck @JvmOverloads constructor(
     @StoreThread
     @JvmOverloads
     fun handleChannelSelected(channelId: Long = 0L) {
+        if (!restored && channelId <= 0L) return
+        ensureRestored()
+        var unlockedAny = false
         acks.keys.toList().forEach { id ->
-            acks[id]?.let { acks[id] = it.copy(isLockedAck = false) }
+            acks[id]?.let { ack ->
+                if (ack.isLockedAck) {
+                    acks[id] = ack.copy(isLockedAck = false)
+                    unlockedAny = true
+                }
+            }
         }
-        markChanged()
+        if (unlockedAny) {
+            restoringFromCache = false
+            markChanged()
+        }
         if (channelId > 0L) recordLastViewed(channelId)
     }
 
@@ -453,6 +498,7 @@ class StoreMessageAck @JvmOverloads constructor(
         if (MessageUtils.isNewer(ack.messageId, mostRecentMessageId)) return
 
         acks[channelId] = ack.copy(lastViewed = today)
+        restoringFromCache = false
         markChanged()
         ackRequest(
             AckRequest(
@@ -475,6 +521,10 @@ class StoreMessageAck @JvmOverloads constructor(
     /** Target account isolation: global Persister reset does not clear this live map. */
     @StoreThread
     fun clearForAccountIsolation() {
+        restored = true
+        restoringFromCache = false
+        needsCacheUpgrade = false
+        readyReceived = false
         acks.clear()
         acksSnapshot = emptyMap()
         acksPersister.clear(persist = true)
@@ -483,10 +533,17 @@ class StoreMessageAck @JvmOverloads constructor(
 
     @StoreThread
     override fun snapshotData() {
-        val snapshot = HashMap(acks)
+        if (!restored) {
+            lastPinTimestampsSnapshot = HashMap(lastPinTimestamps)
+            return
+        }
+        val skipPersist = restoringFromCache && !needsCacheUpgrade
+        restoringFromCache = false
+        needsCacheUpgrade = false
+        val snapshot = CachedMessageAcks((acks.size * 4) / 3 + 2).apply { putAll(acks) }
         acksSnapshot = snapshot
         lastPinTimestampsSnapshot = HashMap(lastPinTimestamps)
-        acksPersister.set(snapshot)
+        if (!skipPersist) acksPersister.set(snapshot)
     }
 
     private fun internalAck(channelId: Long, isLockedAck: Boolean, clearLock: Boolean) =
@@ -660,6 +717,7 @@ class StoreMessageAck @JvmOverloads constructor(
      */
     @StoreThread
     private fun updateAcks(channelId: Long, ackNewer: Ack) {
+        ensureRestored()
         if (threadAckState(channelId).isThreadAndUnableToAck()) return
         val existing = acks[channelId]
         val changed = existing == null ||
@@ -667,6 +725,7 @@ class StoreMessageAck @JvmOverloads constructor(
             (ackNewer.isLockedAck && !existing.isLockedAck)
         if (changed) {
             acks[channelId] = ackNewer
+            restoringFromCache = false
             markChanged()
         }
     }
@@ -681,7 +740,8 @@ class StoreMessageAck @JvmOverloads constructor(
      */
     @StoreThread
     private fun pruneAcks() {
-        if (storeGuilds.getUnavailableGuildsInternal().isNotEmpty()) return
+        ensureRestored()
+        if (!readyReceived || storeGuilds.getUnavailableGuildsInternal().isNotEmpty()) return
         val activeJoinedThreads = storeThreadsActiveJoined.getActiveJoinedThreadsInternal()
         val activeForumThreads = storeThreadsActive.getAllForumThreadsByIdInternal()
         val cutoffId = SnowflakeUtils.fromTimestamp(clock.currentTimeMillis() - OLD_ACK_CUTOFF_MS)
@@ -699,6 +759,7 @@ class StoreMessageAck @JvmOverloads constructor(
                 continue
             }
             iterator.remove()
+            restoringFromCache = false
             markChanged()
         }
     }
@@ -720,6 +781,7 @@ class StoreMessageAck @JvmOverloads constructor(
      */
     @StoreThread
     private fun seedThreadAcks(threadIds: Set<Long>) {
+        ensureRestored()
         val joined = storeThreadsActiveJoined.getActiveJoinedThreadsInternal()
         val forum = storeThreadsActive.getAllForumThreadsByIdInternal()
         val guildJoinedAt = storeGuilds.getGuildsJoinedAtInternal()
@@ -734,6 +796,7 @@ class StoreMessageAck @JvmOverloads constructor(
                 ?: TimeUtils.parseSnowflake(channel.id)
             val ackTimestamp = maxOf(guildTimestamp, channelTimestamp)
             acks[threadId] = Ack((ackTimestamp - SnowflakeUtils.DISCORD_EPOCH) shl 22, false, false)
+            restoringFromCache = false
             markChanged()
         }
     }

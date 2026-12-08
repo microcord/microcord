@@ -130,8 +130,9 @@ class StoreGuilds(
 
     override fun snapshotData() {
         if (GuildsUpdate in updateSources) {
-            guildsJoinedAtSnapshot = HashMap(guildsJoinedAt)
-            guildsJoinedAtCache.set(guildsJoinedAtSnapshot)
+            val joinedAt = CachedLongLongMap((guildsJoinedAt.size * 4) / 3 + 2).apply { putAll(guildsJoinedAt) }
+            guildsJoinedAtSnapshot = joinedAt
+            guildsJoinedAtCache.set(joinedAt)
             guildsSnapshot = HashMap(guilds)
             // Lurked guilds are excluded from persistence only; the live map still holds them.
             val lurking = getLurkingGuildIds()

@@ -32,8 +32,9 @@ class StorePhone(
 
     private var defaultCountryCode: PhoneCountryCode = PhoneCountryCode.DEFAULT_COUNTRY_CODE
     private var selectedCountryCode: PhoneCountryCode = PhoneCountryCode.MISSING_COUNTRY_CODE
+    private var pendingDefaultAlpha2: String? = null
     private val selectedCountryCodeCache =
-        Persister(CACHE_KEY_SELECTED_COUNTRY_CODE, PhoneCountryCode.MISSING_COUNTRY_CODE, deviceScoped = true)
+        Persister(CACHE_KEY_SELECTED_COUNTRY_CODE, PhoneCountryCode.MISSING_COUNTRY_CODE, preload = false, deviceScoped = true)
 
     fun getCountryCode(): PhoneCountryCode =
         if (selectedCountryCode == PhoneCountryCode.MISSING_COUNTRY_CODE) {
@@ -52,10 +53,19 @@ class StorePhone(
 
     override fun init(context: Context) {
         super.init(context)
-        dispatcher.schedule {
-            countryCodes = loadCountryCodesFromDisk(context)
-            selectedCountryCode = selectedCountryCodeCache.get()
-            markChanged()
+        val appContext = context.applicationContext
+        rx.schedulers.Schedulers.io().createWorker().schedule {
+            val loadedCodes = runCatching { loadCountryCodesFromDisk(appContext) }.getOrDefault(emptyList())
+            val savedCode = selectedCountryCodeCache.get()
+            dispatcher.schedule {
+                countryCodes = loadedCodes
+                selectedCountryCode = savedCode
+                pendingDefaultAlpha2?.let { alpha2 ->
+                    pendingDefaultAlpha2 = null
+                    loadedCodes.firstOrNull { it.alpha2 == alpha2 }?.let { defaultCountryCode = it }
+                }
+                markChanged()
+            }
         }
     }
 
@@ -64,9 +74,12 @@ class StorePhone(
     }
 
     fun updateDefaultCountryCode(alpha2: String) = dispatcher.schedule {
-        countryCodes.firstOrNull { it.alpha2 == alpha2 }?.let {
-            defaultCountryCode = it
+        val match = countryCodes.firstOrNull { it.alpha2 == alpha2 }
+        if (match != null) {
+            defaultCountryCode = match
             markChanged()
+        } else if (countryCodes.isEmpty()) {
+            pendingDefaultAlpha2 = alpha2
         }
     }
 

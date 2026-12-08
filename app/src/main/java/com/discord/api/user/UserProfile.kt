@@ -6,9 +6,11 @@ import com.discord.utilities.icon.IconUtils
 import com.discord.api.application.ProfileApplication
 import com.discord.api.connectedaccounts.ConnectedAccount
 import com.discord.api.guildmember.GuildMember
+import com.discord.utilities.persister.CachedFormat
 import com.google.gson.annotations.SerializedName
 import java.io.Serializable
 
+@CachedFormat
 data class AvatarDecorationData(
     val asset: String,
     val skuId: Long,

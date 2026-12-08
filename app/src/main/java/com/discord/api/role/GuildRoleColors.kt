@@ -1,5 +1,6 @@
 package com.discord.api.role
 
+import com.discord.utilities.persister.CachedFormat
 import java.io.Serializable
 
 /**
@@ -7,6 +8,7 @@ import java.io.Serializable
  * set, and the "holographic" style when [tertiaryColor] is too. [GuildRole.color] still carries
  * the primary colour for clients that ignore this.
  */
+@CachedFormat
 data class GuildRoleColors(
     val primaryColor: Int,
     val secondaryColor: Int?,

@@ -11,7 +11,9 @@ import com.esotericsoftware.kryo.io.Output
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
+import java.util.concurrent.PriorityBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import org.objenesis.strategy.StdInstantiatorStrategy
 import rx.Observable
 import rx.Subscription
@@ -29,6 +31,7 @@ class Persister<T : Any>(
     private val defaultValue: T,
     preload: Boolean = true,
     private val deviceScoped: Boolean = false,
+    private val preloadWeight: Int = 1,
 ) {
     private var value: T = defaultValue
     private var valueDirty = false
@@ -115,15 +118,16 @@ class Persister<T : Any>(
         val file = File(filesDir, key)
         val backup = File(filesDir, "$key.bak")
         restoreBackup(file, backup)
-        if (!file.exists() || file.length() >= filesDir.usableSpace) return value
+        val fileLength = file.length()
+        if (!file.exists() || fileLength >= filesDir.usableSpace) return value
 
         val decodeStarted = SystemClock.elapsedRealtimeNanos()
         return try {
-            val decoded = Input(file.inputStream()).use { input ->
+            val decoded = (if (fileLength in 4..MAX_IN_MEMORY_READ_BYTES) Input(file.readBytes()) else Input(file.inputStream())).use { input ->
                 if (input.readInt() != CACHE_MAGIC) null
                 else requireNotNull(kryo.get()).readClassAndObject(input)
             }
-            StartupMetrics.recordDecode(key, decodeStarted, file.length())
+            StartupMetrics.recordDecode(key, decodeStarted, fileLength)
             if (decoded != null) {
                 @Suppress("UNCHECKED_CAST")
                 decoded as T
@@ -147,21 +151,37 @@ class Persister<T : Any>(
     private class Preloader {
         private val active = java.util.concurrent.atomic.AtomicInteger()
         private val state = BehaviorSubject.create(true)
-        // ponytail: two readers overlap Kryo CPU work without turning startup into an I/O stampede.
-        private val executor = Executors.newFixedThreadPool(2) { runnable ->
+        // Two readers overlap Kryo CPU work without triggering contention/GC stalls with UI & Gateway.
+        private val threads = 2
+
+        // Largest files first (LPT) so big caches start immediately and never trail behind tiny ones.
+        private class Task(val size: Long, private val action: () -> Unit) : Runnable, Comparable<Task> {
+            override fun compareTo(other: Task): Int = other.size.compareTo(size)
+            override fun run() = action()
+        }
+
+        private val executor = ThreadPoolExecutor(
+            threads,
+            threads,
+            0L,
+            TimeUnit.MILLISECONDS,
+            PriorityBlockingQueue(),
+        ) { runnable ->
             Thread(runnable, "PersisterPreload").apply { isDaemon = true }
         }
-        private val scheduler = Schedulers.from(executor)
 
         fun preload(persister: Persister<*>) {
             active.incrementAndGet()
             state.onNext(false)
-            Observable.fromCallable { persister.get() }
-                .subscribeOn(scheduler)
-                .subscribe(
-                    { finish() },
-                    { finish() },
-                )
+            val priority = File(filesDir, persister.key).length() * persister.preloadWeight.coerceAtLeast(1)
+            executor.execute(Task(priority) {
+                try {
+                    persister.get()
+                } catch (_: Throwable) {
+                } finally {
+                    finish()
+                }
+            })
         }
 
         fun isPreloaded(): Observable<Boolean> = state.distinctUntilChanged()
@@ -175,6 +195,7 @@ class Persister<T : Any>(
 
     companion object {
         private const val CACHE_MAGIC = 0x4D435035
+        private const val MAX_IN_MEMORY_READ_BYTES = 16L * 1024L * 1024L
         private val preferences = CopyOnWriteArrayList<WeakReference<Persister<*>>>()
         private var filesDir = File("")
         private var initialized = false
@@ -210,11 +231,14 @@ class Persister<T : Any>(
             persistenceStrategy: Observable<Boolean> = Observable.never(),
             clock: Clock? = null,
         ) {
+            val sameDirectory = initialized && filesDir == directory
             filesDir = directory
             this.clock = clock
             initialized = true
-            preloader.close()
-            preloader = Preloader()
+            if (!sameDirectory) {
+                preloader.close()
+                preloader = Preloader()
+            }
             persistenceSubscription?.unsubscribe()
             persistenceSubscription = persistenceStrategy
                 .observeOn(Schedulers.io())

@@ -64,7 +64,8 @@ import rx.subjects.BehaviorSubject
  * is not.
  */
 class StoreMessagesHolder @JvmOverloads constructor(
-    private val cache: Persister<Map<Long, List<Message>>> = Persister(STORE_MESSAGES_CACHE_V38, emptyMap()),
+    private val cache: Persister<Map<Long, List<Message>>> =
+        Persister(STORE_MESSAGES_CACHE_V38, emptyMap(), preloadWeight = 8),
     private val clock: Clock = Clock { System.currentTimeMillis() },
     private val persistScheduler: Scheduler = Schedulers.computation(),
 ) {
