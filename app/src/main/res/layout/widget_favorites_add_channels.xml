@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+        <com.discord.views.SearchInputView android:id="@+id/favorites_add_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="12dp" android:layout_marginVertical="12dp" app:siv_hint="@string/search_channels" app:siv_search_content_description="@string/search_channels"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <com.discord.app.AppViewFlipper android:id="@+id/favorites_add_flipper" style="@style/UiKit.ViewGroup.AppViewFlipper.InCoordinatorLayout">
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/favorites_add_recycler" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="88dp" style="@style/UiKit.ViewGroup.RecyclerView"/>
+        <TextView android:text="@string/no_results_found" app:drawableTopCompat="@drawable/asset_no_results_light" style="@style/UiKit.TextView.NoResults"/>
+    </com.discord.app.AppViewFlipper>
+    <com.google.android.material.button.MaterialButton android:id="@+id/favorites_add_button" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="16dp" android:layout_gravity="bottom" android:text="@string/favorites_add_to_favorites" style="@style/UiKit.Material.Button"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

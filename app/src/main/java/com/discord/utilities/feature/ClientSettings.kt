@@ -95,6 +95,8 @@ object ClientSettings {
     val hideBlockedMessages = register(BooleanSetting("feature_hide_blocked_messages"))
     val hideIgnoredMessages = register(BooleanSetting("feature_hide_ignored_messages"))
     val disableTabletMode = register(BooleanSetting("feature_disable_tablet_mode"))
+    /** On by default: the React Native Favorites server; off removes it from this device entirely. */
+    val favoritesServer = register(BooleanSetting("feature_favorites_server", true))
     // Backed up with the account, so each account's restore brings its own proxy.
     val proxyType = register(StringSetting("client_proxy_type"))
     val proxyHost = register(StringSetting("client_proxy_host"))

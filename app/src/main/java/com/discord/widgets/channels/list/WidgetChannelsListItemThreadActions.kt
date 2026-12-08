@@ -17,6 +17,7 @@ import com.discord.api.channel.Channel
 import com.discord.api.channel.isThreadOnlyChannel
 import com.discord.api.channel.getDisplayNameOrDefault
 import com.discord.api.permission.Permission
+import com.discord.app.AppActivity
 import com.discord.app.AppBottomSheet
 import com.discord.app.AppToast
 import com.discord.i18n.i18nFormat
@@ -24,6 +25,7 @@ import com.discord.models.domain.ModelNotificationSettings
 import com.discord.models.guild.Guild
 import com.discord.models.user.MeUser
 import com.discord.restapi.RestAPIParams
+import com.discord.stores.Favorites
 import com.discord.stores.StoreStream
 import com.discord.widgets.channels.settings.ThreadDeleteDialog
 import com.discord.widgets.forums.WidgetForumPostTagsSheet
@@ -113,6 +115,8 @@ class WidgetChannelsListItemThreadActions : AppBottomSheet() {
         binding.channelsListItemThreadActionsTitle.text = channel.getDisplayNameOrDefault(requireContext())
         configureForumPostLabels(model)
         configureForumPostActions(model)
+
+        configureFavorite(channel)
 
         binding.channelsListItemThreadActionsMarkAsRead.setOnClickAndDismissListener {
             StoreStream.getMessageAck().ack(channel.id, isLockedAck = false, clearLock = true)
@@ -210,6 +214,23 @@ class WidgetChannelsListItemThreadActions : AppBottomSheet() {
      * A thread inside a forum is a "post" everywhere in the product, so the same sheet relabels
      * itself rather than there being a near-identical forum copy of it.
      */
+    /** Favorites for a thread: Add outside the Favorites server, a red Remove and a nickname inside it. */
+    private fun configureFavorite(channel: Channel) {
+        val isFavorite = Favorites.get().isFavorite(channel.id)
+        val inFavorites = StoreStream.getGuildSelected().getSelectedGuildId() == Favorites.GUILD_ID
+        val supported = Favorites.isEnabled() && channel.guildId !in StoreStream.getLurking().getLurkingGuildIdsSync()
+        binding.channelsListItemThreadActionsFavorite.isVisible = supported && !isFavorite && !inFavorites
+        binding.channelsListItemThreadActionsFavorite.setOnClickAndDismissListener {
+            WidgetFavoritesActions.addToFavorites(requireActivity(), channel.id)
+        }
+        binding.channelsListItemThreadActionsUnfavorite.isVisible = supported && isFavorite
+        binding.channelsListItemThreadActionsUnfavorite.setOnClickAndDismissListener { Favorites.removeChannel(channel.id) }
+        binding.channelsListItemThreadActionsFavoriteNickname.isVisible = supported && isFavorite && inFavorites
+        binding.channelsListItemThreadActionsFavoriteNickname.setOnClickAndDismissListener {
+            (activity as? AppActivity)?.let { WidgetFavoritesActions.showNicknameInput(it, channel.id) }
+        }
+    }
+
     private fun configureForumPostLabels(model: Model) {
         if (!isForumPost(model)) return
         binding.channelsListItemThreadActionsEdit.setText(R.string.edit_forum_post)

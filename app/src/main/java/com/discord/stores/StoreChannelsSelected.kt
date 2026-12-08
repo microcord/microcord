@@ -4,6 +4,7 @@ import android.content.Context
 import com.discord.api.channel.Channel
 import com.discord.api.channel.getSortByNameAndType
 import com.discord.api.channel.isGuildTextyChannel
+import com.discord.api.channel.isGuildVocalChannel
 import com.discord.api.channel.isTextOrVoiceChannel
 import com.discord.api.channel.isStageVoiceChannel
 import com.discord.api.channel.isVoiceChannel
@@ -61,6 +62,10 @@ class StoreChannelsSelected(
         { _, _ -> },
     private val selectedChannelIdsCache: Persister<Map<Long, Long>> =
         Persister(CACHE_KEY_SELECTED_CHANNEL_IDS, emptyMap()),
+    /** Asked only while the Favorites pseudo-guild is selected, whose channels belong to other guilds. */
+    private val isFavoriteChannel: (Long) -> Boolean = { Favorites.get().isFavorite(it) },
+    /** RN `getDefaultChannel(FAVORITES)`: entering Favorites with nothing selected opens the first favorite. */
+    private val favoriteChannelIds: () -> List<Long> = { Favorites.get().orderedChannelIds },
 ) : StoreV2() {
 
     /** What the current [UserChannelSelection] resolves to against the channels we actually hold. */
@@ -313,6 +318,7 @@ class StoreChannelsSelected(
     fun handleConnectionOpen(payload: ModelPayload) {
         val liveGuildIds = payload.guilds.orEmpty().mapTo(HashSet()) { it.id }
         liveGuildIds.add(PRIVATE_CHANNELS_ID)
+        liveGuildIds.add(Favorites.GUILD_ID)
         val retained = userChannelSelections.filterKeys(liveGuildIds::contains).toMutableMap()
         retained.getOrPut(PRIVATE_CHANNELS_ID) { UserChannelSelection.Unselected }
         userChannelSelections.clear()
@@ -439,6 +445,11 @@ class StoreChannelsSelected(
         resolvedChannel != null && isValidResolution(resolvedChannel, guildId, permissions) ->
             userChannelSelection?.resolveWithChannel(resolvedChannel) ?: ResolvedSelectedChannel.Unselected
         guildId == PRIVATE_CHANNELS_ID -> ResolvedSelectedChannel.Unselected
+        // Never a voice channel: falling back must not join a call.
+        guildId == Favorites.GUILD_ID -> favoriteChannelIds()
+            .firstNotNullOfOrNull { id -> channels[id]?.takeIf { !it.isGuildVocalChannel() && isValidResolution(it, guildId, permissions) } }
+            ?.let { ResolvedSelectedChannel.Channel(it) }
+            ?: ResolvedSelectedChannel.Unselected
         else -> getFirstAvailableChannel(channels, guildId, permissions)
             ?.let { ResolvedSelectedChannel.Channel(it) }
             ?: ResolvedSelectedChannel.Unavailable
@@ -450,7 +461,7 @@ class StoreChannelsSelected(
      * by being clicked in the sidebar.
      */
     private fun isValidResolution(channel: Channel, guildId: Long, permissions: Map<Long, Long>): Boolean =
-        channel.guildId == guildId &&
+        (channel.guildId == guildId || guildId == Favorites.GUILD_ID && isFavoriteChannel(channel.id)) &&
             // A stage has a chat of its own, read without being on stage.
             (channel.isTextOrVoiceChannel() || channel.isStageVoiceChannel()) &&
             PermissionUtils.hasAccess(channel, permissions)

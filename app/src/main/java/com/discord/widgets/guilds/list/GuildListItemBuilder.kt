@@ -8,6 +8,7 @@ import com.discord.api.notification.UnreadSetting
 import com.discord.api.permission.Permission
 import com.discord.models.domain.ModelNotificationSettings
 import com.discord.models.guild.Guild
+import com.discord.stores.Favorites
 import com.discord.stores.StoreGuildsSorted
 import com.discord.api.channel.isGuildVocalChannel
 import com.discord.api.channel.isThread
@@ -34,7 +35,7 @@ internal object GuildListItemBuilder {
     private const val PRIVATE_CHANNELS_SETTINGS_ID = 0L
 
     /**
-     * Assembles the whole sidebar, in order: Friends, mentioned DMs, the pending-guilds folder,
+     * Assembles the whole sidebar, in order: Friends, Favorites, mentioned DMs, the pending-guilds folder,
      * lurked guilds, a divider, the user's own guilds and folders, the outage row, "+", the
      * student hub, the help row for new accounts, and a spacer sized to the tab bar.
      */
@@ -44,6 +45,7 @@ internal object GuildListItemBuilder {
         )
 
         items.add(GuildListItem.FriendsItem(isSelected = storeState.selectedGuildId <= 0))
+        createFavoritesItem(storeState)?.let(items::add)
         // Guild mention counts are the sum over the guild's channels, so they are computed once
         // here and shared by the folder aggregation and the guild rows.
         val mentionCountsByGuild = HashMap<Long, Int>()
@@ -118,6 +120,28 @@ internal object GuildListItemBuilder {
         items.add(GuildListItem.SpaceItem)
 
         return items
+    }
+
+    /**
+     * The Favorites server, shown while it is enabled or open (RN `computeIsFavoritesGuildVisible`).
+     * Its badge sums the favorites' mentions and its dot lights for any unread favorite that is not
+     * muted where it lives (RN `useFavoriteGuildUnreads`).
+     */
+    private fun createFavoritesItem(storeState: StoreState): GuildListItem.FavoritesItem? {
+        val favorites = storeState.favorites
+        val isSelected = storeState.selectedGuildId == Favorites.GUILD_ID
+        if (!favorites.guildEnabled && !isSelected) return null
+        val channelIds = favorites.entries.values.filterNot { it.isCategory }.map { it.id }
+        val isUnread = !favorites.muted && channelIds.any { channelId ->
+            val guildId = storeState.channels[channelId]?.guildId ?: storeState.privateChannels[channelId]?.guildId
+            channelId in storeState.unreadChannelIds &&
+                storeState.guildSettings[guildId ?: PRIVATE_CHANNELS_SETTINGS_ID]?.getChannelOverride(channelId)?.isMuted != true
+        }
+        return GuildListItem.FavoritesItem(
+            isSelected = isSelected,
+            mentionCount = channelIds.sumOf { storeState.mentionCounts[it] ?: 0 },
+            isUnread = isUnread,
+        )
     }
 
     /**

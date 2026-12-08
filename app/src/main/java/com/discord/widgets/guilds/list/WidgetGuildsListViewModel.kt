@@ -11,6 +11,7 @@ import com.discord.models.domain.ModelApplicationStream
 import com.discord.models.domain.ModelNotificationSettings
 import com.discord.models.guild.Guild
 import com.discord.panels.PanelState
+import com.discord.stores.Favorites
 import com.discord.stores.StoreGuildsSorted
 import com.discord.stores.StoreNavigation
 import com.discord.stores.StoreStream
@@ -112,6 +113,11 @@ class WidgetGuildsListViewModel(
                 eventSubject.onNext(Event.ShowUnavailableGuilds(item.unavailableGuildCount))
             is GuildListItem.GeoRestrictedItem ->
                 eventSubject.onNext(Event.ShowGeoRestrictedGuild(item.guild))
+            is GuildListItem.FavoritesItem -> if (item.isSelected) {
+                StoreStream.getNavigation().setNavigationPanelAction(StoreNavigation.PanelAction.CLOSE)
+            } else {
+                StoreStream.selectGuild(Favorites.GUILD_ID)
+            }
             is GuildListItem.FriendsItem -> if (item.isSelected) {
                 StoreStream.getNavigation().setNavigationPanelAction(StoreNavigation.PanelAction.CLOSE)
             } else {
@@ -403,6 +409,7 @@ class WidgetGuildsListViewModel(
         val isOnHomeTab: Boolean,
         /** Read lately, so counted under opt-in although not opted into ([StoreReadStates.observeRecentlyReadChannelIds]). */
         val recentlyReadChannelIds: Set<Long> = emptySet(),
+        val favorites: Favorites.State = Favorites.State(),
     )
 
     companion object {
@@ -418,7 +425,11 @@ class WidgetGuildsListViewModel(
             observeFirstChunk(),
             observeSecondChunk(),
             GuildsListStoreHooks.lurkingGuildIds(),
-            StoreStream.getExpandedGuildFolders().observeOpenFolderIds(),
+            // Paired because the outer combine is already at RxJava 1's nine-source limit.
+            Observable.combineLatest(
+                StoreStream.getExpandedGuildFolders().observeOpenFolderIds(),
+                Favorites.observe(),
+            ) { openFolderIds, favorites -> openFolderIds to favorites },
             StoreStream.getUsers().observeMe().distinctUntilChanged().map { it.getAgeMs(clock) < NEW_USER_AGE_MS },
             Observable.combineLatest(
                 StoreStream.getApplicationStreaming().observeStreamsByUser(),
@@ -431,7 +442,7 @@ class WidgetGuildsListViewModel(
             StoreStream.getPermissions().observePermissionsForAllChannels(),
             StoreStream.getNavigation().observeLeftPanelState().map { it == PanelState.Open },
             StoreStream.getTabsNavigation().observeSelectedTab().map { it == NavigationTab.HOME },
-        ) { first, second, lurkingGuildIds, openFolderIds, isNewUser, streams, permissions, isLeftPanelOpened, isOnHomeTab ->
+        ) { first, second, lurkingGuildIds, foldersAndFavorites, isNewUser, streams, permissions, isLeftPanelOpened, isOnHomeTab ->
             StoreState(
                 selectedGuildId = first.selectedGuildId,
                 selectedVoiceChannelId = first.selectedVoiceChannelId,
@@ -454,13 +465,14 @@ class WidgetGuildsListViewModel(
                 guildIdsWithActiveStageEvents = second.guildIdsWithActiveStageEvents,
                 guildIdsWithActiveScheduledEvents = second.guildIdsWithActiveScheduledEvents,
                 channels = second.channels,
-                openFolderIds = openFolderIds,
+                openFolderIds = foldersAndFavorites.first,
                 isNewUser = isNewUser,
                 applicationStreams = streams,
                 allChannelPermissions = permissions,
                 isLeftPanelOpened = isLeftPanelOpened,
                 isOnHomeTab = isOnHomeTab,
                 recentlyReadChannelIds = second.recentlyReadChannelIds,
+                favorites = foldersAndFavorites.second,
             )
         }.leadingEdgeThrottle(100L, TimeUnit.MILLISECONDS)
 

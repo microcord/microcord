@@ -31,6 +31,8 @@ class StoreGuildSelected(
     private val trackGuildViewed: (Long) -> Unit = {},
     /** Wire to `StoreStream::handleSamplePremiumGuildSelected`. */
     private val onSampleGuildIdSelected: (Long) -> Unit = {},
+    /** The Favorites feature flag; while it is off the pseudo-guild can never be selected. */
+    private val isFavoritesEnabled: () -> Boolean = Favorites::isEnabled,
 ) : StoreV2() {
     private val selectedGuildIds = LeastRecentlyAddedSet<Long>(MAX_SAVED_GUILD_IDS)
     private var selectedGuildIdsSnapshot: List<Long> = emptyList()
@@ -71,20 +73,22 @@ class StoreGuildSelected(
 
     internal fun restore(guildIds: Collection<Long> = readPersistedIds()) {
         selectedGuildIds.clear()
-        selectedGuildIds.addAll(guildIds)
+        selectedGuildIds.addAll(guildIds.filter { it != Favorites.GUILD_ID || isFavoritesEnabled() })
         markChanged()
     }
 
     /**
      * Drops any remembered guild the account is no longer in.
      *
-     * [UNSELECTED] is spared explicitly — it is never present in `payload.guilds` and losing it
-     * would make the home surface un-restorable.
+     * [UNSELECTED] and the Favorites pseudo-guild are spared explicitly — neither is ever present in
+     * `payload.guilds`, and losing one would make that surface un-restorable.
      */
     @StoreThread
     fun handleConnectionOpen(payload: ModelPayload) {
         val guildIds = payload.guilds.orEmpty().mapTo(HashSet()) { it.id }
-        selectedGuildIds.removeAll { it != UNSELECTED && it !in guildIds }
+        selectedGuildIds.removeAll {
+            it != UNSELECTED && !(it == Favorites.GUILD_ID && isFavoritesEnabled()) && it !in guildIds
+        }
         markChanged()
     }
 
@@ -98,7 +102,8 @@ class StoreGuildSelected(
 
     @StoreThread
     fun handleGuildSelected(guildId: Long) {
-        selectedGuildIds.add(guildId)
+        // With Favorites off, asking for it lands on Direct Messages instead.
+        selectedGuildIds.add(if (guildId == Favorites.GUILD_ID && !isFavoritesEnabled()) UNSELECTED else guildId)
         markChanged()
     }
 

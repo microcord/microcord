@@ -18,6 +18,7 @@ import com.discord.api.channel.Channel
 import com.discord.api.channel.getDMRecipient
 import com.discord.api.channel.getDisplayNameOrDefault
 import com.discord.api.channel.isCategory
+import com.discord.api.channel.isDM
 import com.discord.api.channel.isSpoilerChannel
 import com.discord.api.channel.isThread
 import com.discord.api.channel.isThreadOnlyChannel
@@ -36,9 +37,11 @@ import com.discord.api.channel.isTextChannel
 import com.discord.api.channel.isThreaded
 import com.discord.api.guild.GuildFeature
 import com.discord.api.permission.Permission
+import com.discord.app.AppActivity
 import com.discord.app.AppBottomSheet
 import com.discord.app.AppToast
 import com.discord.models.guild.Guild
+import com.discord.stores.Favorites
 import com.discord.stores.StoreStream
 import com.discord.utilities.drawable.getThemedDrawableRes
 import com.discord.utilities.icon.IconUtils
@@ -122,6 +125,31 @@ class WidgetChannelsListItemChannelActions : AppBottomSheet() {
         )
         binding.textActionPinChannel.setOnClickAndDismissListener {
             StoreStream.getUserGuildSettings().setChannelFavorite(requireContext(), channel, !pinned)
+        }
+    }
+
+    /**
+     * The Favorites server row (RN `buildFavoritesSectionButtons`): remove when favorited, add when
+     * not — except inside the Favorites server, which lists only favorites. A category cannot be
+     * favorited, nor a channel of a guild the viewer only previews (RN `canFavoriteChannelType`).
+     */
+    private fun configureFavorite(model: Model) {
+        val channel = model.channel
+        val isFavorite = Favorites.get().isFavorite(channel.id)
+        val inFavorites = StoreStream.getGuildSelected().getSelectedGuildId() == Favorites.GUILD_ID
+        val supported = Favorites.isEnabled() && !channel.isCategory() && !channel.isThread() &&
+            (channel.isPrivate() || channel.guildId !in StoreStream.getLurking().getLurkingGuildIdsSync())
+        // RN `useFavoriteChannelItem`: Add outside Favorites; inside it, a red (destructive) Remove.
+        binding.textActionFavorite.isVisible = supported && !isFavorite && !inFavorites
+        binding.textActionFavorite.setOnClickAndDismissListener {
+            WidgetFavoritesActions.addToFavorites(requireActivity(), channel.id)
+        }
+        binding.textActionUnfavorite.isVisible = supported && isFavorite
+        binding.textActionUnfavorite.setOnClickAndDismissListener { Favorites.removeChannel(channel.id) }
+        // A one-to-one DM never shows its favorites nickname, so it is not offered one.
+        binding.textActionFavoriteNickname.isVisible = supported && isFavorite && inFavorites && !channel.isDM()
+        binding.textActionFavoriteNickname.setOnClickAndDismissListener {
+            (activity as? AppActivity)?.let { WidgetFavoritesActions.showNicknameInput(it, channel.id) }
         }
     }
 
@@ -295,6 +323,7 @@ class WidgetChannelsListItemChannelActions : AppBottomSheet() {
 
         configureOptIn(channel)
         configurePinChannel(channel)
+        configureFavorite(model)
         configureCopyLink(channel)
         configureCloneChannel(model)
         configureVoice(model)

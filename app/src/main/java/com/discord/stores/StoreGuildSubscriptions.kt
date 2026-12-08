@@ -109,7 +109,8 @@ class StoreGuildSubscriptions(
     /** Subscribes the newly selected guild to typing, activities and threads. */
     @StoreThread
     fun handleGuildSelect(guildId: Long) {
-        if (guildId <= 0L) return
+        // The Favorites pseudo-guild does not exist on the Gateway.
+        if (guildId <= 0L || guildId == Favorites.GUILD_ID) return
         subscriptionsManager.subscribeTyping(guildId)
         subscriptionsManager.subscribeActivities(guildId)
         subscriptionsManager.subscribeThreads(guildId)

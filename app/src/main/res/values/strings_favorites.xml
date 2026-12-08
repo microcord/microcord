@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Favorites server, a backport from the React Native client; 126.21 ships only its unused base strings. -->
+<resources>
+    <string name="favorites_add_to_favorites">Add to Favorites</string>
+    <string name="favorites_remove_from_favorites">Remove from Favorites</string>
+    <string name="favorites_added">Added to Favorites!</string>
+    <string name="favorites_hide">Hide Favorites</string>
+    <string name="favorites_add_channels">Add Channels</string>
+    <string name="favorites_add_count">Add to Favorites ({count})</string>
+    <string name="favorites_reorder_channels">Reorder Channels</string>
+    <string name="favorites_reorder_categories">Reorder Categories</string>
+    <!-- Desktop Chat settings "Show Favorites server" (CHAT_FAVORITES_TOGGLE). -->
+    <string name="favorites_show_server">Show Favorites server</string>
+    <string name="favorites_show_server_description">Your Favorites stay saved, even if you toggle this off.</string>
+</resources>

@@ -21,6 +21,13 @@ sealed class GuildListItem(val itemId: Long) {
     /** The "Direct Messages" avatar pinned to the top of the sidebar. */
     data class FriendsItem(val isSelected: Boolean) : GuildListItem(ID_FRIENDS_LIST)
 
+    /** The Favorites pseudo-guild ([com.discord.stores.Favorites]), directly under Friends. */
+    data class FavoritesItem(
+        val isSelected: Boolean,
+        override val mentionCount: Int,
+        override val isUnread: Boolean,
+    ) : GuildListItem(ID_FAVORITES), WidgetChannelListUnreads.UnreadItem
+
     /** Hairline between the DM block and the guild block, and above the help row for new users. */
     object DividerItem : GuildListItem(ID_DIVIDER)
 
@@ -110,6 +117,7 @@ sealed class GuildListItem(val itemId: Long) {
         const val TYPE_BOTTOM_NAV_SPACE = 8
         const val TYPE_DISCOVERY = 9
         const val TYPE_GEO_RESTRICTED = 10
+        const val TYPE_FAVORITES = 11
 
         private const val ID_UNIDENTIFIED = -1L
         private const val ID_FRIENDS_LIST = -2L
@@ -119,5 +127,6 @@ sealed class GuildListItem(val itemId: Long) {
         private const val ID_BOTTOM_NAV_SPACE = -6L
         const val ID_PENDING_GUILDS_FOLDER = -7L
         private const val ID_DISCOVERY = -8L
+        private const val ID_FAVORITES = -9L
     }
 }

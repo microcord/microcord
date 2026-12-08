@@ -43,6 +43,7 @@ class WidgetGuildListAdapter(
 
     override fun getItemViewType(position: Int): Int = when (items[position]) {
         is GuildListItem.FriendsItem -> GuildListItem.TYPE_FRIENDS
+        is GuildListItem.FavoritesItem -> GuildListItem.TYPE_FAVORITES
         GuildListItem.DividerItem -> GuildListItem.TYPE_DIVIDER
         is GuildListItem.PrivateChannelItem -> GuildListItem.TYPE_DM
         is GuildListItem.GuildItem -> GuildListItem.TYPE_GUILD
@@ -66,6 +67,13 @@ class WidgetGuildListAdapter(
                     itemView,
                     onClicked = { interactionListener.onItemClicked(itemView, it) },
                     onLongPressed = { interactionListener.onItemLongPressed(itemView, it) },
+                )
+            }
+            GuildListItem.TYPE_FAVORITES -> {
+                val itemView = inflate(R.layout.widget_guilds_list_item_favorites)
+                GuildListViewHolder.FavoritesViewHolder(
+                    itemView,
+                    onClicked = { interactionListener.onItemClicked(itemView, it) },
                 )
             }
             GuildListItem.TYPE_DIVIDER ->
@@ -118,6 +126,7 @@ class WidgetGuildListAdapter(
         when (val item = items[position]) {
             is GuildListItem.GuildItem -> (holder as GuildListViewHolder.GuildViewHolder).configure(item)
             is GuildListItem.FriendsItem -> (holder as GuildListViewHolder.FriendsViewHolder).configure(item)
+            is GuildListItem.FavoritesItem -> (holder as GuildListViewHolder.FavoritesViewHolder).configure(item)
             is GuildListItem.PrivateChannelItem ->
                 (holder as GuildListViewHolder.PrivateChannelViewHolder).configure(item)
             is GuildListItem.FolderItem -> (holder as GuildListViewHolder.FolderViewHolder).configure(item)

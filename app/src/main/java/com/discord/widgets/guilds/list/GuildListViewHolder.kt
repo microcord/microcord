@@ -13,6 +13,7 @@ import com.discord.R
 import com.discord.api.channel.getDisplayName
 import com.discord.api.guild.GuildFeature
 import com.discord.api.guildjoinrequest.ApplicationStatus
+import com.discord.databinding.WidgetGuildsListItemFavoritesBinding
 import com.discord.i18n.i18nFormat
 import com.discord.i18n.i18nPlural
 import com.discord.models.guild.Guild
@@ -114,6 +115,45 @@ sealed class GuildListViewHolder(itemView: View) : RecyclerView.ViewHolder(itemV
                 avatar.imageTintList = ColorStateList.valueOf(
                     ColorCompat.getThemedColor(itemView.context, R.attr.primary_300),
                 )
+            }
+        }
+    }
+
+    /** The Favorites server: a star styled like the Friends row, with a guild's badge and dot. */
+    class FavoritesViewHolder(
+        view: View,
+        private val onClicked: (GuildListItem.FavoritesItem) -> Unit,
+    ) : GuildListViewHolder(view) {
+        private val binding = WidgetGuildsListItemFavoritesBinding.bind(view)
+
+        fun configure(data: GuildListItem.FavoritesItem) {
+            val context = itemView.context
+            binding.guildsItemFavoritesSelected.visibility = if (data.isSelected) View.VISIBLE else View.GONE
+            binding.guildsItemFavoritesUnread.visibility = if (data.isUnread) View.VISIBLE else View.GONE
+            configureMentionsCount(binding.guildsItemFavoritesMentions, data.mentionCount)
+            itemView.setOnClickListener { onClicked(data) }
+            val mentionText = if (data.mentionCount > 0) {
+                itemView.i18nPlural(R.plurals.guild_tooltip_a11y_label_mentions, data.mentionCount, "#" to data.mentionCount)
+            } else {
+                ""
+            }
+            itemView.contentDescription = itemView.i18nFormat(
+                R.string.guild_tooltip_a11y_label,
+                "mentions" to mentionText,
+                "guildName" to context.getString(R.string.favorites_guild_name),
+            )
+            val wrap = binding.guildsItemFavoritesIconWrap
+            if (data.isSelected) {
+                wrap.setBackgroundResource(R.drawable.drawable_squircle_brand_500)
+                wrap.backgroundTintList = null
+                binding.guildsItemFavoritesIcon.imageTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(context, R.color.white))
+            } else {
+                wrap.setBackgroundResource(R.drawable.drawable_circle_black)
+                wrap.backgroundTintList =
+                    ColorStateList.valueOf(ColorCompat.getThemedColor(context, R.attr.colorBackgroundSecondary))
+                binding.guildsItemFavoritesIcon.imageTintList =
+                    ColorStateList.valueOf(ColorCompat.getThemedColor(context, R.attr.primary_300))
             }
         }
     }

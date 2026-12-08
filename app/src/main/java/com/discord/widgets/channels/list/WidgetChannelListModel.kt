@@ -25,6 +25,7 @@ import com.discord.models.domain.ModelNotificationSettings
 import com.discord.models.guild.Guild
 import com.discord.models.guild.UserGuildMember
 import com.discord.models.member.GuildMember
+import com.discord.stores.Favorites
 import com.discord.stores.StoreStream
 import com.discord.stores.StoreThreadsActiveJoined.ActiveJoinedThread
 import com.discord.stores.StoreThreadsJoined.JoinedThread
@@ -391,10 +392,10 @@ data class WidgetChannelListModel(
                 .observeSelectedGuildId()
                 .distinctUntilChanged()
                 .switchMap { guildId ->
-                    if (guildId == PRIVATE_CHANNELS_GUILD_ID) {
-                        privateChannelList()
-                    } else {
-                        guildChannelList(guildId)
+                    when (guildId) {
+                        PRIVATE_CHANNELS_GUILD_ID -> privateChannelList()
+                        Favorites.GUILD_ID -> FavoritesChannelList.observe()
+                        else -> guildChannelList(guildId)
                     }
                 }
                 .computationLatest()

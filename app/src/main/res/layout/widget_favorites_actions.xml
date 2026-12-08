@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:background="?attr/colorBackgroundPrimary" style="@style/UiKit.ViewGroup.LinearLayout">
+    <TextView android:id="@+id/favorites_actions_header" android:text="@string/favorites_guild_name" style="@style/UiKit.Settings.Item.Header"/>
+    <TextView android:id="@+id/favorites_actions_add_channels" android:text="@string/favorites_add_channels" app:drawableStartCompat="@drawable/ic_favorites_star_outline" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+    <TextView android:id="@+id/favorites_actions_create_category" android:text="@string/create_category" app:drawableStartCompat="@drawable/ic_guild_folder" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+    <TextView android:id="@+id/favorites_actions_rename_category" android:text="@string/edit_category" app:drawableStartCompat="@drawable/ic_edit_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+    <TextView android:id="@+id/favorites_actions_remove_category" android:text="@string/delete_category" app:drawableStartCompat="@drawable/ic_delete_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+    <TextView android:id="@+id/favorites_actions_reorder_channels" android:text="@string/favorites_reorder_channels" app:drawableStartCompat="@drawable/ic_sort_white_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+    <TextView android:id="@+id/favorites_actions_reorder_categories" android:text="@string/favorites_reorder_categories" app:drawableStartCompat="@drawable/ic_sort_white_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+    <TextView android:id="@+id/favorites_actions_hide" android:text="@string/favorites_hide" app:drawableStartCompat="@drawable/design_ic_visibility_off" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.Settings.Item.Icon"/>
+</LinearLayout>

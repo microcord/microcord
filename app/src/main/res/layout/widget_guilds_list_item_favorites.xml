@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_marginTop="@dimen/guild_item_spacing" style="@style/UiKit.GuildsListItem">
+    <FrameLayout android:id="@+id/guilds_item_favorites_icon_wrap" android:layout_width="@dimen/avatar_size_large" android:layout_height="@dimen/avatar_size_large" style="@style/UiKit.GuildsListIcon">
+        <ImageView android:layout_gravity="center" android:id="@+id/guilds_item_favorites_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_favorites_star" android:importantForAccessibility="no"/>
+    </FrameLayout>
+    <TextView android:id="@+id/guilds_item_favorites_mentions" android:layout_alignBottom="@+id/guilds_item_favorites_icon_wrap" android:layout_alignEnd="@+id/guilds_item_favorites_icon_wrap" style="@style/UiKit.GuildsListMentions"/>
+    <ImageView android:id="@+id/guilds_item_favorites_unread" android:importantForAccessibility="no" style="@style/UiKit.GuildsListUnread"/>
+    <ImageView android:id="@+id/guilds_item_favorites_selected" android:importantForAccessibility="no" style="@style/UiKit.GuildsListSelected"/>
+</RelativeLayout>

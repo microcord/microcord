@@ -5,6 +5,7 @@ import androidx.core.view.ViewCompat
 import com.discord.R
 import com.discord.app.AppFragment
 import com.discord.databinding.WidgetSettingsMediaBinding
+import com.discord.stores.Favorites
 import com.discord.stores.StoreStream
 import com.discord.stores.UserSettings
 import com.discord.views.CheckedSetting
@@ -32,6 +33,18 @@ class WidgetSettingsMedia : AppFragment(R.layout.widget_settings_media) {
 
         val settings = StoreStream.getUserSettings()
         val binding = WidgetSettingsMediaBinding.bind(view)
+        // Desktop's Chat "Show Favorites server": the synced visibility, which Hide Favorites also clears.
+        binding.settingsTextImagesFavoritesServer.apply {
+            isChecked = Favorites.isEnabled() && !Favorites.get().explicitlyHidden
+            setOnCheckedListener { show ->
+                if (show) {
+                    Favorites.setEnabled(true)
+                } else {
+                    Favorites.setGuildVisible(false)
+                    if (StoreStream.getGuildSelected().getSelectedGuildId() == Favorites.GUILD_ID) StoreStream.selectGuild(0L)
+                }
+            }
+        }
 
         binding.attachmentsToggle.apply {
             bind(settings.getIsAttachmentMediaInline(), settings::setIsAttachmentMediaInline)

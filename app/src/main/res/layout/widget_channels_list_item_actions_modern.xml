@@ -15,6 +15,9 @@
             <TextView android:id="@+id/action_open_chat" android:text="@string/open_chat" app:drawableStartCompat="@drawable/ic_menu_chat" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
             <TextView android:id="@+id/action_join_stage" android:text="@string/stage_channel_join_button" app:drawableStartCompat="@drawable/ic_menu_stage" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
             <TextView android:id="@+id/text_action_pin_channel" android:text="@string/pin_channel_to_top" app:drawableStartCompat="@drawable/ic_menu_pin" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/text_action_favorite" android:text="@string/favorites_add_to_favorites" app:drawableStartCompat="@drawable/ic_favorites_star_outline" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/text_action_favorite_nickname" android:text="@string/change_nickname" app:drawableStartCompat="@drawable/ic_edit_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>
+            <TextView android:id="@+id/text_action_unfavorite" android:text="@string/favorites_remove_from_favorites" app:drawableStartCompat="@drawable/ic_favorites_star" app:drawableTint="@color/status_red" style="@style/MessageMenu.Row.Danger"/>
         </com.discord.widgets.chat.list.actions.MessageMenuGroup>
         <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="16dp">
             <TextView android:id="@+id/text_action_mark_as_read" android:text="@string/mark_as_read" app:drawableStartCompat="@drawable/ic_menu_mark_read" app:drawableTint="?attr/colorInteractiveNormal" style="@style/MessageMenu.Row"/>

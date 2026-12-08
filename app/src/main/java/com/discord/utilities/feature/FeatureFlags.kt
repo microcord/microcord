@@ -16,6 +16,9 @@ object FeatureFlags {
     fun viewProfileImagesEnabled() = enabled(ClientSettings.viewProfileImages)
     fun setViewProfileImagesEnabled(enabled: Boolean) = setEnabled(ClientSettings.viewProfileImages, enabled)
     fun disableServerProfilesEnabled() = enabled(ClientSettings.disableServerProfiles)
+    /** Read through [com.discord.stores.Favorites.isEnabled]; set only through `Favorites.setEnabled`. */
+    fun favoritesServerEnabled() = enabled(ClientSettings.favoritesServer)
+    fun setFavoritesServerEnabled(enabled: Boolean) = setEnabled(ClientSettings.favoritesServer, enabled)
     fun setDisableServerProfilesEnabled(enabled: Boolean) = setEnabled(ClientSettings.disableServerProfiles, enabled)
     fun chatboxCustomizationsEnabled() = enabled(ClientSettings.chatboxCustomizations)
     fun setChatboxCustomizationsEnabled(enabled: Boolean) = setEnabled(ClientSettings.chatboxCustomizations, enabled)
