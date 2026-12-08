@@ -2,25 +2,22 @@ package com.discord.widgets.servers.guildboost
 
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
-import com.android.billingclient.api.Purchase
 import com.discord.R
 import com.discord.app.AppViewModel
 import com.discord.models.domain.ModelGuildBoostSlot
 import com.discord.models.domain.ModelSubscription
 import com.discord.models.guild.Guild
 import com.discord.models.user.MeUser
-import com.discord.stores.StoreGooglePlayPurchases
 import com.discord.stores.StoreGuildBoost
 import com.discord.stores.StoreStream
 import com.discord.stores.StoreSubscriptions
-import com.discord.utilities.billing.GooglePlayBillingManager
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.ui
 import com.discord.utilities.time.Clock
 import com.discord.utilities.time.ClockFactory
 import rx.Observable
-import rx.functions.Func5
+import rx.functions.Func4
 import rx.subjects.PublishSubject
 
 class GuildBoostViewModel(
@@ -56,8 +53,6 @@ class GuildBoostViewModel(
 
         val subscription = loaded.premiumSubscription
         when {
-            subscription != null && !subscription.isGoogleSubscription() ->
-                eventSubject.onNext(Event.ShowDesktopAlertDialog)
             subscription?.renewalMutations != null -> eventSubject.onNext(
                 Event.ShowBlockedPlanSwitchAlertDialog(
                     R.string.premium_guild_subscription_out_of_slots_title,
@@ -76,26 +71,20 @@ class GuildBoostViewModel(
                     R.string.premium_guild_subscription_out_of_slots_account_hold,
                 ),
             )
-            loaded.purchases.any { !it.isAcknowledged } -> eventSubject.onNext(Event.UnacknowledgedPurchase)
-            else -> eventSubject.onNext(
-                Event.LaunchPurchaseSubscription(section, loaded.guild.id, subscription?.paymentGatewayPlanId),
-            )
+            else -> eventSubject.onNext(Event.ShowDesktopAlertDialog)
         }
     }
 
     internal fun handleStoreState(storeState: StoreState) {
         val state = when {
             storeState.guildBoostState is StoreGuildBoost.State.Loading ||
-                storeState.subscriptionState is StoreSubscriptions.SubscriptionsState.Loading ||
-                storeState.purchasesState is StoreGooglePlayPurchases.State.Uninitialized -> ViewState.Loading
+                storeState.subscriptionState is StoreSubscriptions.SubscriptionsState.Loading -> ViewState.Loading
             storeState.guildBoostState is StoreGuildBoost.State.Loaded &&
-                storeState.subscriptionState is StoreSubscriptions.SubscriptionsState.Loaded &&
-                storeState.purchasesState is StoreGooglePlayPurchases.State.Loaded -> {
+                storeState.subscriptionState is StoreSubscriptions.SubscriptionsState.Loaded -> {
                 val guild = storeState.guild ?: return
                 ViewState.Loaded(
                     storeState.guildBoostState.boostSlotMap,
                     storeState.subscriptionState.premiumSubscription,
-                    storeState.purchasesState.subscriptionPurchases,
                     storeState.meUser,
                     guild,
                 )
@@ -108,7 +97,6 @@ class GuildBoostViewModel(
     private fun fetchData() {
         storeGuildBoost.fetchUserGuildBoostState()
         storeSubscriptions.fetchSubscriptions()
-        GooglePlayBillingManager.queryPurchases()
     }
 
     data class StoreState(
@@ -116,7 +104,6 @@ class GuildBoostViewModel(
         val subscriptionState: StoreSubscriptions.SubscriptionsState,
         val meUser: MeUser,
         val guild: Guild?,
-        val purchasesState: StoreGooglePlayPurchases.State,
     )
 
     sealed class ViewState {
@@ -125,25 +112,18 @@ class GuildBoostViewModel(
         data class Loaded(
             val boostSlotMap: Map<Long, ModelGuildBoostSlot>,
             val premiumSubscription: ModelSubscription?,
-            val purchases: List<Purchase>,
             val meUser: MeUser,
             val guild: Guild,
         ) : ViewState()
     }
 
     sealed class Event {
-        data class LaunchPurchaseSubscription(
-            val section: String,
-            val guildId: Long,
-            val oldSkuName: String? = null,
-        ) : Event()
         data class LaunchSubscriptionConfirmation(val guildId: Long, val slotId: Long) : Event()
         data class ShowBlockedPlanSwitchAlertDialog(
             @StringRes val headerStringRes: Int,
             @StringRes val bodyStringRes: Int,
         ) : Event()
         object ShowDesktopAlertDialog : Event()
-        object UnacknowledgedPurchase : Event()
     }
 
     companion object {
@@ -152,16 +132,14 @@ class GuildBoostViewModel(
             StoreStream.getSubscriptions().observeSubscriptions(),
             StoreStream.getUsers().observeMe(),
             StoreStream.getGuilds().observeGuild(guildId),
-            StoreStream.getGooglePlayPurchases().observeState(),
-            Func5<
+            Func4<
                 StoreGuildBoost.State,
                 StoreSubscriptions.SubscriptionsState,
                 MeUser,
                 Guild?,
-                StoreGooglePlayPurchases.State,
                 StoreState,
-            > { boosts, subscriptions, me, guild, purchases ->
-                StoreState(boosts, subscriptions, me, guild, purchases)
+            > { boosts, subscriptions, me, guild ->
+                StoreState(boosts, subscriptions, me, guild)
             },
         )
     }

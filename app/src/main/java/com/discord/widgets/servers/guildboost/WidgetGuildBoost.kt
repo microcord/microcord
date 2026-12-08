@@ -18,18 +18,14 @@ import com.discord.i18n.i18nPlural
 import com.discord.stores.StoreStream
 import com.discord.utilities.analytics.AnalyticsTracker
 import com.discord.utilities.analytics.Traits
-import com.discord.utilities.billing.GooglePlayBillingManager
-import com.discord.utilities.billing.GooglePlaySku
 import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.ui
 import com.discord.utilities.simple_pager.SimplePager
-import com.discord.utilities.view.ToastManager
 import com.discord.utilities.view.text.LinkifiedTextView
 import com.discord.views.guildboost.GuildBoostMarketingView
 import com.discord.views.guildboost.GuildBoostSubscriptionUpsellView
 import com.discord.widgets.settings.guildboost.WidgetSettingsGuildBoost
-import com.discord.widgets.settings.premium.WidgetChoosePlan
 import com.discord.widgets.settings.premium.WidgetSettingsPremium
 import com.discord.widgets.notice.WidgetNoticeDialog
 import com.google.android.material.button.MaterialButton
@@ -39,8 +35,6 @@ import kotlin.math.roundToInt
 class WidgetGuildBoost : AppFragment(R.layout.widget_server_boost_status) {
     private val guildId by lazy { mostRecentIntent.getLongExtra(INTENT_EXTRA_GUILD_ID, -1L) }
     private val viewModel: GuildBoostViewModel by appViewModels { GuildBoostViewModel(guildId) }
-    private val choosePlanLauncher = WidgetChoosePlan.registerForResult(this) { viewModel.retryClicked() }
-    private val toastManager = ToastManager()
     private lateinit var flipper: AppViewFlipper
     private lateinit var pager: SimplePager
     private lateinit var pagerAdapter: PerksPagerAdapter
@@ -106,11 +100,6 @@ class WidgetGuildBoost : AppFragment(R.layout.widget_server_boost_status) {
         viewModel.observeViewState().distinctUntilChanged().ui(this)
             .appSubscribe(javaClass, onNext = ::configureUI)
         viewModel.observeEvents().ui(this).appSubscribe(javaClass, onNext = ::handleEvent)
-    }
-
-    override fun onDestroyView() {
-        toastManager.close()
-        super.onDestroyView()
     }
 
     private fun configureUI(state: GuildBoostViewModel.ViewState) {
@@ -186,15 +175,6 @@ class WidgetGuildBoost : AppFragment(R.layout.widget_server_boost_status) {
                 )
                 WidgetGuildBoostConfirmation.create(requireContext(), event.guildId, event.slotId)
             }
-            is GuildBoostViewModel.Event.LaunchPurchaseSubscription -> {
-                WidgetChoosePlan.launch(
-                    context = requireContext(),
-                    launcher = choosePlanLauncher,
-                    viewType = WidgetChoosePlan.ViewType.BUY_PREMIUM_GUILD,
-                    oldSkuName = event.oldSkuName,
-                    locationTrait = boostLocation(event.section),
-                )
-            }
             GuildBoostViewModel.Event.ShowDesktopAlertDialog -> {
                 AnalyticsTracker.openModal(
                     Traits.Location.Section.ANDROID_CANNOT_MANAGE_SUBSCRIPTION,
@@ -206,10 +186,6 @@ class WidgetGuildBoost : AppFragment(R.layout.widget_server_boost_status) {
                     getString(R.string.premium_guild_subscription_out_of_slots_purchase_on_desktop),
                     getString(R.string.premium_guild_subscription_header_subscribe_tooltip_close),
                 )
-            }
-            GuildBoostViewModel.Event.UnacknowledgedPurchase -> {
-                toastManager.show(requireContext(), R.string.billing_error_purchase)
-                GooglePlayBillingManager.queryPurchases()
             }
             is GuildBoostViewModel.Event.ShowBlockedPlanSwitchAlertDialog -> WidgetNoticeDialog.show(
                 parentFragmentManager,
@@ -271,8 +247,5 @@ class WidgetGuildBoost : AppFragment(R.layout.widget_server_boost_status) {
             return (((boosts - current).toFloat() / (thresholds[tier] - current) * 33.3f) + tier * 33.3f)
                 .roundToInt().coerceIn(0, 100)
         }
-
-        internal fun hasPurchasableGuildBoostPlan(productIds: Set<String>): Boolean =
-            GooglePlaySku.entries.any { it.premiumSubscriptionCount > 0 && it.skuName in productIds }
     }
 }

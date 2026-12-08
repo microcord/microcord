@@ -171,9 +171,6 @@ object PremiumUtils {
     fun isPremiumTierAtLeast(premiumTier: PremiumTier, minimumLevel: PremiumTier): Boolean =
         premiumTier.ordinal >= minimumLevel.ordinal
 
-    /** Google Play reports prices in millionths of a currency unit; this yields cents. */
-    fun microAmountToMinor(amount: Long): Int = (amount / 10_000).toInt()
-
     /**
      * Backdrop for a gift card: a flat colour behind bespoke art (which carries its own
      * background), otherwise the themed Nitro splash drawable.
@@ -205,19 +202,6 @@ object PremiumUtils {
 
     fun openAppleBilling(context: Context) =
         UriHandler.handle(context, context.getString(R.string.apple_billing_url))
-
-    /**
-     * Opens the Play Store subscription management page, deep-linked to [skuName] when known.
-     */
-    fun openGooglePlayBilling(context: Context, skuName: String?) {
-        val url = if (skuName != null) {
-            "https://play.google.com/store/account/subscriptions" +
-                "?sku=$skuName&package=${context.packageName}"
-        } else {
-            "https://play.google.com/store/account/subscriptions"
-        }
-        UriHandler.handle(context, url)
-    }
 
     /**
      * Everything a boost-gated badge needs to render.

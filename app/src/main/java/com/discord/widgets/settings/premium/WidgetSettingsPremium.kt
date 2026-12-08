@@ -30,15 +30,9 @@ class WidgetSettingsPremium : AppFragment(R.layout.widget_settings_premium) {
         root = view
         setActionBarTitle(R.string.premium_settings)
         view.findViewById<View>(R.id.premium_settings_retry).setOnClickListener { emit(ACTION_RETRY) }
-        view.findViewById<View>(R.id.premium_settings_premium_classic).setOnClickListener {
-            emit(ACTION_CHOOSE_PLAN, WidgetChoosePlan.ViewType.BUY_PREMIUM_TIER_1)
-        }
-        view.findViewById<View>(R.id.premium_settings_premium).setOnClickListener {
-            emit(ACTION_CHOOSE_PLAN, WidgetChoosePlan.ViewType.BUY_PREMIUM_TIER_2)
-        }
-        view.findViewById<View>(R.id.premium_settings_google_play_manage).setOnClickListener {
-            emit(ACTION_MANAGE_GOOGLE_PLAY)
-        }
+        view.findViewById<View>(R.id.premium_settings_premium_classic).visibility = View.GONE
+        view.findViewById<View>(R.id.premium_settings_premium).visibility = View.GONE
+        view.findViewById<View>(R.id.premium_settings_google_play_manage).visibility = View.GONE
     }
 
     fun render(viewState: SettingsPremiumViewModel.ViewState) {
@@ -136,14 +130,8 @@ class WidgetSettingsPremium : AppFragment(R.layout.widget_settings_premium) {
     }
 
     private fun configurePurchaseButtons(state: SettingsPremiumViewModel.ViewState.Loaded) {
-        val subscription = state.premiumSubscription
-        val enabled = subscription == null
-        val classic = root.findViewById<MaterialButton>(R.id.premium_settings_premium_classic)
-        val nitro = root.findViewById<MaterialButton>(R.id.premium_settings_premium)
-        classic.isEnabled = enabled
-        nitro.isEnabled = enabled
-        classic.text = subscribeText(state.skuDetails["premium_tier_1_monthly"]?.price)
-        nitro.text = subscribeText(state.skuDetails["premium_tier_2_monthly"]?.price)
+        root.findViewById<MaterialButton>(R.id.premium_settings_premium_classic).visibility = View.GONE
+        root.findViewById<MaterialButton>(R.id.premium_settings_premium).visibility = View.GONE
     }
 
     private fun configurePayment(state: SettingsPremiumViewModel.ViewState.Loaded) {
@@ -155,8 +143,7 @@ class WidgetSettingsPremium : AppFragment(R.layout.widget_settings_premium) {
                 ModelSubscription.Status.ACCOUNT_HOLD -> requireContext().i18nRender(R.string.premium_settings_account_hold_info)
                 else -> getString(R.string.premium_settings_renewal_info)
             }
-        root.findViewById<TextView>(R.id.premium_settings_google_play_manage).visibility =
-            if (subscription.isGoogleSubscription()) View.VISIBLE else View.GONE
+        root.findViewById<TextView>(R.id.premium_settings_google_play_manage).visibility = View.GONE
         root.findViewById<View>(R.id.premium_settings_billing_divider).visibility =
             if (subscription.isAppleSubscription()) View.VISIBLE else View.GONE
         root.findViewById<MaterialButton>(R.id.active_subscriptions_bottom_button).apply {
@@ -166,17 +153,10 @@ class WidgetSettingsPremium : AppFragment(R.layout.widget_settings_premium) {
         }
     }
 
-    private fun subscribeText(price: String?): String = if (price == null) {
-        getString(R.string.premium_settings_subscribe_today)
-    } else {
-        getString(R.string.premium_settings_starting_at_per_month).replace("!!{price}!!", price)
-    }
-
     private fun priceText(
         state: SettingsPremiumViewModel.ViewState.Loaded,
         subscription: ModelSubscription?,
     ): String {
-        state.skuDetails[subscription?.paymentGatewayPlanId]?.price?.let { return it }
         val invoice = state.currentInvoicePreview ?: return ""
         return NumberFormat.getCurrencyInstance().apply {
             runCatching { Currency.getInstance(invoice.currency) }
@@ -187,15 +167,13 @@ class WidgetSettingsPremium : AppFragment(R.layout.widget_settings_premium) {
 
     private fun emit(
         action: String,
-        viewType: WidgetChoosePlan.ViewType? = null,
         oldSkuName: String? = null,
     ) {
         parentFragmentManager.setFragmentResult(
             RESULT_ACTION,
             Bundle().apply {
                 putString(RESULT_ACTION_NAME, action)
-                putSerializable(RESULT_VIEW_TYPE, viewType)
-                putString(WidgetChoosePlan.RESULT_OLD_SKU_NAME, oldSkuName)
+                putString(RESULT_OLD_SKU_NAME, oldSkuName)
             },
         )
     }
@@ -205,12 +183,10 @@ class WidgetSettingsPremium : AppFragment(R.layout.widget_settings_premium) {
         private const val ANALYTICS_LOCATION_SECTION = "analytics_location_section"
         const val RESULT_ACTION = "premium_settings_action"
         const val RESULT_ACTION_NAME = "action"
-        const val RESULT_VIEW_TYPE = "result_view_type"
+        const val RESULT_OLD_SKU_NAME = "result_extra_current_sku_name"
         const val ACTION_RETRY = "retry"
-        const val ACTION_CHOOSE_PLAN = "choose_plan"
         const val ACTION_SWITCH_PLAN = "switch_plan"
         const val ACTION_MANAGE_SUBSCRIPTION = "manage_subscription"
-        const val ACTION_MANAGE_GOOGLE_PLAY = "manage_google_play"
         const val ACTION_MANAGE_APPLE = "manage_apple"
         const val ACTION_MANAGE_GUILD_BOOSTS = "manage_guild_boosts"
         const val ACTION_CANCEL_SUBSCRIPTION = "cancel_subscription"

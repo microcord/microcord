@@ -1,7 +1,5 @@
 package com.discord.widgets.settings.premium
 
-import com.android.billingclient.api.Purchase
-import com.android.billingclient.api.SkuDetails
 import com.discord.app.AppViewModel
 import com.discord.models.domain.ModelEntitlement
 import com.discord.models.domain.ModelGuildBoostSlot
@@ -10,8 +8,6 @@ import com.discord.models.domain.ModelSubscription
 import com.discord.models.domain.billing.ModelInvoicePreview
 import com.discord.models.domain.premium.SubscriptionPlanType
 import com.discord.stores.StoreEntitlements
-import com.discord.stores.StoreGooglePlayPurchases
-import com.discord.stores.StoreGooglePlaySkuDetails
 import com.discord.stores.StoreGuildBoost
 import com.discord.stores.StorePaymentSources
 import com.discord.stores.StoreSubscriptions
@@ -36,8 +32,6 @@ class SettingsPremiumViewModel(
         val guildBoostState: StoreGuildBoost.State,
         val currentInvoicePreviewFetch: InvoicePreviewFetch,
         val renewalInvoicePreviewFetch: InvoicePreviewFetch,
-        val skuDetailsState: StoreGooglePlaySkuDetails.State,
-        val purchaseState: StoreGooglePlayPurchases.State,
     )
 
     sealed class ViewState {
@@ -53,8 +47,6 @@ class SettingsPremiumViewModel(
             val hasAnyGuildBoosts: Boolean,
             val renewalInvoicePreview: ModelInvoicePreview?,
             val currentInvoicePreview: ModelInvoicePreview?,
-            val skuDetails: Map<String, SkuDetails>,
-            val purchases: List<Purchase>,
             val pastDueGracePeriodDays: Int,
         ) : ViewState()
     }
@@ -86,13 +78,10 @@ class SettingsPremiumViewModel(
             val guildBoosts = state.guildBoostState as? StoreGuildBoost.State.Loaded
             val renewalInvoice = state.renewalInvoicePreviewFetch as? InvoicePreviewFetch.Invoice
             val currentInvoice = state.currentInvoicePreviewFetch as? InvoicePreviewFetch.Invoice
-            val skuDetails = state.skuDetailsState as? StoreGooglePlaySkuDetails.State.Loaded
-            val purchases = state.purchaseState as? StoreGooglePlayPurchases.State.Loaded
 
             if (
                 paymentSources != null && subscriptions != null && entitlements != null &&
-                guildBoosts != null && renewalInvoice != null && currentInvoice != null &&
-                skuDetails != null && purchases != null
+                guildBoosts != null && renewalInvoice != null && currentInvoice != null
             ) {
                 val subscription = subscriptions.premiumSubscription
                 return ViewState.Loaded(
@@ -104,8 +93,6 @@ class SettingsPremiumViewModel(
                     hasAnyGuildBoosts = subscription?.hasAnyOfPlans(GUILD_PLAN_IDS) == true,
                     renewalInvoicePreview = renewalInvoice.modelInvoicePreview,
                     currentInvoicePreview = currentInvoice.modelInvoicePreview,
-                    skuDetails = skuDetails.skuDetails,
-                    purchases = purchases.subscriptionPurchases,
                     pastDueGracePeriodDays = pastDueGracePeriodDays(subscription),
                 )
             }
@@ -114,8 +101,7 @@ class SettingsPremiumViewModel(
                 state.paymentSourcesState is StorePaymentSources.PaymentSourcesState.Failure ||
                 state.subscriptionsState is StoreSubscriptions.SubscriptionsState.Failure ||
                 state.guildBoostState is StoreGuildBoost.State.Failure ||
-                state.renewalInvoicePreviewFetch is InvoicePreviewFetch.Error ||
-                state.skuDetailsState is StoreGooglePlaySkuDetails.State.Failure
+                state.renewalInvoicePreviewFetch is InvoicePreviewFetch.Error
             ) ViewState.Failure else ViewState.Loading
         }
 

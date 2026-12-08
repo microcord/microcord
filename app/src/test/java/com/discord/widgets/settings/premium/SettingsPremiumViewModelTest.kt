@@ -1,8 +1,6 @@
 package com.discord.widgets.settings.premium
 
 import com.discord.stores.StoreEntitlements
-import com.discord.stores.StoreGooglePlayPurchases
-import com.discord.stores.StoreGooglePlaySkuDetails
 import com.discord.stores.StoreGuildBoost
 import com.discord.stores.StorePaymentSources
 import com.discord.stores.StoreSubscriptions
@@ -22,7 +20,6 @@ class SettingsPremiumViewModelTest {
         assertEquals(null, result.premiumSubscription)
         assertEquals(3, result.pastDueGracePeriodDays)
         assertTrue(result.paymentSources.isEmpty())
-        assertTrue(result.purchases.isEmpty())
     }
 
     @Test
@@ -52,7 +49,5 @@ class SettingsPremiumViewModelTest {
         guildBoostState = StoreGuildBoost.State.Loaded(emptyMap()),
         currentInvoicePreviewFetch = SettingsPremiumViewModel.InvoicePreviewFetch.Invoice(null),
         renewalInvoicePreviewFetch = SettingsPremiumViewModel.InvoicePreviewFetch.Invoice(null),
-        skuDetailsState = StoreGooglePlaySkuDetails.State.Loaded(emptyMap()),
-        purchaseState = StoreGooglePlayPurchases.State.Loaded(),
     )
 }

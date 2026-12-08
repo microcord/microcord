@@ -112,7 +112,7 @@ coverage and passing builds do not establish complete behavioral parity.
 | 10 | Settings and accounts | IN PROGRESS | Nullable updates, account/session flows and persistence regressions |
 | 11 | Voice, calls and video | IN PROGRESS | Join/move/reconnect, audio routes, backgrounding, overlays and teardown |
 | 12 | Extended features | IN PROGRESS | Activities, moderation, integrations and remaining behavioral parity |
-| 13 | Billing and external integrations | IN PROGRESS | Project-owned products, OAuth/App Links and provider configuration |
+| 13 | Billing and external integrations | IN PROGRESS | OAuth/App Links and remaining non-Play billing/provider surfaces (Google Play Billing removed) |
 | 14 | Release hardening | IN PROGRESS | Device/layout matrix, shrinking/keep rules and full regression boundary |
 | 15 | Generated view bindings | IN PROGRESS | Remaining static view lookups and justified dynamic-lookup exceptions |
 
@@ -264,7 +264,7 @@ coverage and passing builds do not establish complete behavioral parity.
 | Native binaries | Compiled bridge preservation was approved where public artifacts could not satisfy the exact JNI contract; keep provenance and lifecycle checks |
 | Firebase | Reuse of Discord's client-side FCM configuration was explicitly approved on 2026-08-11; Admin/service-account credentials are excluded |
 | Giphy | The embedded API key is a public client key, confirmed by the user; retain it |
-| External services | Missing project-owned OAuth, products or signing relationships must degrade safely; Samsung OAuth is out of scope |
+| External services | Missing project-owned OAuth or signing relationships must degrade safely; Samsung OAuth is out of scope; Google Play Billing (`com.android.billingclient`, `GooglePlayBillingManager`, `StoreGooglePlayPurchases`, `StoreGooglePlaySkuDetails`, `WidgetChoosePlan`) was completely removed by explicit user request (2026-12-08) since Manticord is not distributed via Google Play |
 | Signing | Local and CI debug/release APKs use the same repository development identity for in-place updates; it is not a production trust identity |
 | Releases | Pushes produce debug artifacts; manual workflow runs publish a signed APK and matching update manifest |
 | Vendored dependency | `com.github.mmin18:RealtimeBlurView:82df3520b4` (v1.2.1, Apache 2.0) is checked in as an AAR under `third_party/maven` and resolved from there: JitPack stopped serving that version (404), so a machine without a warm Gradle cache could not build. The older `f54dc3c34d` that JitPack still serves lacks v1.2.1's fallback blur implementation, so it was not substituted |
@@ -337,9 +337,10 @@ Endpoint contracts, deployment instructions and cache limits live in
    Real killed/frozen-process MESSAGE_CREATE delivery is still unverified on device.
    Channels created before the reference HIGH importance keep DEFAULT (no heads-up)
    until their ids change or the user raises them.
-4. **Integrations:** project-owned OAuth/App Links and billing products remain
-   separate from reconstructing the UI and transport. New Spotify account linking
-   and unsupported captcha providers require their own confirmed integration work.
+4. **Integrations:** project-owned OAuth/App Links remain separate from
+   reconstructing the UI and transport (Google Play Billing was removed by user
+   request). New Spotify account linking and unsupported captcha providers
+   require their own confirmed integration work.
 5. **UI coverage:** finish static view-binding migration and validate RTL, large
    fonts, tablet/landscape layouts, accessibility and dynamic profile palettes.
    Custom themes are checked on Android 16 only; icon tints, wallpapers, fonts

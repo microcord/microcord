@@ -228,7 +228,6 @@ dependencies {
     implementation(libs.apng)
     implementation(libs.photoeditor)
     implementation(libs.androidsvg)
-    implementation(libs.billing)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.cardview)

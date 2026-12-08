@@ -100,7 +100,6 @@ import com.discord.utilities.analytics.IdleTracker
 import com.discord.utilities.analytics.SessionHeartbeat
 import com.discord.utilities.analytics.AnalyticsTracker
 import com.discord.utilities.cache.SharedPreferencesProvider
-import com.discord.utilities.billing.BillingUtils
 import com.discord.utilities.logging.BootLog
 import com.discord.utilities.logging.BootLogEvent
 import com.discord.utilities.logging.StartupMetrics
@@ -810,15 +809,6 @@ class StoreStream private constructor(
         observationDeck = observationDeck,
         restApi = { if (::restApi.isInitialized) restApi else null },
     )
-    private val googlePlayPurchases = StoreGooglePlayPurchases(
-        observationDeck = observationDeck,
-        dispatcher = dispatcher,
-        restApi = { if (::restApi.isInitialized) restApi else null },
-        clock = clock,
-        analytics = BillingUtils.paymentFlowAnalytics,
-        verifyPurchases = BillingUtils::verifyPurchases,
-    )
-    private val googlePlaySkuDetails = StoreGooglePlaySkuDetails(observationDeck, dispatcher)
     private val subscriptions = StoreSubscriptions(
         observationDeck = observationDeck,
         dispatcher = dispatcher,
@@ -1159,8 +1149,6 @@ class StoreStream private constructor(
         applicationStreamPreviews,
         entitlements,
         collectibles,
-        googlePlayPurchases,
-        googlePlaySkuDetails,
         subscriptions,
         paymentSources,
         // Threads and forums
@@ -4358,8 +4346,6 @@ class StoreStream private constructor(
         @JvmStatic fun getStreamContexts() = requireInstance().streamContextService
         @JvmStatic fun getEntitlements() = requireInstance().entitlements
         @JvmStatic fun getCollectibles() = requireInstance().collectibles
-        @JvmStatic fun getGooglePlayPurchases() = requireInstance().googlePlayPurchases
-        @JvmStatic fun getGooglePlaySkuDetails() = requireInstance().googlePlaySkuDetails
         @JvmStatic fun getSubscriptions() = requireInstance().subscriptions
         @JvmStatic fun getPaymentSources() = requireInstance().paymentSources
         @JvmStatic fun getNavigation() = requireInstance().navigation

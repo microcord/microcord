@@ -68,12 +68,6 @@ class PremiumUtilsTest {
     }
 
     @Test
-    fun `micro amounts convert to minor currency units`() {
-        assertEquals(999, PremiumUtils.microAmountToMinor(9_990_000L))
-        assertEquals(0, PremiumUtils.microAmountToMinor(9_999L))
-    }
-
-    @Test
     fun `premium stickers are Nitro and Nitro Basic, not Nitro Classic`() {
         assertTrue(PremiumTier.TIER_2.grantsAccessToPremiumStickers())
         assertTrue(PremiumTier.TIER_0.grantsAccessToPremiumStickers())

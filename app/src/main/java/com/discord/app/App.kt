@@ -7,7 +7,6 @@ import android.os.Looper
 import androidx.appcompat.app.AppCompatDelegate
 import com.discord.dialogs.WidgetMaskedLinksDialog
 import com.discord.stores.StoreStream
-import com.discord.utilities.billing.GooglePlayBillingManager
 import com.discord.utilities.cache.SharedPreferencesProvider
 import com.discord.utilities.error.RestApiError
 import com.discord.utilities.captcha.ActivityCaptchaSolver
@@ -114,7 +113,6 @@ class App : Application(), Configuration.Provider {
         GuildsListStoreHooks.install()
         Handler(Looper.getMainLooper()).postDelayed(
             {
-                GooglePlayBillingManager.init(this)
                 rx.schedulers.Schedulers.io().createWorker().schedule { KrispAssetPack.install(this) }
                 VoiceEngineServiceController.INSTANCE.init(this)
                 // Initializes WorkManager, which also reschedules work a force-stop cancelled.

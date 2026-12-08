@@ -1,6 +1,5 @@
 package com.discord.widgets.servers.guildboost
 
-import com.android.billingclient.api.Purchase
 import com.discord.R
 import com.discord.api.premium.PremiumTier
 import com.discord.api.user.NsfwAllowance
@@ -9,14 +8,11 @@ import com.discord.models.domain.ModelSubscription
 import com.discord.models.guild.Guild
 import com.discord.models.user.MeUser
 import com.discord.stores.Dispatcher
-import com.discord.stores.StoreGooglePlayPurchases
 import com.discord.stores.StoreGuildBoost
 import com.discord.stores.StoreSubscriptions
 import com.discord.utilities.time.Clock
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import rx.Observable
@@ -103,17 +99,9 @@ class GuildBoostViewModelTest {
     }
 
     @Test
-    fun `purchase routing handles unacknowledged records and carries current plan`() {
-        val purchase = purchase(acknowledged = false)
-        assertEvent(subscription(), GuildBoostViewModel.Event.UnacknowledgedPurchase, listOf(purchase))
-        assertEvent(
-            subscription(plan = "premium_guild_1_monthly"),
-            GuildBoostViewModel.Event.LaunchPurchaseSubscription(
-                "Footer",
-                guild.id,
-                "premium_guild_1_monthly",
-            ),
-        )
+    fun `out of slots without active restrictions routes to desktop alert`() {
+        assertEvent(null, GuildBoostViewModel.Event.ShowDesktopAlertDialog)
+        assertEvent(subscription(plan = "premium_guild_1_monthly"), GuildBoostViewModel.Event.ShowDesktopAlertDialog)
     }
 
     @Test
@@ -125,19 +113,12 @@ class GuildBoostViewModelTest {
         assertEquals(100, WidgetGuildBoost.totalProgress(3, 14, standard))
     }
 
-    @Test
-    fun `missing Play products fail closed`() {
-        assertFalse(WidgetGuildBoost.hasPurchasableGuildBoostPlan(emptySet()))
-        assertTrue(WidgetGuildBoost.hasPurchasableGuildBoostPlan(setOf("premium_guild_1_monthly")))
-    }
-
     private fun assertEvent(
         subscription: ModelSubscription?,
         expected: GuildBoostViewModel.Event,
-        purchases: List<Purchase> = emptyList(),
     ) {
         val viewModel = viewModel()
-        viewModel.handleStoreState(state(subscription = subscription, purchases = purchases))
+        viewModel.handleStoreState(state(subscription = subscription))
         val events = TestSubscriber<GuildBoostViewModel.Event>()
         viewModel.observeEvents().subscribe(events)
         viewModel.subscribeClicked("Footer")
@@ -156,13 +137,11 @@ class GuildBoostViewModelTest {
         guildBoostState: StoreGuildBoost.State = StoreGuildBoost.State.Loaded(emptyMap()),
         slots: Map<Long, ModelGuildBoostSlot>? = null,
         subscription: ModelSubscription? = null,
-        purchases: List<Purchase> = emptyList(),
     ) = GuildBoostViewModel.StoreState(
         slots?.let { StoreGuildBoost.State.Loaded(it) } ?: guildBoostState,
         StoreSubscriptions.SubscriptionsState.Loaded(listOfNotNull(subscription)),
         me,
         guild,
-        StoreGooglePlayPurchases.State.Loaded(subscriptionPurchases = purchases),
     )
 
     private fun slot(id: Long) = ModelGuildBoostSlot(null, id, 100L + id, null, false)
@@ -187,11 +166,6 @@ class GuildBoostViewModelTest {
         paymentGatewayPlanId = plan,
         statusValue = status.intRepresentation,
         typeValue = 1,
-    )
-
-    private fun purchase(acknowledged: Boolean) = Purchase(
-        """{"packageName":"dev.mantikafasi.manticord","productId":"sku","purchaseToken":"token","purchaseState":0,"acknowledged":$acknowledged}""",
-        "signature",
     )
 
     private val guild = Guild(id = 10L, name = "Guild")

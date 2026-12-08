@@ -8,20 +8,13 @@ import androidx.annotation.StringRes
 import com.discord.R
 import com.discord.api.premium.PremiumTier
 import com.discord.i18n.FormatUtils
-import com.discord.utilities.billing.GooglePlayInAppSku
-import com.discord.utilities.billing.premiumTier1Month
-import com.discord.utilities.billing.premiumTier1Year
-import com.discord.utilities.billing.premiumTier2Month
-import com.discord.utilities.billing.premiumTier2Year
 import com.discord.utilities.time.TimeUtils
 
 /**
  * Gift links, gift art, and the countdown shown on an unclaimed gift.
  *
- * The purchase flow itself (`buyGift`) is not reconstructed: it drives Google Play Billing through
- * `GooglePlayBillingManager`/`StoreGooglePlayPurchases`, neither of which exists in this project.
- * Everything here is the presentation side, which the chat gift row and the gift sheet need
- * regardless of whether purchasing works.
+ * Google Play Billing was removed by explicit project decision, so only the presentation side
+ * (used by chat gift rows and gift sheets) is kept here.
  */
 object GiftingUtils {
 
@@ -44,16 +37,6 @@ object GiftingUtils {
     fun getTierForSku(skuId: Long?): PremiumTier? = when (skuId) {
         NITRO_CLASSIC_SKU_ID -> PremiumTier.TIER_1
         NITRO_SKU_ID -> PremiumTier.TIER_2
-        else -> null
-    }
-
-    /** Plan artwork for a purchasable gift SKU. */
-    @DrawableRes
-    fun getIconForSku(inAppSku: GooglePlayInAppSku): Int? = when (inAppSku.paymentGatewaySkuId) {
-        premiumTier1Month.paymentGatewaySkuId -> R.drawable.ic_plan_premium_tier_1
-        premiumTier1Year.paymentGatewaySkuId -> R.drawable.ic_plan_premium_tier_1_year
-        premiumTier2Month.paymentGatewaySkuId -> R.drawable.ic_plan_premium_tier_2
-        premiumTier2Year.paymentGatewaySkuId -> R.drawable.ic_plan_premium_tier_2_year
         else -> null
     }
 

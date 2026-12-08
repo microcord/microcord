@@ -427,8 +427,6 @@ class StoreStreamWiringTest {
         val publishedV2 = listOf(
             StoreStream.getApplicationStreamPreviews(),
             StoreStream.getEntitlements(),
-            StoreStream.getGooglePlayPurchases(),
-            StoreStream.getGooglePlaySkuDetails(),
             StoreStream.getGuildsNsfw(),
             StoreStream.getMaskedLinks(),
             StoreStream.getMediaFavorites(),

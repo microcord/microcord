@@ -13,17 +13,13 @@ import com.discord.app.AppFragment
 import com.discord.app.AppScreenRouter
 import com.discord.app.AppViewFlipper
 import com.discord.restapi.RestAPIParams
-import com.discord.stores.StoreGooglePlaySkuDetails
 import com.discord.stores.StoreStream
-import com.discord.utilities.billing.InAppSkuConfig
-import com.discord.utilities.billing.premiumGifts
 import com.discord.utilities.gifting.GiftingUtils
 import com.discord.utilities.premium.BlockRussianPurchasesUtils
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
-import com.discord.views.premium.GiftSelectView
 import com.google.android.material.textfield.TextInputLayout
 
 class WidgetSettingsGifting : AppFragment(R.layout.widget_settings_gifting) {
@@ -116,22 +112,7 @@ class WidgetSettingsGifting : AppFragment(R.layout.widget_settings_gifting) {
     }
 
     private fun configurePurchaseSection(view: View) {
-        val section = view.findViewById<View>(R.id.settings_gifting_purchase_gift_section)
-        if (!InAppSkuConfig.isInstalled) {
-            section.visibility = View.GONE
-            return
-        }
-        val details = (StoreStream.getGooglePlaySkuDetails().getState() as? StoreGooglePlaySkuDetails.State.Loaded)?.skuDetails.orEmpty()
-        val views = listOf(
-            R.id.gift_select_premium_tier_1_month,
-            R.id.gift_select_premium_tier_1_year,
-            R.id.gift_select_premium_tier_2_month,
-            R.id.gift_select_premium_tier_2_year,
-        ).map { id -> view.findViewById<GiftSelectView>(id) }
-        premiumGifts.zip(views).forEach { (sku, giftView: GiftSelectView) ->
-            sku.skuDetails = details[sku.paymentGatewaySkuId]
-            giftView.configure(sku) { /* Billing manager intentionally absent until Manticord owns products. */ }
-        }
+        view.findViewById<View>(R.id.settings_gifting_purchase_gift_section).visibility = View.GONE
     }
 
     companion object {
