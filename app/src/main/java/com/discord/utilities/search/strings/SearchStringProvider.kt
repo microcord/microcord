@@ -22,6 +22,9 @@ interface SearchStringProvider {
     val fileTypeFilterString: String
     val fileNameFilterString: String
     val pinnedFilterString: String
+    val scopeFilterString: String get() = "scope"
+    val scopeAllAnswerString: String get() = "all"
+    val scopeCurrentAnswerString: String get() = "current"
 
     val linkAnswerString: String
     val embedAnswerString: String

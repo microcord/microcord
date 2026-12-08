@@ -14,6 +14,7 @@ import com.discord.utilities.search.suggestion.entries.DateSuggestion
 import com.discord.utilities.search.suggestion.entries.FilterSuggestion
 import com.discord.utilities.search.suggestion.entries.HasSuggestion
 import com.discord.utilities.search.suggestion.entries.RecentQuerySuggestion
+import com.discord.utilities.search.suggestion.entries.ScopeSuggestion
 import com.discord.utilities.search.suggestion.entries.SearchSuggestion
 import com.discord.utilities.search.suggestion.entries.UserSuggestion
 import com.discord.widgets.search.SearchStore
@@ -50,6 +51,7 @@ class WidgetSearchSuggestionsViewModel(
                     is HasSuggestion -> add(WidgetSearchSuggestionsAdapter.getHasItem(suggestion))
                     is AuthorTypeSuggestion -> add(WidgetSearchSuggestionsAdapter.getAuthorTypeItem(suggestion))
                     is DateSuggestion -> add(WidgetSearchSuggestionsAdapter.getDateItem(suggestion))
+                    is ScopeSuggestion -> add(WidgetSearchSuggestionsAdapter.getScopeItem(suggestion))
                     is ChannelSuggestion -> add(WidgetSearchSuggestionsAdapter.getInChannelItem(suggestion))
                     is RecentQuerySuggestion ->
                         add(WidgetSearchSuggestionsAdapter.getRecentQueryItem(suggestion))

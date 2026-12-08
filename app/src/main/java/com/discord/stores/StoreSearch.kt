@@ -109,17 +109,21 @@ class StoreSearch(
     fun initForGuild(guildId: Long, searchStringProvider: SearchStringProvider) {
         init(SearchTarget(SearchTarget.Type.GUILD, guildId), searchStringProvider)
         SearchSuggestionEngine.targetGuildId = guildId
+        SearchSuggestionEngine.scopeAvailable = false
     }
 
     fun initForChannel(channelId: Long, searchStringProvider: SearchStringProvider) {
         init(SearchTarget(SearchTarget.Type.CHANNEL, channelId), searchStringProvider)
         SearchSuggestionEngine.targetGuildId = null
+        // `scope:all` only makes sense from a DM: it widens to every DM, not to a guild.
+        SearchSuggestionEngine.scopeAvailable = StoreStream.getChannels().getChannel(channelId)?.guildId == 0L
     }
 
     /** Searches every private channel at once; there is no id to scope it to. */
     fun initForDms(searchStringProvider: SearchStringProvider) {
         init(SearchTarget(SearchTarget.Type.DMS, 0L), searchStringProvider)
         SearchSuggestionEngine.targetGuildId = null
+        SearchSuggestionEngine.scopeAvailable = false
     }
 
     @Synchronized

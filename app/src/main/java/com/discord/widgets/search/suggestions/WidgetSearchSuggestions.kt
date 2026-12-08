@@ -127,6 +127,9 @@ class WidgetSearchSuggestions : AppFragment(R.layout.widget_search_suggestions) 
         adapter.onDateClicked = { suggestion ->
             showDateSelector(suggestion.filterType, suggestion.initialDateMillis)
         }
+        adapter.onScopeClicked = { suggestion ->
+            input.onScopeClicked(suggestion.all, searchStringProvider.scopeFilterString, suggestion.text, query)
+        }
         adapter.onRecentQueryClicked = input::onQueryClicked
         adapter.onClearHistoryClicked = searchStore::clearHistory
     }

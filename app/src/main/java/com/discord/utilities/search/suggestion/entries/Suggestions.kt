@@ -44,8 +44,14 @@ data class FilterSuggestion(val filterType: FilterType) : SearchSuggestion {
             FilterType.FILE_TYPE -> searchStringProvider.fileTypeFilterString
             FilterType.FILE_NAME -> searchStringProvider.fileNameFilterString
             FilterType.PINNED -> searchStringProvider.pinnedFilterString
+            FilterType.SCOPE -> searchStringProvider.scopeFilterString
         } + ":"
     }
+}
+
+/** `all` or `current`, offered while `scope:` is open. */
+data class ScopeSuggestion(val all: Boolean, val text: String) : SearchSuggestion {
+    override val category = SearchSuggestion.Category.SCOPE
 }
 
 /** A media kind offered while `has:` is open. */

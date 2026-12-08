@@ -21,6 +21,7 @@ import com.discord.utilities.search.suggestion.entries.DateSuggestion
 import com.discord.utilities.search.suggestion.entries.FilterSuggestion
 import com.discord.utilities.search.suggestion.entries.HasSuggestion
 import com.discord.utilities.search.suggestion.entries.RecentQuerySuggestion
+import com.discord.utilities.search.suggestion.entries.ScopeSuggestion
 import com.discord.utilities.search.suggestion.entries.SearchSuggestion
 import com.discord.utilities.search.suggestion.entries.UserSuggestion
 import com.discord.utilities.search.validation.SearchData
@@ -56,6 +57,9 @@ object SearchSuggestionEngine {
     /** Null while searching a private channel: there is no guild to request members from. */
     var targetGuildId: Long? = null
 
+    /** True while searching one DM, where `scope:` can widen the search to every DM. */
+    var scopeAvailable: Boolean = false
+
     init {
         setupMemberRequestSubscription()
     }
@@ -72,7 +76,7 @@ object SearchSuggestionEngine {
         val rawContent = if (inputEndsWithWhitespace) "" else getRawContent(input)
 
         if (currentFilter != null) {
-            suggestions += getUserSuggestions(rawContent, currentFilter, searchData.users)
+            suggestions += getUserSuggestions(rawContent, currentFilter, searchData.users, searchData.meId)
             suggestions += getChannelSuggestions(
                 rawContent,
                 currentFilter,
@@ -82,11 +86,13 @@ object SearchSuggestionEngine {
             suggestions += getHasSuggestions(rawContent, currentFilter, searchStringProvider)
             suggestions += getAuthorTypeSuggestions(rawContent, currentFilter, searchStringProvider)
             suggestions += getDateSuggestions(rawContent, currentFilter)
+            suggestions += getScopeSuggestions(rawContent, currentFilter, searchStringProvider)
         } else {
             suggestions += getFilterSuggestions(
                 rawContent,
                 searchStringProvider,
                 includeInChannels = searchData.channels.isNotEmpty(),
+                includeScope = scopeAvailable,
             )
         }
 
@@ -118,13 +124,26 @@ object SearchSuggestionEngine {
         rawContent: CharSequence,
         searchStringProvider: SearchStringProvider,
         includeInChannels: Boolean,
+        includeScope: Boolean = false,
     ): List<SearchSuggestion> =
         // `IN` is suppressed when the target has no channels to name (a DM); it stays reachable
         // through the `#` shorthand either way.
-        FilterType.OFFERED
+        (if (includeScope) FilterType.OFFERED + FilterType.SCOPE else FilterType.OFFERED)
             .filter { includeInChannels || it != FilterType.IN }
             .filter { FilterSuggestion.canComplete(rawContent, it, searchStringProvider) }
             .map(::FilterSuggestion)
+
+    private fun getScopeSuggestions(
+        rawContent: CharSequence,
+        currentFilterType: FilterType,
+        strings: SearchStringProvider,
+    ): List<ScopeSuggestion> {
+        if (currentFilterType != FilterType.SCOPE) return emptyList()
+        return listOf(
+            ScopeSuggestion(all = true, text = strings.scopeAllAnswerString),
+            ScopeSuggestion(all = false, text = strings.scopeCurrentAnswerString),
+        ).filter { it.text.contains(rawContent, ignoreCase = true) }
+    }
 
     private fun getHasSuggestions(
         rawContent: CharSequence,
@@ -185,6 +204,7 @@ object SearchSuggestionEngine {
         rawContent: CharSequence,
         currentFilter: FilterType,
         users: Map<Long, com.discord.models.guild.UserGuildMember>,
+        meId: Long? = null,
     ): Collection<UserSuggestion> {
         val targetType = when (currentFilter) {
             FilterType.FROM -> UserSuggestion.TargetType.FROM
@@ -194,10 +214,19 @@ object SearchSuggestionEngine {
 
         membersRequestSubject.onNext(rawContent)
 
+        // Manticord addition (after the Scout plugin): typing `me` offers yourself, and you are
+        // always listed first among the matches.
+        val me = meId?.let(users::get)?.takeIf { member ->
+            ME_KEYWORD.startsWith(rawContent.toString().lowercase()) ||
+                UserSuggestion.canComplete(member.user.username, member.user.discriminator, member.nickname, rawContent)
+        }?.let { UserSuggestion(it.user, targetType, it.guildMember) }
+
         val sortResults = users.size < MAX_USER_SORTING_THRESHOLD
         val matches = TreeSet<UserSuggestion>()
-        users.values.forEach { userGuildMember ->
+        val limit = if (me != null) MAX_ENTRY_TYPE_COUNT - 1 else MAX_ENTRY_TYPE_COUNT
+        for (userGuildMember in users.values) {
             val user = userGuildMember.user
+            if (user.id == meId) continue
             if (UserSuggestion.canComplete(
                     user.username,
                     user.discriminator,
@@ -206,11 +235,13 @@ object SearchSuggestionEngine {
                 )
             ) {
                 matches += UserSuggestion(user, targetType, userGuildMember.guildMember)
-                if (!sortResults && matches.size >= MAX_ENTRY_TYPE_COUNT) return matches
+                if (!sortResults && matches.size >= limit) break
             }
         }
-        return matches.take(MAX_ENTRY_TYPE_COUNT)
+        return listOfNotNull(me) + matches.take(limit)
     }
+
+    private const val ME_KEYWORD = "me"
 
     private fun setupMemberRequestSubscription() {
         membersRequestSubject

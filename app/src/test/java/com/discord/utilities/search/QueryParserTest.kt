@@ -18,6 +18,11 @@ import com.discord.utilities.search.suggestion.SearchSuggestionEngine
 import com.discord.utilities.search.suggestion.entries.FilterSuggestion
 import com.discord.utilities.search.suggestion.entries.AuthorTypeSuggestion
 import com.discord.utilities.search.suggestion.entries.DateSuggestion
+import com.discord.utilities.search.suggestion.entries.ScopeSuggestion
+import com.discord.utilities.search.suggestion.entries.UserSuggestion
+import com.discord.utilities.search.query.node.answer.ScopeNode
+import com.discord.models.guild.UserGuildMember
+import com.discord.models.user.CoreUser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -247,6 +252,65 @@ class QueryParserTest {
     fun repeatedTextIsSearchedOnce() {
         val query = SearchQuery.Builder().buildFrom(parse("hi has:link hi"), SearchData())
         assertEquals(listOf("hi"), query.params[SearchQuery.PARAM_CONTENT])
+    }
+
+    @Test
+    fun rawIdAfterASpaceStillResolves() {
+        val nodes = parse("from: 123456789012345678 hello").toMutableList()
+        nodes.preprocess(SearchData())
+        val query = SearchQuery.Builder().buildFrom(nodes, SearchData())
+
+        assertEquals(listOf("123456789012345678"), query.params[SearchQuery.PARAM_AUTHOR_ID])
+        assertEquals(listOf("hello"), query.params[SearchQuery.PARAM_CONTENT])
+    }
+
+    @Test
+    fun scopeAllMarksTheQueryButIsNotASearchOnItsOwn() {
+        val nodes = parse("scope:all hello")
+        assertEquals(ScopeNode(true, "all"), nodes[1])
+
+        val query = SearchQuery.Builder().buildFrom(nodes, SearchData())
+        assertTrue(query.isScopeAll)
+        assertEquals(listOf("hello"), query.params[SearchQuery.PARAM_CONTENT])
+
+        val scopeOnly = SearchQuery.Builder().buildFrom(parse("scope: current"), SearchData())
+        assertTrue(!scopeOnly.isScopeAll)
+        assertTrue(!scopeOnly.isValid)
+        // `all` elsewhere is ordinary text.
+        assertEquals(listOf(ContentNode("all") as QueryNode), parse("all"))
+    }
+
+    @Test
+    fun scopeIsOfferedOnlyWhereAvailable() {
+        fun scopeOffered() = SearchSuggestionEngine.getSuggestions(parse("sc"), SearchData(), EnglishSearchStrings, emptyList())
+            .any { it is FilterSuggestion && it.filterType == FilterType.SCOPE }
+        try {
+            SearchSuggestionEngine.scopeAvailable = false
+            assertTrue(!scopeOffered())
+            SearchSuggestionEngine.scopeAvailable = true
+            assertTrue(scopeOffered())
+            val answers = SearchSuggestionEngine.getSuggestions(parse("scope:"), SearchData(), EnglishSearchStrings, emptyList())
+            assertEquals(listOf(true, false), answers.filterIsInstance<ScopeSuggestion>().map { it.all })
+        } finally {
+            SearchSuggestionEngine.scopeAvailable = false
+        }
+    }
+
+    @Test
+    fun meIsOfferedFirstAndForTheMeKeyword() {
+        val me = CoreUser(id = 1L, username = "zed")
+        val other = CoreUser(id = 2L, username = "alice")
+        val searchData = SearchData(
+            users = mapOf(1L to UserGuildMember(me, null), 2L to UserGuildMember(other, null)),
+            meId = 1L,
+        )
+        fun users(text: String) = SearchSuggestionEngine
+            .getSuggestions(parse(text), searchData, EnglishSearchStrings, emptyList())
+            .filterIsInstance<UserSuggestion>().map { it.userId }
+
+        assertEquals(listOf(1L, 2L), users("from:"))
+        assertEquals(listOf(1L), users("from:me"))
+        assertEquals(listOf(2L), users("mentions:ali"))
     }
 
     @Test

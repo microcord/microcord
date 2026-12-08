@@ -56,6 +56,12 @@ open class SearchFetcher {
         cursor: SearchCursor?,
     ): Observable<ModelSearchResponse> {
         val params = searchQuery.params
+        // `scope:all` in a DM search: the same query, sent to the cross-DM endpoint instead.
+        val searchTarget = if (searchQuery.isScopeAll && searchTarget.type == SearchTarget.Type.CHANNEL) {
+            SearchTarget(SearchTarget.Type.DMS, 0L)
+        } else {
+            searchTarget
+        }
         return Observable
             .defer {
                 // Read inside `defer` so each retry sends the attempt count as of that attempt.

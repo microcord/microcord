@@ -18,6 +18,9 @@ class ContextSearchStringProvider(context: Context) : SearchStringProvider {
     override val fileTypeFilterString: String = context.getString(R.string.search_filter_file_type)
     override val fileNameFilterString: String = context.getString(R.string.search_filter_file_name)
     override val pinnedFilterString: String = context.getString(R.string.search_filter_pinned)
+    override val scopeFilterString: String = context.getString(R.string.search_filter_scope)
+    override val scopeAllAnswerString: String = context.getString(R.string.search_answer_scope_all)
+    override val scopeCurrentAnswerString: String = context.getString(R.string.search_answer_scope_current)
 
     override val linkAnswerString: String = context.getString(R.string.search_answer_has_link)
     override val embedAnswerString: String = context.getString(R.string.search_answer_has_embed)

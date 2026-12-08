@@ -28,9 +28,11 @@ class StoreSearchData(
         val source = when (searchTarget.type) {
             SearchTarget.Type.GUILD -> getGuildSearchData(searchTarget.id)
             SearchTarget.Type.CHANNEL -> getChannelSearchData(searchTarget.id)
-            // No guild to enumerate members or channels from, so only `has:`-style filters and free
-            // text are suggestible.
-            SearchTarget.Type.DMS -> Observable.just(SearchData())
+            // No guild to enumerate members or channels from; only the viewer is known, so `from:`
+            // can still offer and resolve yourself.
+            SearchTarget.Type.DMS -> storeUser.observeMe().map { me ->
+                SearchData.Builder().buildForChannel(null, me, emptyMap())
+            }
         }
         source.computationBuffered().distinctUntilChanged().appSubscribe(
             errorClass = StoreSearchData::class.java,

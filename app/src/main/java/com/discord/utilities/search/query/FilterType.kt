@@ -21,6 +21,8 @@ enum class FilterType {
     FILE_TYPE,
     FILE_NAME,
     PINNED,
+    /** Manticord addition: `scope:all` widens a DM search to every DM. Offered only in a DM. */
+    SCOPE,
     ;
 
     companion object {

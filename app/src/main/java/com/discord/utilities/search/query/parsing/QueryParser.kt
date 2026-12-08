@@ -11,6 +11,7 @@ import com.discord.utilities.search.query.node.answer.AuthorTypeNode
 import com.discord.utilities.search.query.node.answer.ChannelNode
 import com.discord.utilities.search.query.node.answer.DateNode
 import com.discord.utilities.search.query.node.answer.PinnedNode
+import com.discord.utilities.search.query.node.answer.ScopeNode
 import com.discord.utilities.search.query.node.answer.HasAnswerOption
 import com.discord.utilities.search.query.node.answer.HasNode
 import com.discord.utilities.search.query.node.answer.UserNode
@@ -44,6 +45,8 @@ class QueryParser(
         addRule(authorTypeAnswerRule(searchStringProvider))
         addRule(filterRule(FilterType.PINNED, searchStringProvider.pinnedFilterString))
         addRule(pinnedAnswerRule())
+        addRule(filterRule(FilterType.SCOPE, searchStringProvider.scopeFilterString))
+        addRule(scopeAnswerRule(searchStringProvider))
         // `during` and its `on` alias are one filter; both keywords have to be matched before the
         // date answer rule, or the date is consumed as free text.
         addRule(filterRule(FilterType.DURING, searchStringProvider.duringFilterString))
@@ -151,6 +154,20 @@ class QueryParser(
                 val raw = matcher.group(1)!!
                 PinnedNode(PinnedNode.parse(raw) == true, raw)
             }
+
+        /** `scope:all` / `scope:current`, only directly after `scope:`. */
+        fun scopeAnswerRule(strings: SearchStringProvider): Rule<Context, QueryNode, Unit> {
+            val all = strings.scopeAllAnswerString
+            val current = strings.scopeCurrentAnswerString
+            val pattern = Pattern.compile(
+                """^(?:\s*(${Pattern.quote(all)}|${Pattern.quote(current)}))$WORD_END""",
+                Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE,
+            )
+            return followsRule(listOf(strings.scopeFilterString), pattern) { matcher ->
+                val text = matcher.group(1)!!
+                ScopeNode(text.equals(all, ignoreCase = true), text)
+            }
+        }
 
         /**
          * `yyyy[-MM[-dd]]` or one of RN's date words, directly after a date filter. Which bound it

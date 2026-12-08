@@ -125,6 +125,14 @@ interface SearchInputStore {
         query: MutableList<QueryNode>,
     )
 
+    /** `scope:all` / `scope:current` (Manticord addition). */
+    fun onScopeClicked(
+        all: Boolean,
+        filterString: CharSequence,
+        answerString: CharSequence,
+        query: MutableList<QueryNode>,
+    )
+
     /** Replays a whole query from history. */
     fun onQueryClicked(query: List<QueryNode>)
 }

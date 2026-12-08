@@ -25,7 +25,7 @@ data class SearchData(
     val users: Map<Long, UserGuildMember> = emptyMap(),
     val channels: Map<Long, Channel> = emptyMap(),
     val channelPermissions: Map<Long, Long> = emptyMap(),
-    private val meId: Long? = null,
+    val meId: Long? = null,
 ) {
 
     fun getUserId(username: String, discriminator: Int): Long? =

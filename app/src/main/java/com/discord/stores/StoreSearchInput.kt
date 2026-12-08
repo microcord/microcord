@@ -11,6 +11,7 @@ import com.discord.utilities.search.query.node.answer.AuthorTypeNode
 import com.discord.utilities.search.query.node.answer.DateNode
 import com.discord.utilities.search.query.node.answer.HasAnswerOption
 import com.discord.utilities.search.query.node.answer.HasNode
+import com.discord.utilities.search.query.node.answer.ScopeNode
 import com.discord.utilities.search.query.node.answer.UserNode
 import com.discord.utilities.search.query.node.content.ContentNode
 import com.discord.utilities.search.query.node.filter.FilterNode
@@ -88,10 +89,22 @@ class StoreSearchInput : SearchInputStore {
                 FilterType.FILE_TYPE -> searchStringProvider.fileTypeFilterString
                 FilterType.FILE_NAME -> searchStringProvider.fileNameFilterString
                 FilterType.PINNED -> searchStringProvider.pinnedFilterString
+                FilterType.SCOPE -> searchStringProvider.scopeFilterString
             },
         )
         replaceAndPublish(query.size, listOf(filter), query)
     }
+
+    override fun onScopeClicked(
+        all: Boolean,
+        filterString: CharSequence,
+        answerString: CharSequence,
+        query: MutableList<QueryNode>,
+    ) = replaceAndPublish(
+        getAnswerReplacementStart(query),
+        listOf(FilterNode(FilterType.SCOPE, filterString), ScopeNode(all, answerString)),
+        query,
+    )
 
     override fun onFromUserClicked(
         userSuggestion: UserSuggestion,

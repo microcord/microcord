@@ -21,5 +21,6 @@ interface SearchSuggestion {
         IN_CHANNEL,
         RECENT_QUERY,
         AUTHOR_TYPE,
+        SCOPE,
     }
 }

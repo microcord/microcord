@@ -27,6 +27,7 @@ import com.discord.utilities.search.query.node.answer.AuthorTypeNode
 import com.discord.utilities.search.query.node.answer.DateNode
 import com.discord.utilities.search.query.node.answer.HasAnswerOption
 import com.discord.utilities.search.query.node.answer.HasNode
+import com.discord.utilities.search.query.node.answer.ScopeNode
 import com.discord.utilities.search.query.node.answer.UserNode
 import com.discord.utilities.search.query.node.content.ContentNode
 import com.discord.utilities.search.query.node.filter.FilterNode
@@ -71,16 +72,19 @@ class DefaultSearchStore(
     override fun initForGuild(guildId: Long, searchStringProvider: SearchStringProvider) {
         init(SearchTarget(SearchTarget.Type.GUILD, guildId), searchStringProvider)
         SearchSuggestionEngine.targetGuildId = guildId
+        SearchSuggestionEngine.scopeAvailable = false
     }
 
     override fun initForChannel(channelId: Long, searchStringProvider: SearchStringProvider) {
         init(SearchTarget(SearchTarget.Type.CHANNEL, channelId), searchStringProvider)
         SearchSuggestionEngine.targetGuildId = null
+        SearchSuggestionEngine.scopeAvailable = StoreStream.getChannels().getChannel(channelId)?.guildId == 0L
     }
 
     override fun initForDms(searchStringProvider: SearchStringProvider) {
         init(SearchTarget(SearchTarget.Type.DMS, 0L), searchStringProvider)
         SearchSuggestionEngine.targetGuildId = null
+        SearchSuggestionEngine.scopeAvailable = false
     }
 
     /**
@@ -245,10 +249,22 @@ class DefaultSearchInputStore : SearchInputStore {
                 FilterType.FILE_TYPE -> searchStringProvider.fileTypeFilterString
                 FilterType.FILE_NAME -> searchStringProvider.fileNameFilterString
                 FilterType.PINNED -> searchStringProvider.pinnedFilterString
+                FilterType.SCOPE -> searchStringProvider.scopeFilterString
             },
         )
         replaceAndPublish(query.size, listOf(filterNode), query)
     }
+
+    override fun onScopeClicked(
+        all: Boolean,
+        filterString: CharSequence,
+        answerString: CharSequence,
+        query: MutableList<QueryNode>,
+    ) = replaceAndPublish(
+        getAnswerReplacementStart(query),
+        listOf(FilterNode(FilterType.SCOPE, filterString), ScopeNode(all, answerString)),
+        query,
+    )
 
     override fun onFromUserClicked(
         userSuggestion: UserSuggestion,
@@ -569,8 +585,10 @@ class DefaultSearchDataStore : SearchDataStore {
         val source = when (searchTarget.type) {
             SearchTarget.Type.GUILD -> guildSearchData(searchTarget.id)
             SearchTarget.Type.CHANNEL -> channelSearchData(searchTarget.id)
-            // No guild to enumerate members or channels from.
-            SearchTarget.Type.DMS -> Observable.just(SearchData())
+            // No guild to enumerate members or channels from; only the viewer is known.
+            SearchTarget.Type.DMS -> StoreStream.getUsers().observeMe().map { me ->
+                SearchData.Builder().buildForChannel(null, me, emptyMap())
+            }
         }
         source
             .distinctUntilChanged()

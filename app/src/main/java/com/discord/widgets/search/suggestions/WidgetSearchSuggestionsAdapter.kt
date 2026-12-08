@@ -11,6 +11,9 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
+import com.discord.databinding.WidgetSearchSuggestionItemHeaderBinding
+import com.discord.databinding.WidgetSearchSuggestionsItemHasBinding
+import com.discord.databinding.WidgetSearchSuggestionsItemSuggestionBinding
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.mg_recycler.MGRecyclerAdapterSimple
 import com.discord.utilities.mg_recycler.MGRecyclerDataPayload
@@ -26,6 +29,7 @@ import com.discord.utilities.search.suggestion.entries.DateSuggestion
 import com.discord.utilities.search.suggestion.entries.FilterSuggestion
 import com.discord.utilities.search.suggestion.entries.HasSuggestion
 import com.discord.utilities.search.suggestion.entries.RecentQuerySuggestion
+import com.discord.utilities.search.suggestion.entries.ScopeSuggestion
 import com.discord.utilities.search.suggestion.entries.SearchSuggestion
 import com.discord.utilities.search.suggestion.entries.UserSuggestion
 import com.discord.utilities.textprocessing.AstRenderer
@@ -50,6 +54,7 @@ class WidgetSearchSuggestionsAdapter(
     var onHasClicked: (HasAnswerOption) -> Unit = {}
     var onAuthorTypeClicked: (AuthorTypeSuggestion) -> Unit = {}
     var onDateClicked: (DateSuggestion) -> Unit = {}
+    var onScopeClicked: (ScopeSuggestion) -> Unit = {}
     var onRecentQueryClicked: (List<QueryNode>) -> Unit = {}
     var onClearHistoryClicked: () -> Unit = {}
 
@@ -102,6 +107,9 @@ class WidgetSearchSuggestionsAdapter(
         fun getDateItem(data: DateSuggestion): MGRecyclerDataPayload =
             SingleTypePayload(data, "date:${data.filterType}", TYPE_HAS)
 
+        fun getScopeItem(data: ScopeSuggestion): MGRecyclerDataPayload =
+            SingleTypePayload(data, "scope:${data.all}", TYPE_HAS)
+
         fun getRecentQueryItem(data: RecentQuerySuggestion): MGRecyclerDataPayload =
             SingleTypePayload(data, data.hashCode().toString(), TYPE_RECENT_QUERY)
     }
@@ -113,12 +121,12 @@ class WidgetSearchSuggestionsAdapter(
         R.layout.widget_search_suggestion_item_header,
         adapter,
     ) {
-        private val label: TextView = itemView.findViewById(R.id.suggestion_item_header)
+        private val binding = WidgetSearchSuggestionItemHeaderBinding.bind(itemView)
 
         override fun onConfigure(position: Int, data: MGRecyclerDataPayload) {
             super.onConfigure(position, data)
             val category = (data as SingleTypePayload<*>).data as SearchSuggestion.Category
-            label.setText(
+            binding.suggestionItemHeader.setText(
                 when (category) {
                     SearchSuggestion.Category.FILTER -> R.string.search_group_header_search_options
                     SearchSuggestion.Category.MENTIONS_USER -> R.string.search_group_header_mentions
@@ -129,6 +137,7 @@ class WidgetSearchSuggestionsAdapter(
                     SearchSuggestion.Category.RECENT_QUERY ->
                         throw IllegalArgumentException("recent queries use the history header")
                     SearchSuggestion.Category.AUTHOR_TYPE -> R.string.search_filter_author_type
+                    SearchSuggestion.Category.SCOPE -> R.string.search_group_header_scope
                 },
             )
         }
@@ -157,19 +166,18 @@ class WidgetSearchSuggestionsAdapter(
         R.layout.widget_search_suggestions_item_suggestion,
         adapter,
     ) {
-        private val container: View = itemView.findViewById(R.id.suggestion_example_container)
-        private val icon: ImageView = itemView.findViewById(R.id.suggestion_example_icon)
-        private val filterLabel: TextView = itemView.findViewById(R.id.suggestion_example_filter)
-        private val answerLabel: TextView = itemView.findViewById(R.id.suggestion_example_answer)
+        private val binding = WidgetSearchSuggestionsItemSuggestionBinding.bind(itemView)
 
         override fun onConfigure(position: Int, data: MGRecyclerDataPayload) {
             super.onConfigure(position, data)
             val filterType = ((data as SingleTypePayload<*>).data as FilterSuggestion).filterType
 
-            container.setOnClickListener { adapter.onFilterClicked(filterType) }
-            icon.setImageDrawable(ContextCompat.getDrawable(icon.context, filterIcon(filterType)))
-            filterLabel.text = boldWithColon(itemView.context.getString(filterText(filterType)))
-            answerLabel.setText(answerText(filterType))
+            binding.suggestionExampleContainer.setOnClickListener { adapter.onFilterClicked(filterType) }
+            binding.suggestionExampleIcon.setImageDrawable(
+                ContextCompat.getDrawable(itemView.context, filterIcon(filterType)),
+            )
+            binding.suggestionExampleFilter.text = boldWithColon(itemView.context.getString(filterText(filterType)))
+            binding.suggestionExampleAnswer.setText(answerText(filterType))
         }
 
         private fun boldWithColon(filter: String): CharSequence =
@@ -191,6 +199,7 @@ class WidgetSearchSuggestionsAdapter(
             FilterType.FILE_TYPE -> R.string.search_filter_file_type
             FilterType.FILE_NAME -> R.string.search_filter_file_name
             FilterType.PINNED -> R.string.search_filter_pinned
+            FilterType.SCOPE -> R.string.search_filter_scope
         }
 
         private fun answerText(filterType: FilterType): Int = when (filterType) {
@@ -204,6 +213,7 @@ class WidgetSearchSuggestionsAdapter(
             FilterType.FILE_TYPE -> R.string.search_answer_file_type
             FilterType.FILE_NAME -> R.string.search_answer_file_name
             FilterType.PINNED -> R.string.search_filter_pinned
+            FilterType.SCOPE -> R.string.search_answer_scope
         }
 
         private fun filterIcon(filterType: FilterType): Int = when (filterType) {
@@ -214,6 +224,7 @@ class WidgetSearchSuggestionsAdapter(
             FilterType.DURING, FilterType.BEFORE, FilterType.AFTER -> R.drawable.ic_calendar_white_24dp
             FilterType.LINK_FROM -> R.drawable.ic_diag_link_24dp
             FilterType.PINNED -> R.drawable.ic_pin_24dp
+            FilterType.SCOPE -> R.drawable.ic_globe_24dp
         }
     }
 
@@ -286,14 +297,14 @@ class WidgetSearchSuggestionsAdapter(
         R.layout.widget_search_suggestions_item_has,
         adapter,
     ) {
-        private val container: View =
-            itemView.findViewById(R.id.search_suggestion_item_has_container)
-        private val icon: ImageView = itemView.findViewById(R.id.search_suggestions_item_has_icon)
-        private val label: TextView = itemView.findViewById(R.id.search_suggestions_item_has_text)
+        private val binding = WidgetSearchSuggestionsItemHasBinding.bind(itemView)
         private val searchStringProvider = ContextSearchStringProvider(itemView.context)
 
         override fun onConfigure(position: Int, data: MGRecyclerDataPayload) {
             super.onConfigure(position, data)
+            val container = binding.searchSuggestionItemHasContainer
+            val icon = binding.searchSuggestionsItemHasIcon
+            val label = binding.searchSuggestionsItemHasText
             when (val suggestion = (data as SingleTypePayload<*>).data) {
                 is HasSuggestion -> {
                     val option = suggestion.hasAnswerOption
@@ -310,6 +321,13 @@ class WidgetSearchSuggestionsAdapter(
                     label.setText(R.string.search_select_date)
                     icon.setImageResource(R.drawable.ic_calendar_white_24dp)
                     container.setOnClickListener { adapter.onDateClicked(suggestion) }
+                }
+                is ScopeSuggestion -> {
+                    label.text = suggestion.text
+                    icon.setImageResource(
+                        if (suggestion.all) R.drawable.ic_globe_24dp else R.drawable.ic_text_channel_white_24dp,
+                    )
+                    container.setOnClickListener { adapter.onScopeClicked(suggestion) }
                 }
             }
         }

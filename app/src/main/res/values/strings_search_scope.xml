@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord addition: the DM search `scope:` filter. Not in the 126.21 resources. -->
+<resources>
+    <string name="search_filter_scope">scope</string>
+    <string name="search_answer_scope">all or current</string>
+    <string name="search_answer_scope_all">all</string>
+    <string name="search_answer_scope_current">current</string>
+    <string name="search_group_header_scope">Search Scope</string>
+</resources>

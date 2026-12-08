@@ -15,8 +15,14 @@ import com.discord.utilities.search.validation.SearchData
  */
 class SearchQuery(val params: Map<String, List<String>>, val includeNsfw: Boolean) {
 
-    /** A query with no parameters at all would match everything, so it is never sent. */
-    val isValid: Boolean get() = params.isNotEmpty()
+    /**
+     * A query with no parameters at all would match everything, so it is never sent. `scope:` only
+     * picks the endpoint, so on its own it does not count.
+     */
+    val isValid: Boolean get() = params.keys.any { it != PARAM_SCOPE }
+
+    /** `scope:all`: a DM search widened to every DM. */
+    val isScopeAll: Boolean get() = params[PARAM_SCOPE]?.lastOrNull() == SCOPE_ALL
 
     /**
      * Walks a query AST once, in order, remembering the filter most recently seen.
@@ -104,6 +110,10 @@ class SearchQuery(val params: Map<String, List<String>>, val includeNsfw: Boolea
         const val PARAM_MIN_ID = "min_id"
         const val PARAM_MAX_ID = "max_id"
         const val PARAM_PINNED = "pinned"
+        /** Client-side only; never sent. See [com.discord.utilities.search.query.node.answer.ScopeNode]. */
+        const val PARAM_SCOPE = "scope"
+        const val SCOPE_ALL = "all"
+        const val SCOPE_CURRENT = "current"
 
         private val TEXT_FILTER_PARAMS = mapOf(
             FilterType.LINK_FROM to PARAM_LINK_HOSTNAME,
