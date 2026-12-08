@@ -949,6 +949,12 @@ object RestAPIParams {
     /** Manticord: React Native's bulk "Add members" to a role (`PATCH guilds/{id}/roles/{id}/members`). */
     data class RoleMemberIds(val memberIds: List<String>)
 
+    /** Manticord: the full overwrite list of `PUT applications/{appId}/guilds/{guildId}/commands/{id}/permissions`. */
+    data class ApplicationCommandPermissions(val permissions: List<Permission>) {
+        /** Ids go out as strings, as every snowflake the client sends. */
+        data class Permission(val id: String, val type: Int, val permission: Boolean)
+    }
+
     data class StartStageInstanceBody(
         val channelId: Long,
         val topic: String,

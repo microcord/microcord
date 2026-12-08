@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Manticord: one installed app in the modern Integrations screen's "Bots and Apps" card: app icon, name,
-  when it was added and by whom, and a chevron when the app has a bot profile to open.
+  when it was added and by whom, and a chevron to the app's own page.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/integrations_app_item" android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="64dp" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="12dp" android:paddingBottom="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
     <com.discord.views.VitoImageView android:id="@+id/integrations_app_item_icon" android:importantForAccessibility="no" style="@style/Avatar.Standard"/>

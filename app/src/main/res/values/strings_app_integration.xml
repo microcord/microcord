@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manticord: strings of the app integration page (Server Settings, Integrations, an app), after the desktop client's. -->
+<resources>
+    <string name="app_integration_app_tag">APP</string>
+    <string name="app_integration_added_by">Added by {user}</string>
+    <string name="app_integration_has_overrides">Has Overrides</string>
+    <string name="app_integration_loading_commands">Loading commands…</string>
+    <string name="app_integration_deny">Deny</string>
+    <string name="app_integration_remove_entry">Remove this permission configuration entry</string>
+    <string name="app_integration_no_access">Cannot modify configurations due to not having access to this application</string>
+    <string name="app_integration_max_overwrites">You have reached the maximum number of permission overrides.</string>
+    <string name="app_integration_locked_self">Cannot modify permission to deny yourself access!</string>
+    <string name="app_integration_locked_user">Cannot modify permission to explicitly deny a user with a higher role than you!</string>
+    <string name="app_integration_locked_role">Cannot modify permission to explicitly deny a role higher or equal to your highest role!</string>
+    <string name="app_integration_lockout_title">Pretty sure you don\'t want to do this</string>
+    <string name="app_integration_lockout_remove_self">You cannot remove the permission for **yourself** because it will remove your access. Grant access to a role you have or allow @everyone before trying again.</string>
+    <string name="app_integration_lockout_remove_role">You cannot remove the permission for **{name}** because it will remove your access as well. Grant access to another role or yourself before trying again.</string>
+    <string name="app_integration_lockout_deny">You cannot deny access for **{name}** because it will remove your access as well. Grant access to another role or yourself before trying again.</string>
+    <string name="app_integration_no_webhook_permission">You don\'t have permission to manage this application\'s webhooks.</string>
+    <string name="app_integration_remove_app">Remove App</string>
+    <string name="app_integration_remove_summary">Removing this integration will remove any apps (including bots and webhooks) on this page from your server. This action cannot be undone.</string>
+    <plurals name="app_integration_permissions_granted">
+        <item quantity="one">{count} permission granted</item>
+        <item quantity="other">{count} permissions granted</item>
+    </plurals>
+</resources>

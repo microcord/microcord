@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Manticord: picks an AutoMod timeout, or the roles or channels a rule ignores. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingTop="16dp" android:paddingBottom="16dp">
-    <TextView android:id="@+id/automod_sheet_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView android:id="@+id/automod_sheet_title" android:layout_marginTop="16dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
     <com.google.android.material.textfield.TextInputLayout android:id="@+id/automod_sheet_search" android:visibility="gone" android:layout_marginTop="12dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" style="@style/ChannelSettings.Input">
         <com.google.android.material.textfield.TextInputEditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/search" android:inputType="text" android:maxLines="1" style="@style/ChannelSettings.Input.EditText"/>
     </com.google.android.material.textfield.TextInputLayout>
     <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp">
         <LinearLayout android:id="@+id/automod_sheet_items" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"/>
     </androidx.core.widget.NestedScrollView>
-    <com.google.android.material.button.MaterialButton android:id="@+id/automod_sheet_save" android:visibility="gone" android:layout_width="match_parent" android:layout_marginTop="8dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:text="@string/save" style="@style/UiKit.Material.Button"/>
+    <com.google.android.material.button.MaterialButton android:id="@+id/automod_sheet_save" android:layout_marginBottom="16dp" android:visibility="gone" android:layout_width="match_parent" android:layout_marginTop="8dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:text="@string/save" style="@style/UiKit.Material.Button"/>
 </LinearLayout>

@@ -1580,6 +1580,29 @@ interface RestAPIInterface {
         @Path("integrationId") integrationId: Long,
     ): Observable<Void>
 
+    // Manticord: the app integration page (desktop's IntegrationPermissionStore routes).
+    @GET("guilds/{guildId}/application-commands/{applicationId}")
+    fun getGuildApplicationCommandsForApplication(
+        @Path("guildId") guildId: Long,
+        @Path("applicationId") applicationId: Long,
+    ): Observable<com.discord.api.commands.GuildApplicationCommandsForApplication>
+
+    /** 404 until the command (or, with the application id, the whole app) has overwrites. */
+    @GET("applications/{applicationId}/guilds/{guildId}/commands/{commandId}/permissions")
+    fun getApplicationCommandPermissions(
+        @Path("applicationId") applicationId: Long,
+        @Path("guildId") guildId: Long,
+        @Path("commandId") commandId: Long,
+    ): Observable<com.discord.api.commands.GuildApplicationCommandPermissions>
+
+    @PUT("applications/{applicationId}/guilds/{guildId}/commands/{commandId}/permissions")
+    fun updateApplicationCommandPermissions(
+        @Path("applicationId") applicationId: Long,
+        @Path("guildId") guildId: Long,
+        @Path("commandId") commandId: Long,
+        @Body body: RestAPIParams.ApplicationCommandPermissions,
+    ): Observable<com.discord.api.commands.GuildApplicationCommandPermissions>
+
     @GET("guilds/{guildId}/invites")
     fun getGuildInvites(@Path("guildId") guildId: Long): Observable<List<ModelInvite>>
 

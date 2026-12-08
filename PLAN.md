@@ -178,7 +178,13 @@ coverage and passing builds do not establish complete behavioral parity.
   sheet. Vanity URL and the Integrations landing page use RN-styled layouts that share ids with the
   legacy layouts. The modern Integrations page also has a "Bots and Apps" card. It lists `discord`
   integrations that have an `application` (JVM-tested). This follows the desktop client, because the
-  RN bundles on hand have no such list. A tap opens the bot's profile; desktop's Manage page is not ported. Open: `premium_features.additional_emoji_slots` is not in the guild model (the boost
+  RN bundles on hand have no such list. A tap opens the app's page (`widgets/servers/integrations`, after RN's
+  screenshot and desktop's Manage page): added on/by, app-wide command permissions (@everyone, All
+  Channels, roles, members and channels as allow/deny, saved on each change, with desktop's lockout
+  check and 100 cap, plus an add sheet), the command list, the bot's managed role with its Permissions
+  screen, the app's webhooks, and Remove App (`AppIntegrationRulesTest`, `AppIntegrationTransportTest`).
+  Not ported: per-command permission screens (commands list without tap), the commands search, and
+  webhook editing beyond the existing edit screen; save-on-change replaces desktop's save bar. Open: `premium_features.additional_emoji_slots` is not in the guild model (the boost
   tier stands in), and stickers have no `user` field, so only Manage Expressions can edit stickers.
   Not ported: RN's Linked Channels row, the Pause Invites incident sheet, and RN-styled webhook screens
   (`widgets/integrations`).

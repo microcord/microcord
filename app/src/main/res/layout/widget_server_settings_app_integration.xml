@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one installed app's page under Server Settings > Integrations (React Native's, after the
+  desktop client's Manage page): header, Command Permissions (app-wide overwrites and the command list),
+  Bot (its managed role and permissions), Webhooks, and Remove App. Cards are filled in code.
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.CoordinatorLayout.Page">
+    <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+        <androidx.appcompat.widget.Toolbar style="@style/AppTheme.Toolbar"/>
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
+        <LinearLayout android:paddingStart="16dp" android:paddingTop="16dp" android:paddingEnd="16dp" android:paddingBottom="32dp" style="@style/UiKit.ViewGroup.LinearLayout">
+
+            <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.discord.views.VitoImageView android:id="@+id/app_integration_icon" android:layout_width="56dp" android:layout_height="56dp" android:importantForAccessibility="no" app:roundAsCircle="true"/>
+                <LinearLayout android:layout_marginStart="16dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" style="@style/UiKit.ViewGroup.LinearLayout">
+                    <TextView android:id="@+id/app_integration_name" android:textSize="20sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" android:maxLines="2" android:ellipsize="end" style="@style/UiKit.TextView"/>
+                    <TextView android:id="@+id/app_integration_added_on" android:layout_marginTop="4dp" android:drawablePadding="6dp" android:gravity="center_vertical" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" app:drawableStartCompat="@drawable/ic_clock_20dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.TextView"/>
+                    <TextView android:id="@+id/app_integration_added_by" android:layout_marginTop="2dp" android:drawablePadding="6dp" android:gravity="center_vertical" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" app:drawableStartCompat="@drawable/ic_person_grey_a60_24dp" app:drawableTint="?attr/colorInteractiveNormal" style="@style/UiKit.TextView"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/app_integration_commands_section" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:layout_marginTop="24dp" android:text="@string/integrations_application_command_permissions" app:drawableStartCompat="@drawable/ic_slash_command_24dp" style="@style/AppIntegration.SectionTitle"/>
+                <TextView android:layout_marginTop="4dp" android:text="@string/integrations_application_command_permissions_description" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+
+                <LinearLayout style="@style/AppIntegration.LabelRow">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_marginTop="0dp" android:layout_marginBottom="0dp" android:text="@string/integrations_application_command_role_member_add" style="@style/ChannelSettings.Label"/>
+                    <TextView android:id="@+id/app_integration_add_members" android:text="@string/integrations_application_command_role_member_add_button" style="@style/AppIntegration.Link"/>
+                </LinearLayout>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/app_integration_members" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+
+                <LinearLayout style="@style/AppIntegration.LabelRow">
+                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_marginTop="0dp" android:layout_marginBottom="0dp" android:text="@string/channels" style="@style/ChannelSettings.Label"/>
+                    <TextView android:id="@+id/app_integration_add_channels" android:text="@string/integrations_application_command_channel_add_button" style="@style/AppIntegration.Link"/>
+                </LinearLayout>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/app_integration_channels" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+
+                <TextView android:layout_marginTop="16dp" android:text="@string/commands" style="@style/ChannelSettings.Label"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/app_integration_commands" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:id="@+id/app_integration_commands_empty" android:visibility="gone" style="@style/AppIntegration.EmptyCard"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/app_integration_bot_section" android:visibility="gone" style="@style/UiKit.ViewGroup.LinearLayout">
+                <TextView android:layout_marginTop="24dp" android:text="@string/integrations_application_bot" app:drawableStartCompat="@drawable/ic_app_integration_bot_24dp" style="@style/AppIntegration.SectionTitle"/>
+                <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/app_integration_bot_card" style="@style/ChannelSettings.Card">
+                    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <com.discord.views.VitoImageView android:id="@+id/app_integration_bot_avatar" android:layout_width="32dp" android:layout_height="32dp" android:importantForAccessibility="no" app:roundAsCircle="true"/>
+                        <com.discord.views.UsernameView android:id="@+id/app_integration_bot_name" android:layout_marginStart="12dp" android:layout_width="wrap_content" android:layout_height="wrap_content" app:username_singleline="true" app:username_text_appearance="@style/UiKit.TextAppearance.Semibold" app:username_text_color="?attr/colorHeaderPrimary" app:username_text_size="@dimen/uikit_textsize_large"/>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/app_integration_bot_role_row" android:orientation="vertical" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="16dp" android:paddingBottom="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:text="@string/role" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+                        <com.discord.widgets.roles.RolesListView android:id="@+id/app_integration_bot_role" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/app_integration_bot_permissions" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="12dp" android:background="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingTop="10dp" android:paddingBottom="10dp">
+                            <TextView android:text="@string/permissions" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+                            <TextView android:id="@+id/app_integration_bot_permissions_count" android:layout_marginTop="2dp" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+                        </LinearLayout>
+                        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_menu_chevron" android:importantForAccessibility="no" app:tint="?attr/colorInteractiveNormal"/>
+                    </LinearLayout>
+                </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+                <TextView android:id="@+id/app_integration_no_bot" android:visibility="gone" android:text="@string/integrations_application_no_bot" style="@style/AppIntegration.EmptyCard"/>
+            </LinearLayout>
+
+            <TextView android:layout_marginTop="24dp" android:text="@string/integrations_application_webhooks" app:drawableStartCompat="@drawable/ic_webhook_24dp" style="@style/AppIntegration.SectionTitle"/>
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/app_integration_webhooks" style="@style/ChannelSettings.Card"/>
+            <TextView android:id="@+id/app_integration_webhooks_empty" android:visibility="gone" style="@style/AppIntegration.EmptyCard"/>
+
+            <com.discord.widgets.chat.list.actions.MessageMenuGroup android:layout_marginTop="32dp" style="@style/ChannelSettings.Card">
+                <TextView android:id="@+id/app_integration_remove" android:text="@string/app_integration_remove_app" style="@style/MessageMenu.Row.Danger"/>
+            </com.discord.widgets.chat.list.actions.MessageMenuGroup>
+            <TextView android:id="@+id/app_integration_remove_summary" android:layout_marginTop="8dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="13sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <com.discord.utilities.dimmer.DimmerView android:id="@+id/app_integration_dimmer" style="@style/UiKit.DimmerView"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

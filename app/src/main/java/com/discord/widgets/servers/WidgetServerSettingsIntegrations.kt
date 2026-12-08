@@ -32,8 +32,8 @@ import com.discord.utilities.user.UserUtils.getUserNameWithDiscriminator
 import com.discord.widgets.chat.list.actions.MessageMenuGroup
 import com.discord.widgets.integrations.WidgetWebhooks
 import com.discord.widgets.settings.SettingsNavigation
+import com.discord.widgets.servers.integrations.WidgetServerSettingsAppIntegration
 import com.discord.widgets.settings.SettingsStrings
-import com.discord.widgets.user.usersheet.WidgetUserSheet
 import rx.Observable
 import java.text.DateFormat
 import java.util.Date
@@ -45,7 +45,7 @@ import java.util.Date
  * Manticord: unless the legacy UI flag is on, the rows sit in one card as React Native's
  * GuildSettingsModalIntegrations draws them; both layouts share every id. The modern layout adds a
  * "Bots and Apps" card of the guild's `discord` integrations, after the desktop client's Integrations
- * page; the React Native bundles on hand list no apps there.
+ * page; the React Native bundles on hand list no apps there. A tap opens the app's own page.
  */
 class WidgetServerSettingsIntegrations : AppFragment(R.layout.widget_server_settings_integrations) {
 
@@ -148,14 +148,8 @@ class WidgetServerSettingsIntegrations : AppFragment(R.layout.widget_server_sett
                     ?: IconUtils.getForUser(application.bot?.let(::CoreUser)),
                 R.dimen.avatar_size_standard,
             )
-            // The desktop client's Manage page has no Android counterpart; the bot's profile is the
-            // closest destination, and an app without a bot has nowhere to go.
-            val bot = application.bot
-            row.integrationsAppItemChevron.isVisible = bot != null
-            if (bot != null) {
-                row.root.setOnClickListener {
-                    WidgetUserSheet.show(parentFragmentManager, bot.id, guildId = guildId)
-                }
+            row.root.setOnClickListener {
+                WidgetServerSettingsAppIntegration.launch(requireContext(), guildId, integration.id)
             }
         }
         appsBinding.integrationsAppsHeader.isVisible = apps.isNotEmpty()

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: one command permission overwrite (a role, member or channel) on the app integration page:
+  its glyph or avatar, name, an optional remove button, and the desktop's two-way deny/allow toggle
+  drawn with the 126.21 ternary checkbox segments. Also a candidate row in the add-targets sheet,
+  which shows the check box instead of the toggle.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="16dp" android:paddingEnd="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <ImageView android:id="@+id/app_integration_target_glyph" android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no"/>
+    <com.discord.views.VitoImageView android:id="@+id/app_integration_target_avatar" android:visibility="gone" android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" app:roundAsCircle="true"/>
+    <TextView android:id="@+id/app_integration_target_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="8dp" android:singleLine="true" android:ellipsize="end" android:textSize="16sp" android:textColor="?attr/colorHeaderPrimary" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/app_integration_target_value" android:visibility="gone" android:layout_marginEnd="4dp" android:text="@string/app_integration_has_overrides" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    <ImageView android:id="@+id/app_integration_target_remove" android:visibility="gone" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="4dp" android:padding="8dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_trash_outline" android:contentDescription="@string/app_integration_remove_entry" app:tint="?attr/colorInteractiveNormal"/>
+    <LinearLayout android:id="@+id/app_integration_target_toggle" android:visibility="gone" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <com.discord.views.CheckableImageView android:id="@+id/app_integration_target_deny" android:background="@drawable/drawable_bg_ternary_off" android:src="@drawable/drawable_ic_ternary_off" android:contentDescription="@string/app_integration_deny" style="@style/UiKit.CheckableImageView"/>
+        <com.discord.views.CheckableImageView android:id="@+id/app_integration_target_allow" android:background="@drawable/drawable_bg_ternary_on" android:src="@drawable/drawable_ic_ternary_on" android:contentDescription="@string/allow" style="@style/UiKit.CheckableImageView"/>
+    </LinearLayout>
+    <CheckBox android:id="@+id/app_integration_target_check" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:clickable="false" android:focusable="false" android:buttonTint="?attr/colorCompoundButton"/>
+</LinearLayout>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manticord: the app integration page's "Add Roles or Members" and "Add Channels" picker (desktop's
+  AddApplicationCommandPermissionModal): search, tick targets, and Add grants them the commands.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView android:id="@+id/app_integration_add_title" android:layout_marginTop="16dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
+    <TextView android:id="@+id/app_integration_add_limit" android:visibility="gone" android:layout_marginTop="4dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:text="@string/app_integration_max_overwrites" android:textSize="14sp" android:textColor="?attr/colorHeaderSecondary" style="@style/UiKit.TextView"/>
+    <com.discord.views.SearchInputView android:background="@drawable/members_search_bg" android:id="@+id/app_integration_add_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/app_integration_add_recycler" android:layout_marginTop="12dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" style="@style/UiKit.ViewGroup.RecyclerView"/>
+    <com.google.android.material.button.MaterialButton android:id="@+id/app_integration_add_confirm" android:layout_marginBottom="16dp" android:enabled="false" android:layout_width="match_parent" android:layout_marginTop="8dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:text="@string/add" style="@style/UiKit.Material.Button"/>
+</LinearLayout>
