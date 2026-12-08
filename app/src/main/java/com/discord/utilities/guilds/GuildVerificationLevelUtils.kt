@@ -1,5 +1,6 @@
 package com.discord.utilities.guilds
 
+import com.discord.api.guild.GuildFeature
 import com.discord.api.guild.GuildVerificationLevel
 import com.discord.api.role.GuildRole
 import com.discord.models.guild.Guild
@@ -30,17 +31,26 @@ import rx.Observable
  */
 object GuildVerificationLevelUtils {
 
+    /** 2022-12-02T00:00:00Z: members of onboarding guilds who joined later cannot role-bypass. */
+    private const val ONBOARDING_ROLE_CUTOFF_MS = 1_669_939_200_000L
+    private const val MEMBER_FLAG_BYPASSES_VERIFICATION = 1 shl 2
+
     /**
      * Four escape hatches skip verification entirely, and all four are checked before any level is
      * examined:
      *
      * * the guild owner,
      * * anyone holding a role the guild assigned by hand (a bot-managed role does not count — it
-     *   is granted automatically and would defeat the gate),
+     *   is granted automatically and would defeat the gate). The server no longer honours this
+     *   for members who joined an onboarding guild after [ONBOARDING_ROLE_CUTOFF_MS], since
+     *   onboarding lets them pick roles themselves; the modern client's `GuildVerificationStore`
+     *   applies the same rule. Counting those roles hid the gate once the member row loaded
+     *   and every send then failed server-side,
+     * * a member a moderator marked as verified (`BYPASSES_VERIFICATION`),
      * * anyone with a phone on their account, which satisfies every level including `HIGHEST`, and
      * * Discord staff.
      */
-    private fun computeVerificationLevelTriggered(
+    internal fun computeVerificationLevelTriggered(
         me: MeUser,
         guild: Guild?,
         member: GuildMember?,
@@ -50,9 +60,15 @@ object GuildVerificationLevelUtils {
         guildRoles: Map<Long, GuildRole>?,
     ): GuildVerificationLevel {
         val isOwner = guild != null && guild.isOwner(me.id)
-        val hasUnmanagedRole = member?.getRoles()?.any { guildRoles?.get(it)?.managed == false } == true
+        val joinedViaOnboarding = guild?.hasFeature(GuildFeature.GUILD_ONBOARDING_EVER_ENABLED) == true &&
+            (member?.joinedAt?.dateTimeMillis ?: 0L) >= ONBOARDING_ROLE_CUTOFF_MS
+        val hasUnmanagedRole = !joinedViaOnboarding &&
+            member?.getRoles()?.any { guildRoles?.get(it)?.managed == false } == true
+        val bypassesVerification = member != null && member.flags and MEMBER_FLAG_BYPASSES_VERIFICATION != 0
 
-        if (isOwner || hasUnmanagedRole || me.hasPhone || me.isStaff) return GuildVerificationLevel.NONE
+        if (isOwner || hasUnmanagedRole || bypassesVerification || me.hasPhone || me.isStaff) {
+            return GuildVerificationLevel.NONE
+        }
 
         return when {
             verificationLevel == GuildVerificationLevel.HIGHEST -> GuildVerificationLevel.HIGHEST
