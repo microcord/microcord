@@ -38,7 +38,13 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
     ): Boolean {
         if (!canNotify(context, settings.isEnabled) || !isValid(data)) return false
         initNotificationChannels(context)
-        val snapshot = cache.add(data)
+        // A backgrounded app hears about a message twice, from its Gateway socket and from the push
+        // process, and the two keep separate caches. The tray is the only state both see, so a
+        // message it already shows is not rendered (or alerted) a second time.
+        val shown = shownLatestMessageId(context, data.channelId)
+        if (trayPost(shown, data.messageId ?: 0L) != TrayPost.POST) return true
+        val snapshot = cache.add(data, isShowing = shown != null)
+        val latestMessageId = snapshot.messages.maxOf { it.messageId ?: 0L }
         val channelId = data.notificationChannelId ?: data.kind.channelId
         val private = data.kind != NotificationKind.GENERAL
         val authSession = NotificationActionSession.fromToken(settings.token)
@@ -58,7 +64,7 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
             .setDeleteIntent(actionIntent(context, data, NotificationActionReceiver.ACTION_DELETE))
             .addExtras(
                 Bundle().apply {
-                    putLong(EXTRA_LATEST_MESSAGE_ID, snapshot.messages.maxOf { it.messageId ?: 0L })
+                    putLong(EXTRA_LATEST_MESSAGE_ID, latestMessageId)
                 },
             )
 
@@ -127,10 +133,10 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
                         }
                     }
                     resolved[data.iconUrl]?.let(builder::setLargeIcon)
-                    displayNotification(context, snapshot.notificationId, builder)
+                    post(context, data.channelId, snapshot.notificationId, latestMessageId, builder)
                 },
                 {
-                    displayNotification(context, snapshot.notificationId, builder)
+                    post(context, data.channelId, snapshot.notificationId, latestMessageId, builder)
                 },
             )
         return true
@@ -144,7 +150,7 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
      */
     @JvmOverloads
     fun clearChannel(context: Context, channelId: Long, isAckRequest: Boolean = false, ackMessageId: Long = 0L): Boolean {
-        if (ackMessageId > 0L && latestMessageId(context, channelId) > ackMessageId) return false
+        if (ackMessageId > 0L && (shownLatestMessageId(context, channelId) ?: 0L) > ackMessageId) return false
         if (!cache.consumeAckExemption(channelId, isAckRequest)) return false
         cache.removeChannel(channelId)
         // The id is derived from the channel id rather than read back from the cache, so a receiver
@@ -220,18 +226,42 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
     }
 
     /**
-     * Read back from the tray rather than from the cache: a receiver woken into a fresh process has
-     * no cache, and the notification it has to decide about is still on screen.
+     * The newest message id the tray shows for [channelId]: null when nothing is showing, 0 when
+     * that is unknown. Read back from the tray rather than from the cache: a receiver woken into a
+     * fresh process has no cache, and the push and main processes each have their own.
      */
-    private fun latestMessageId(context: Context, channelId: Long): Long = runCatching {
+    private fun shownLatestMessageId(context: Context, channelId: Long): Long? {
+        if (channelId <= 0L) return null
         val id = NotificationCache.notificationId(channelId)
-        context.getSystemService(NotificationManager::class.java)
-            ?.activeNotifications
-            ?.firstOrNull { it.id == id }
-            ?.notification
-            ?.extras
-            ?.getLong(EXTRA_LATEST_MESSAGE_ID, 0L)
-    }.getOrNull() ?: 0L
+        return runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.activeNotifications
+                ?.firstOrNull { it.id == id }
+                ?.notification
+                ?.extras
+                ?.getLong(EXTRA_LATEST_MESSAGE_ID, 0L)
+        }.getOrDefault(0L)
+    }
+
+    /**
+     * Posts after the avatar fetch, re-checking the tray: the other process, or an earlier render
+     * here whose fetch finished later, may have shown this message or a newer one meanwhile.
+     */
+    private fun post(
+        context: Context,
+        channelId: Long,
+        notificationId: Int,
+        latestMessageId: Long,
+        builder: NotificationCompat.Builder,
+    ) {
+        when (trayPost(shownLatestMessageId(context, channelId), latestMessageId)) {
+            TrayPost.SKIP -> return
+            TrayPost.QUIET -> builder.setOnlyAlertOnce(true)
+            TrayPost.POST -> Unit
+        }
+        displayNotification(context, notificationId, builder)
+        cache.markPosted(channelId)
+    }
 
     fun cancel(context: Context, notificationId: Int) {
         if (notificationId > 0) NotificationManagerCompat.from(context).cancel(notificationId)
@@ -402,7 +432,7 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
         PushChannel.entries.forEach { labels[it.id] = it.label }
         labels.forEach { (id, label) ->
             manager.createNotificationChannel(
-                NotificationChannel(id, label, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                NotificationChannel(id, label, channelImportance(id)).apply {
                     lockscreenVisibility = if (id == NotificationKind.GENERAL.channelId) {
                         Notification.VISIBILITY_PUBLIC
                     } else {
@@ -436,4 +466,36 @@ class NotificationRenderer(private val cache: NotificationCache = NotificationCa
             NotificationKind.GENERAL -> CHANNEL_GENERAL
         }
     }
+}
+
+/**
+ * The reference's channel importances: conversations, calls and live events pop up, social and
+ * general notices stay quiet. Android only applies an importance when it creates a channel or
+ * lowers one the user has not changed; a channel already created at a lower importance keeps it.
+ */
+internal fun channelImportance(channelId: String): Int = when (channelId) {
+    NotificationClient.NOTIF_CHANNEL_MESSAGES,
+    NotificationClient.NOTIF_CHANNEL_MESSAGES_DIRECT,
+    NotificationClient.NOTIF_CHANNEL_FORUM_POST_CREATE,
+    NotificationClient.NOTIF_CHANNEL_STAGE_START,
+    NotificationClient.NOTIF_GUILD_SCHEDULED_EVENT_START,
+    NotificationClient.NOTIF_CHANNEL_CALLS,
+    -> NotificationManager.IMPORTANCE_HIGH
+    NotificationClient.NOTIF_CHANNEL_SOCIAL,
+    NotificationClient.NOTIF_GENERAL,
+    -> NotificationManager.IMPORTANCE_LOW
+    else -> NotificationManager.IMPORTANCE_DEFAULT
+}
+
+internal enum class TrayPost { POST, QUIET, SKIP }
+
+/**
+ * What to do with a notification whose newest message is [latestMessageId] when the tray already
+ * shows [shownLatestMessageId] for the same channel (null: nothing showing, 0: unknown).
+ */
+internal fun trayPost(shownLatestMessageId: Long?, latestMessageId: Long): TrayPost = when {
+    shownLatestMessageId == null || shownLatestMessageId == 0L || latestMessageId <= 0L -> TrayPost.POST
+    shownLatestMessageId > latestMessageId -> TrayPost.SKIP
+    shownLatestMessageId == latestMessageId -> TrayPost.QUIET
+    else -> TrayPost.POST
 }

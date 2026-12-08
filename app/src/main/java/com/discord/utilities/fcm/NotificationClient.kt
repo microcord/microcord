@@ -17,11 +17,8 @@ import com.discord.utilities.persister.Persister
  * pushes a completed [SettingsV2] here through [updateSettings]; the push entry point then reads
  * that snapshot synchronously, because it runs in a process that may have no store graph yet.
  *
- * Everything here is deliberately provider-agnostic. The reference's `FCMMessagingService` is a
- * `FirebaseMessagingService` subclass, and the Firebase SDK is not a dependency of this project —
- * registering project-owned Firebase configuration for `dev.mantikafasi.manticord` is Phase 13
- * work, and the reference APK's Firebase values must never be reused. A future messaging service
- * only has to call [onNewToken] and [handlePushNotification]; no other class needs to change.
+ * Unlike the reference, [FCMMessagingService] runs in its own `:fcm` process so a push never boots
+ * the store graph or a Gateway connection; that process reads the snapshot from disk.
  */
 object NotificationClient {
     /** Push payload type the reference deliberately drops instead of displaying. */
@@ -83,8 +80,19 @@ object NotificationClient {
     @Volatile
     private var isBackgrounded: Boolean = true
 
-    private val settings: Persister<SettingsV2> by lazy {
-        Persister(SETTINGS_CACHE_KEY, SettingsV2(), preload = false)
+    private var settings: Persister<SettingsV2>? = null
+
+    private fun settingsPersister(): Persister<SettingsV2> =
+        settings ?: Persister(SETTINGS_CACHE_KEY, SettingsV2(), preload = false).also { settings = it }
+
+    /**
+     * Re-reads the snapshot the main process last saved. The push process never receives
+     * [updateSettings] and can outlive a sign-out, an account switch or a toggle by hours, so it
+     * reads the file per push instead of keeping its first read.
+     */
+    @Synchronized
+    fun reloadPersistedSettings() {
+        settings = null
     }
 
     private var token: String? = null
@@ -118,12 +126,12 @@ object NotificationClient {
     fun isOsLevelNotificationEnabled(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     @Synchronized
-    fun getSettings(): SettingsV2 = settings.get()
+    fun getSettings(): SettingsV2 = settingsPersister().get()
 
     @Synchronized
     fun updateSettings(settings: SettingsV2, isBackgrounded: Boolean) {
-        val previousToken = this.settings.get().token
-        this.settings.set(
+        val previousToken = settingsPersister().get().token
+        settingsPersister().set(
             settings,
             persist = shouldPersistNotificationSettings(isBackgrounded, previousToken, settings.token),
         )

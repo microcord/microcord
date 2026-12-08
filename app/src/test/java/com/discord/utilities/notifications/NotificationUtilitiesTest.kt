@@ -42,6 +42,41 @@ class NotificationUtilitiesTest {
         assertNull(cache.get(CHANNEL))
     }
 
+    @Test fun cacheForgetsAPostedNotificationTheTrayNoLongerShows() {
+        val cache = NotificationCache(20)
+        cache.add(message(1))
+        // Not posted yet (avatar fetch pending): a second message keeps the first.
+        assertEquals(2, cache.add(message(2), isShowing = false).messages.size)
+        cache.markPosted(CHANNEL)
+        assertEquals(3, cache.add(message(3), isShowing = true).messages.size)
+        // Swiped away, or cleared by the other process: start over.
+        assertEquals(listOf(4L), cache.add(message(4), isShowing = false).messages.map { it.messageId })
+    }
+
+    @Test fun trayDedupesAMessageBothProcessesDeliver() {
+        assertEquals(TrayPost.POST, trayPost(null, 5))
+        assertEquals(TrayPost.POST, trayPost(0, 5))
+        assertEquals(TrayPost.POST, trayPost(4, 5))
+        assertEquals(TrayPost.QUIET, trayPost(5, 5))
+        assertEquals(TrayPost.SKIP, trayPost(6, 5))
+        assertEquals(TrayPost.POST, trayPost(6, 0))
+    }
+
+    @Test fun onlyAForegroundMainProcessSuppressesPushRendering() {
+        assertTrue(com.discord.utilities.fcm.isMainProcessForeground(100))
+        // Cached (and so freezable) or gone: the push process must render.
+        assertFalse(com.discord.utilities.fcm.isMainProcessForeground(400))
+        assertFalse(com.discord.utilities.fcm.isMainProcessForeground(125))
+        assertFalse(com.discord.utilities.fcm.isMainProcessForeground(null))
+    }
+
+    @Test fun messageChannelsPopUpLikeTheReference() {
+        assertEquals(4, channelImportance(NotificationClient.NOTIF_CHANNEL_MESSAGES))
+        assertEquals(4, channelImportance(NotificationClient.NOTIF_CHANNEL_MESSAGES_DIRECT))
+        assertEquals(2, channelImportance(NotificationClient.NOTIF_CHANNEL_SOCIAL))
+        assertEquals(3, channelImportance(PushChannel.REACTIONS.id))
+    }
+
     @Test fun userDrivenClearIgnoresTheAckExemption() {
         val cache = NotificationCache(20)
         cache.add(message(1))

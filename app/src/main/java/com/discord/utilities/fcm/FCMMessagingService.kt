@@ -31,13 +31,16 @@ class FCMMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val isMainProcessAlive = (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
+        val mainImportance = (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
             .runningAppProcesses.orEmpty()
-            .any { it.processName == packageName }
+            .firstOrNull { it.processName == packageName }
+            ?.importance
         AppLog.d(
             "FCM message received. type=${message.data["type"]} fields=${message.data.size} " +
-                "notification=${message.notification != null} mainAlive=$isMainProcessAlive",
+                "notification=${message.notification != null} mainImportance=$mainImportance",
         )
+        // The main process saves the snapshot; this process may have read it hours ago.
+        NotificationClient.reloadPersistedSettings()
         // An ack with no watermark of its own falls back to Firebase's own send time.
         val data = message.data.toMutableMap()
         if (!data.containsKey("sent_at_ms") && message.sentTime > 0L) data["sent_at_ms"] = message.sentTime.toString()
@@ -59,13 +62,10 @@ class FCMMessagingService : FirebaseMessagingService() {
             AppLog.d("FCM dismissal type=${payload.type} channels=${payload.ackChannelIds.size}")
             return
         }
-        if (isMainProcessAlive) {
-            // Single-writer rule, as the reference's one-process design guarantees implicitly:
-            // while the main process exists its Gateway connection renders every notification from
-            // live store state — avatars and nickname-resolved names this process cannot compute.
-            // Rendering here too produced the letter-tile/username flash before the real render
-            // replaced it. Only when the main process is dead is this the notifier.
-            AppLog.d("Dropping FCM render because the main process owns notifications")
+        if (isMainProcessForeground(mainImportance)) {
+            // The visible app shows this as an in-app banner from its Gateway socket, as the
+            // reference does with a foreground push.
+            AppLog.d("Dropping FCM render because the main process is foreground")
             return
         }
         val delivery = NotificationClient.handlePushNotification(payload.toNotificationData(), applicationContext)
@@ -124,6 +124,18 @@ class FCMMessagingService : FirebaseMessagingService() {
         )
     }
 }
+
+/**
+ * Whether the main process will surface a message itself, so a push must not.
+ *
+ * Only a foreground app can be relied on. A backgrounded one is cached, and Android's cached-app
+ * freezer suspends it (and its Gateway socket) seconds later while it still counts as running, so
+ * "the main process exists" left every message unnotified until the app was reopened. Both
+ * processes may render the same message while a backgrounded app is still thawed; the renderer
+ * dedupes them through the tray.
+ */
+internal fun isMainProcessForeground(importance: Int?): Boolean =
+    importance != null && importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
 internal fun NotificationData.PushPayload.messageTitle(): String = when (channel.type) {
     Channel.DM -> userUsername.orEmpty()

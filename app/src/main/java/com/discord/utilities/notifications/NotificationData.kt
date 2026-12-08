@@ -458,11 +458,21 @@ class NotificationCache(private val maxMessages: Int = 20) {
      */
     private val ignoreNextClearForAck = mutableSetOf<Long>()
 
+    /** Channels whose cached messages have been posted to the tray at least once. */
+    private val posted = mutableSetOf<Long>()
+
     init { require(maxMessages > 0) }
 
+    /**
+     * [isShowing] is whether the tray still shows this channel's notification. When this cache
+     * posted one and it is gone, it was swiped away, opened, or cleared by the other process (the
+     * push process and the main process each keep their own cache), so its messages are not
+     * carried into the next notification. Entries still waiting for their first post are kept.
+     */
     @Synchronized
-    fun add(data: NotificationData): Snapshot {
+    fun add(data: NotificationData, isShowing: Boolean = true): Snapshot {
         if (data.channelId <= 0L) return Snapshot(data.standaloneNotificationId(), listOf(data))
+        if (!isShowing && posted.remove(data.channelId)) channels.remove(data.channelId)
         val messages = channels.getOrPut(data.channelId) { mutableListOf() }
         data.messageId?.let { id -> messages.removeAll { it.messageId == id } }
         messages += data
@@ -479,7 +489,13 @@ class NotificationCache(private val maxMessages: Int = 20) {
     fun removeChannel(channelId: Long, isAckRequest: Boolean = false): Int? {
         if (isAckRequest && ignoreNextClearForAck.remove(channelId)) return null
         ignoreNextClearForAck.remove(channelId)
+        posted.remove(channelId)
         return channels.remove(channelId)?.let { notificationId(channelId) }
+    }
+
+    @Synchronized
+    fun markPosted(channelId: Long) {
+        if (channels.containsKey(channelId)) posted += channelId
     }
 
     /**
