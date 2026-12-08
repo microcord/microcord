@@ -2,6 +2,8 @@ package com.discord.stores
 
 import com.discord.models.domain.ModelMuteConfig
 import com.discord.models.domain.ModelNotificationSettings
+import com.discord.models.message.Message
+import com.discord.models.message.MessageCacheFormat
 import com.esotericsoftware.kryo.DefaultSerializer
 import com.esotericsoftware.kryo.Kryo
 import com.esotericsoftware.kryo.Serializer
@@ -282,5 +284,38 @@ class CachedGuildSettings(capacity: Int = 16) : HashMap<Long, ModelNotificationS
     internal companion object {
         const val MAGIC = 0x47535401
         const val VERSION = 2
+    }
+}
+
+@DefaultSerializer(CachedMessagesMap.KryoSerializer::class)
+class CachedMessagesMap(capacity: Int = 16) : HashMap<Long, List<Message>>(capacity) {
+    class KryoSerializer : Serializer<CachedMessagesMap>() {
+        override fun write(kryo: Kryo, output: Output, map: CachedMessagesMap) {
+            CacheHeader.write(output, MAGIC, MessageCacheFormat.LAYOUT_HASH)
+            output.writeVarInt(map.size, true)
+            map.forEach { (channelId, messages) ->
+                output.writeLong(channelId)
+                output.writeVarInt(messages.size, true)
+                messages.forEach { MessageCacheFormat.write(kryo, output, it) }
+            }
+        }
+
+        override fun read(kryo: Kryo, input: Input, type: Class<CachedMessagesMap>): CachedMessagesMap {
+            CacheHeader.check(input, MAGIC, MessageCacheFormat.LAYOUT_HASH)
+            val channelCount = input.readVarInt(true)
+            return CachedMessagesMap((channelCount * 4) / 3 + 2).apply {
+                repeat(channelCount) {
+                    val channelId = input.readLong()
+                    val count = input.readVarInt(true)
+                    val list = ArrayList<Message>(count)
+                    repeat(count) { list.add(MessageCacheFormat.read(kryo, input)) }
+                    put(channelId, list)
+                }
+            }
+        }
+    }
+
+    internal companion object {
+        const val MAGIC = 0x4D534701
     }
 }

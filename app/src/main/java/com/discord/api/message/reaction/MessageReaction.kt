@@ -1,9 +1,12 @@
 package com.discord.api.message.reaction
 
+import com.discord.utilities.persister.CachedFormat
+
 /**
  * One emoji's reactions on a message. [count] is every reaction with it; super ("burst") reactions
  * are split out in [countDetails], which a reaction built before they existed leaves null.
  */
+@CachedFormat
 data class MessageReaction(
     val count: Int,
     val emoji: MessageReactionEmoji,
@@ -13,6 +16,7 @@ data class MessageReaction(
     /** Hex colours the burst pill and its effect are drawn with, picked by the server per emoji. */
     val burstColors: List<String>? = null,
 ) {
+    @CachedFormat
     data class CountDetails(val normal: Int, val burst: Int)
 
     val normalCount: Int get() = countDetails?.normal ?: count
@@ -24,6 +28,7 @@ data class MessageReaction(
     }
 }
 
+@CachedFormat
 data class MessageReactionEmoji(
     val id: String?,
     val name: String?,

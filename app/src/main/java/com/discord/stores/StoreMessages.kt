@@ -64,8 +64,7 @@ import rx.subjects.BehaviorSubject
  * is not.
  */
 class StoreMessagesHolder @JvmOverloads constructor(
-    private val cache: Persister<Map<Long, List<Message>>> =
-        Persister(STORE_MESSAGES_CACHE_V38, emptyMap(), preloadWeight = 8),
+    private val cache: Persister<Map<Long, List<Message>>> = Persister(STORE_MESSAGES_CACHE_V38, emptyMap()),
     private val clock: Clock = Clock { System.currentTimeMillis() },
     private val persistScheduler: Scheduler = Schedulers.computation(),
 ) {
@@ -115,7 +114,8 @@ class StoreMessagesHolder @JvmOverloads constructor(
         messages.clear()
         staleMessages.clear()
         if (enabled) {
-            cache.get().forEach { (channelId, cached) ->
+            val restored = cache.get()
+            restored.forEach { (channelId, cached) ->
                 messages[channelId] = TreeMap<Long, Message>().apply {
                     cached.forEach { message ->
                         put(message.id, message)
@@ -123,6 +123,9 @@ class StoreMessagesHolder @JvmOverloads constructor(
                     }
                 }
                 updatedChannels += channelId
+            }
+            if (restored !is CachedMessagesMap && restored.isNotEmpty()) {
+                cache.set(CachedMessagesMap((restored.size * 4) / 3 + 2).apply { putAll(restored) })
             }
         }
         cacheEnabled = enabled
@@ -436,7 +439,7 @@ class StoreMessagesHolder @JvmOverloads constructor(
 
     /** The most recently visited [CACHE_MAX_CHANNELS] channels, tail-trimmed for size. */
     private fun computeMessagesCache(): Map<Long, List<Message>> {
-        val result = HashMap<Long, List<Message>>()
+        val result = CachedMessagesMap()
         var remaining = CACHE_MAX_CHANNELS
         messages.entries.reversed().forEach { (channelId, channelMessages) ->
             if (remaining <= 0 || channelMessages.isEmpty()) return@forEach

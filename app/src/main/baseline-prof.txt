@@ -33,6 +33,9 @@ HSPLcom/discord/api/emoji/GuildEmoji**->**(**)**
 HSPLcom/discord/api/sticker/Sticker**->**(**)**
 HSPLcom/discord/models/guild/Guild**->**(**)**
 HSPLcom/discord/api/guild/**->**(**)**
+HSPLcom/discord/api/guildmember/**->**(**)**
+HSPLcom/discord/models/message/**->**(**)**
+HSPLcom/discord/api/message/**->**(**)**
 HSPLcom/discord/models/domain/ModelNotificationSettings**->**(**)**
 HSPLcom/discord/models/domain/ModelMuteConfig**->**(**)**
 HSPLcom/discord/nullserializable/**->**(**)**

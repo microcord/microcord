@@ -1,5 +1,6 @@
 package com.discord.api.message.attachment
 
+import com.discord.utilities.persister.CachedFormat
 import java.util.Locale
 import java.net.URLConnection
 
@@ -9,6 +10,7 @@ val IMAGE_MIME_TYPES: List<String> = listOf(".jpeg", ".jpg", ".gif", ".png", ".b
 /** Filename suffixes the client renders inline as a video. */
 val VIDEO_MIME_TYPES: List<String> = listOf(".webm", ".mov", ".mpeg", ".mpg", ".mp4")
 
+@CachedFormat
 data class MessageAttachment(
     val url: String,
     val size: Long,

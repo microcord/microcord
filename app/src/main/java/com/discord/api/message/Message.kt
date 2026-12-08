@@ -19,7 +19,9 @@ import com.discord.api.sticker.Sticker
 import com.discord.api.sticker.StickerPartial
 import com.discord.api.user.User
 import com.discord.api.utcdatetime.UtcDateTime
+import com.discord.utilities.persister.CachedFormat
 
+@CachedFormat
 data class Message(
     val id: Long,
     val channelId: Long,
@@ -72,6 +74,7 @@ data class Message(
         "Message(id=$id, channelId=$channelId, guildId=$guildId, content=<redacted>, nonce=<redacted>)"
 }
 
+@CachedFormat
 data class MessageReference(
     val guildId: Long?,
     val channelId: Long?,
@@ -81,11 +84,13 @@ data class MessageReference(
     val forwardOnly: ForwardOnly? = null,
 )
 
+@CachedFormat
 data class ForwardOnly(
     val attachmentIds: List<Long>? = null,
     val embedIndices: List<Int>? = null,
 )
 
+@CachedFormat
 data class MessageSnapshot(val message: Message)
 
 data class MessageResolvedData(

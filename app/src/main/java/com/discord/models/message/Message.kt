@@ -31,7 +31,9 @@ import com.discord.api.sticker.StickerPartial
 import com.discord.api.user.User
 import com.discord.api.utcdatetime.UtcDateTime
 import com.discord.utilities.captcha.CaptchaSolution
+import com.discord.utilities.persister.CachedFormat
 
+@CachedFormat
 data class Message(
     val id: Long,
     val channelId: Long = 0,

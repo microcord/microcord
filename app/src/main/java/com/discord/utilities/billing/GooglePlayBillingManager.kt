@@ -18,6 +18,7 @@ import com.android.billingclient.api.SkuDetailsResponseListener
 import com.discord.app.AppActivity
 import com.discord.app.AppLog
 import com.discord.stores.StoreStream
+import com.discord.utilities.lifecycle.ActivityProvider
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -58,6 +59,7 @@ object GooglePlayBillingManager :
     fun init(application: Application) {
         if (::application.isInitialized) return
         this.application = application
+        if (ActivityProvider.getActivity() != null) activeActivities.set(1)
         application.registerActivityLifecycleCallbacks(LifecycleListener())
         StoreStream.getAuthentication().observeIsAuthed().subscribe { authenticated ->
             isAuthenticated = authenticated

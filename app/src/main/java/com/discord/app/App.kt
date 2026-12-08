@@ -61,6 +61,9 @@ class App : Application(), Configuration.Provider {
         SharedPreferencesProvider.init(this)
         // Before anything builds a network client; OkHttp captures the selector at build time.
         com.discord.utilities.rest.ClientProxy.install()
+        // Package queries run in the background while the rest of Application.onCreate and the
+        // store graph build; PluginRuntime.initialize awaits them.
+        if (!isFcmProcess(currentProcessName(), packageName)) PluginRuntime.prefetchDiscovery(this)
         ApplicationProvider.init(this)
         ActivityProvider.init(this)
         // Must precede StoreStream.initialize, which builds the REST clients.
@@ -95,8 +98,6 @@ class App : Application(), Configuration.Provider {
         ThemeRuntime.install(this)
         BootLog.record(BootLogEvent.PLATFORM_READY)
         BootLog.record(BootLogEvent.NATIVE_READY)
-        // Package queries run in the background while the store graph builds; initialize awaits them.
-        PluginRuntime.prefetchDiscovery(this)
         StoreStream.initialize(this)
         PluginRuntime.initialize(this)
         val restorePreferences = SharedPreferencesProvider.getPrefsSessionDurable()
@@ -111,9 +112,9 @@ class App : Application(), Configuration.Provider {
         // Without this the sidebar has no pending-applications folder and a guild the user has
         // applied to cannot be tapped at all.
         GuildsListStoreHooks.install()
-        GooglePlayBillingManager.init(this)
         Handler(Looper.getMainLooper()).postDelayed(
             {
+                GooglePlayBillingManager.init(this)
                 rx.schedulers.Schedulers.io().createWorker().schedule { KrispAssetPack.install(this) }
                 VoiceEngineServiceController.INSTANCE.init(this)
                 // Initializes WorkManager, which also reschedules work a force-stop cancelled.

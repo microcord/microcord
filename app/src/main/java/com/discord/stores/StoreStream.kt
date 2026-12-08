@@ -1707,20 +1707,16 @@ class StoreStream private constructor(
             {},
         )
         BootLog.record(BootLogEvent.GATEWAY_READY)
-        accessibilityMonitorBind(context)
-        accessibility.init(context)
-        multiAccount.init(context)
-        // Without this the country list is empty and the picked country is never read back off
-        // disk, so the field falls to its default every time the screen is rebuilt.
-        phone.init(context)
         PhoneCountryCodes.store = phone
-        userSettings.init(context)
         userSettings.observeCustomStatus().subscribe { status ->
             dispatcher.schedule { presences.handleUserSettingsUpdate(null, status) }
         }
         BootLog.record(BootLogEvent.CACHE_RESTORE_STARTED)
         dispatcher.schedule {
             StartupMetrics.restoreStep("experiments.init") {
+                accessibility.init(context)
+                multiAccount.init(context)
+                userSettings.init(context)
                 experiments.init(context)
                 guildsNsfw.init(context)
                 channelSpoilerAgree.init(context)
@@ -1771,12 +1767,15 @@ class StoreStream private constructor(
             .observeOn(Schedulers.io())
             .subscribe({
                 frecencyProto.preloadNow()
+                android.os.Handler(android.os.Looper.getMainLooper()).post { accessibilityMonitorBind(context) }
                 dispatcher.schedule {
                     handleFrecencyProtoInternal(frecencyProto.init(), persist = false)
                     stickers.init()
                     unreadSettingNotice.restore()
                     rtcRegion.init()
+                    phone.init(context)
                     voiceTransport.storeMediaEngine.init()
+                    voiceTransport.startAudioOutput()
                     userConnections.init(context)
                     spotify.init(context)
                     contactSync.init(context)
@@ -3310,14 +3309,17 @@ class StoreStream private constructor(
         voiceStates.handleAuthToken(state?.token)
         val token = state?.token
         if (token != gatewayToken) {
+            val hadPreviousToken = gatewayToken != null
             authGeneration++
-            savedMessages.handlePreLogout()
-            if (::messageSendCoordinator.isInitialized) messageSendCoordinator.cancelAll()
-            cancelActiveUploads()
-            messagesLoader.reset()
-            if (::applicationContext.isInitialized) {
-                WorkManager.getInstance(applicationContext).cancelUniqueWork("BACKGROUND_MESSAGE_SENDING")
-                WorkManager.getInstance(applicationContext).cancelAllWorkByTag("MESSAGE_ACK")
+            if (hadPreviousToken) {
+                savedMessages.handlePreLogout()
+                if (::messageSendCoordinator.isInitialized) messageSendCoordinator.cancelAll()
+                cancelActiveUploads()
+                messagesLoader.reset()
+                if (::applicationContext.isInitialized) {
+                    WorkManager.getInstance(applicationContext).cancelUniqueWork("BACKGROUND_MESSAGE_SENDING")
+                    WorkManager.getInstance(applicationContext).cancelAllWorkByTag("MESSAGE_ACK")
+                }
             }
             // StoreGatewayConnection opens and closes the socket off its own observation of the auth
             // token; here we only reset the READY watchdog.

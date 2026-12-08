@@ -143,8 +143,6 @@ class VoiceTransport(
     private var released = false
 
     init {
-        audioOutput.start()
-
         // The engine is the only consumer of these settings, so the subscription lives here rather
         // than in the settings store: nothing else needs to know a voice config exists.
         voiceSettingsSubscription = storeMediaSettings.getVoiceConfig().subscribe(
@@ -180,6 +178,9 @@ class VoiceTransport(
      */
     fun setScreenshare(permissionResultData: Intent?, thumbnailEmitter: ThumbnailEmitter? = null) =
         streamController.setScreenshare(permissionResultData, thumbnailEmitter)
+
+    /** Starts the audio router thread and Bluetooth/audio-policy observers once. Idempotent. */
+    fun startAudioOutput() = audioOutput.ensureStarted()
 
     /** Publishes the three stores the voice UI reads through. Idempotent. */
     fun install() {
@@ -540,41 +541,54 @@ class VoiceTransport(
      */
     private inner class AudioOutputControllerImpl(private val context: Context) : AudioOutputController {
 
-        private val thread = HandlerThread("AudioManagerThread").apply { start() }
-        private val handler = Handler(thread.looper)
+        private var thread: HandlerThread? = null
+        private var handler: Handler? = null
+        private var started = false
 
         @Volatile
         private var router: DiscordAudioManager? = null
 
         private val subscriptions = mutableListOf<Subscription>()
 
-        fun start() = handler.post {
-            val created = DiscordAudioManager(context)
-            router = created
-            subscriptions += created.observeAudioDevices().subscribe(
-                { devices -> dispatcher.schedule { storeAudioManagerV2.updateAudioDevices(devices) } },
-                { error -> AppLog.e(TAG, "failed to observe audio devices", error) },
-            )
-            subscriptions += created.observeActiveAudioDevice().subscribe(
-                { device -> dispatcher.schedule { storeAudioManagerV2.updateActiveAudioDevice(device) } },
-                { error -> AppLog.e(TAG, "failed to observe active audio device", error) },
-            )
-            subscriptions += created.observeMediaVolume().subscribe(
-                { volume -> dispatcher.schedule { storeAudioManagerV2.updateCurrentMediaVolume(volume) } },
-                { error -> AppLog.e(TAG, "failed to observe media volume", error) },
-            )
+        @Synchronized
+        fun ensureStarted(): Handler? {
+            if (released) return null
+            if (!started) {
+                started = true
+                val createdThread = HandlerThread("AudioManagerThread").apply { start() }
+                val createdHandler = Handler(createdThread.looper)
+                thread = createdThread
+                handler = createdHandler
+                createdHandler.post {
+                    val created = DiscordAudioManager(context)
+                    router = created
+                    subscriptions += created.observeAudioDevices().subscribe(
+                        { devices -> dispatcher.schedule { storeAudioManagerV2.updateAudioDevices(devices) } },
+                        { error -> AppLog.e(TAG, "failed to observe audio devices", error) },
+                    )
+                    subscriptions += created.observeActiveAudioDevice().subscribe(
+                        { device -> dispatcher.schedule { storeAudioManagerV2.updateActiveAudioDevice(device) } },
+                        { error -> AppLog.e(TAG, "failed to observe active audio device", error) },
+                    )
+                    subscriptions += created.observeMediaVolume().subscribe(
+                        { volume -> dispatcher.schedule { storeAudioManagerV2.updateCurrentMediaVolume(volume) } },
+                        { error -> AppLog.e(TAG, "failed to observe media volume", error) },
+                    )
+                }
+            }
+            return handler
         }
 
         override fun selectOutputDevice(device: DiscordAudioManager.DeviceTypes) {
-            handler.post { router?.setDevice(device) }
+            ensureStarted()?.post { router?.setDevice(device) }
         }
 
         override fun setCallActive(active: Boolean) {
-            handler.post { router?.setCallActive(active) }
+            ensureStarted()?.post { router?.setCallActive(active) }
         }
 
         override fun setMediaVolume(ratio: Float) {
-            handler.post { router?.setMediaVolume(ratio) }
+            ensureStarted()?.post { router?.setMediaVolume(ratio) }
         }
 
         /**
@@ -585,22 +599,27 @@ class VoiceTransport(
          * than hidden behind a matching parameter name.
          */
         override fun setEarpieceForceAvailable(forceAvailable: Boolean) {
-            handler.post { router?.setVideoActive(forceAvailable) }
+            ensureStarted()?.post { router?.setVideoActive(forceAvailable) }
         }
 
         override val maxMediaVolume: Int get() = router?.maxMediaVolume ?: 0
 
         fun describe(): Map<String, Any?> = router?.describe() ?: emptyMap()
 
+        @Synchronized
         fun release() {
-            handler.post {
+            val activeHandler = handler ?: return
+            val activeThread = thread
+            handler = null
+            thread = null
+            activeHandler.post {
                 subscriptions.forEach { it.unsubscribe() }
                 subscriptions.clear()
                 try {
                     router?.release()
                 } finally {
                     router = null
-                    thread.quitSafely()
+                    activeThread?.quitSafely()
                 }
             }
         }

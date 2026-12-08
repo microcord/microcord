@@ -1,8 +1,21 @@
 package com.discord.stores
 
+import com.discord.api.guildmember.GuildMember
+import com.discord.api.message.MessageReference
+import com.discord.api.message.attachment.MessageAttachment
+import com.discord.api.message.embed.EmbedAuthor
+import com.discord.api.message.embed.EmbedField
+import com.discord.api.message.embed.EmbedType
+import com.discord.api.message.embed.MessageEmbed
+import com.discord.api.message.reaction.MessageReaction
+import com.discord.api.message.reaction.MessageReactionEmoji
+import com.discord.api.user.User
+import com.discord.api.utcdatetime.UtcDateTime
 import com.discord.models.domain.ModelMuteConfig
 import com.discord.models.domain.ModelNotificationSettings
+import com.discord.models.message.Message
 import com.discord.utilities.persister.Persister
+import com.google.gson.Gson
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -112,5 +125,80 @@ class CachedMapsTest {
         val restored = Persister("new", emptyMap<Long, ModelNotificationSettings>()).get()
         assertEquals(settings, restored)
         assertTrue(restored is CachedGuildSettings)
+    }
+
+    @Test
+    fun messagesMapRoundTripsAndReadsOldPlainMap() {
+        val author = User(id = 42L, username = "alice", discriminator = "0")
+        val reply = com.discord.api.message.Message(
+            id = 100L,
+            channelId = 10L,
+            author = author,
+            content = "earlier",
+            timestamp = UtcDateTime(1_700_000_000_000L),
+        )
+        val message = Message(
+            id = 101L,
+            channelId = 10L,
+            guildId = 1L,
+            author = author,
+            content = "hello world",
+            timestamp = UtcDateTime(1_700_000_001_000L),
+            attachments = listOf(
+                MessageAttachment(
+                    url = "https://cdn.example/a.png",
+                    size = 1234L,
+                    id = 500L,
+                    proxyUrl = "https://media.example/a.png",
+                    filename = "a.png",
+                    width = 640,
+                    height = 480,
+                ),
+            ),
+            embeds = listOf(
+                MessageEmbed(
+                    title = "Embed",
+                    type = EmbedType.RICH,
+                    description = "Desc",
+                    url = null,
+                    timestamp = null,
+                    color = 0x5865F2,
+                    footer = null,
+                    image = null,
+                    thumbnail = null,
+                    video = null,
+                    provider = null,
+                    author = EmbedAuthor("Author", null, null, null),
+                    fields = listOf(EmbedField("k", "v", true)),
+                ),
+            ),
+            reactions = listOf(
+                MessageReaction(
+                    count = 2,
+                    emoji = MessageReactionEmoji(null, "🔥", false),
+                    me = true,
+                    countDetails = MessageReaction.CountDetails(2, 0),
+                ),
+            ),
+            messageReference = MessageReference(1L, 10L, 100L),
+            referencedMessage = reply,
+            // MESSAGE_CREATE omits member.user, leaving it null via Gson despite the Kotlin type.
+            member = Gson().fromJson("""{"roles":[],"nick":"ali","pending":false,"flags":0}""", GuildMember::class.java),
+            type = 19,
+        )
+        val messages = hashMapOf(10L to listOf(message))
+
+        Persister.init(directory, Observable.never())
+        Persister("msgs_old", emptyMap<Long, List<Message>>()).set(messages, persist = true)
+        Persister("msgs_new", emptyMap<Long, List<Message>>()).set(
+            CachedMessagesMap().apply { putAll(messages) },
+            persist = true,
+        )
+
+        Persister.init(directory, Observable.never())
+        assertEquals(messages, Persister("msgs_old", emptyMap<Long, List<Message>>()).get())
+        val restored = Persister("msgs_new", emptyMap<Long, List<Message>>()).get()
+        assertEquals(messages, restored)
+        assertTrue(restored is CachedMessagesMap)
     }
 }
