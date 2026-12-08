@@ -281,7 +281,9 @@ class CheckedSetting(context: Context, attrs: AttributeSet?) : RelativeLayout(co
 
     override fun onRestoreInstanceState(state: Parcelable?) {
         if (state is Bundle) {
-            button.isChecked = state.getBoolean(STATE_CHECKED)
+            // Silent: a restored back-stack page must not write its stale value over a setting
+            // another page changed meanwhile.
+            setChecked(state.getBoolean(STATE_CHECKED), false)
             super.onRestoreInstanceState(state.getParcelable(STATE_SUPER))
         } else {
             super.onRestoreInstanceState(state)
