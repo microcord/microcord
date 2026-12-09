@@ -158,6 +158,19 @@ class StoreMessagesLoader @JvmOverloads constructor(
     private var pendingTopPageChannelId: Long? = null
 
     /**
+     * READY's newest message id for channels whose first page was still in flight when it arrived.
+     * That page is checked against it on landing instead of being fetched a second time.
+     */
+    private val freshSessionChecks = HashMap<Long, Long>()
+
+    /**
+     * The newest message of each first page that landed while the current session was connecting.
+     * Its store copy can still be queued behind READY on the store thread, so READY's staleness
+     * check reads it from here.
+     */
+    private val sessionPageNewestIds = HashMap<Long, Long>()
+
+    /**
      * Subscribes to the scroll position and the detached-channel set.
      *
      * This is the wiring whose absence made [loadBefore] and [loadAfter] unreachable.
@@ -190,6 +203,7 @@ class StoreMessagesLoader @JvmOverloads constructor(
     @Synchronized
     fun handleFreshSession() {
         awaitingFreshSessionReady = true
+        sessionPageNewestIds.clear()
     }
 
     @Synchronized
@@ -200,14 +214,28 @@ class StoreMessagesLoader @JvmOverloads constructor(
         if (!awaitingFreshSessionReady) return emptySet()
         awaitingFreshSessionReady = false
         val staleChannels = channelLoadedStates.keys.filterTo(HashSet()) { channelId ->
+            val serverNewestId = serverLastMessageIds[channelId]
+            val sessionNewestId = sessionPageNewestIds[channelId]
             // Selection seeds a loaded-state row for the *previous* id before switching, so 0 can
             // exist here without ever being a real channel.
-            channelId > 0L &&
+            channelId > 0L && if (sessionNewestId != null) {
+                // Fetched while this session connected: only READY knowing something newer makes it stale.
+                serverNewestId != null && serverNewestId > sessionNewestId
+            } else {
                 // READY omits channels that were not included in its partial guild payload. Missing is
                 // therefore unknown, not evidence that our cached history is current.
-                serverLastMessageIds[channelId] != (localLastMessageId(channelId) ?: 0L)
+                serverNewestId != (localLastMessageId(channelId) ?: 0L)
+            }
         }
-        staleChannels.forEach { channelId ->
+        // A first page already on its way was most likely answered after READY; refetching it now
+        // would only fetch the same page twice and delay the chat behind both.
+        // It still counts as stale, so the page replaces the cached history it lands on.
+        val inFlight = staleChannels.filterTo(HashSet()) { channelId ->
+            channelLoadedStates[channelId]?.isLoadingMessages == true &&
+                lastRequest?.let { it.channelId == channelId && it.direction == Direction.INITIAL } == true
+        }
+        inFlight.forEach { channelId -> freshSessionChecks[channelId] = serverLastMessageIds[channelId] ?: 0L }
+        (staleChannels - inFlight).forEach { channelId ->
             channelLoadedStates[channelId] = requireNotNull(channelLoadedStates[channelId]).let {
                 it.copy(isInitialMessagesLoaded = false, isOldestMessagesLoaded = false, isLoadingMessages = false)
             }
@@ -242,6 +270,9 @@ class StoreMessagesLoader @JvmOverloads constructor(
     @Synchronized
     @StoreThread
     fun handleChannelSelected(channelId: Long) {
+        // The selection re-emits for the open channel when its channel object updates (the cache,
+        // then the gateway's copy); only a real switch, or a jump into it, should load anything.
+        if (channelId == selectedChannelId && pendingJump?.channelId != channelId) return
         channelLoadedStateUpdate(selectedChannelId) { it.copy(isTouchedSinceLastJump = false) }
         selectedChannelId = channelId
         val jump = takePendingJump(channelId)
@@ -435,6 +466,8 @@ class StoreMessagesLoader @JvmOverloads constructor(
         detachedChannels = emptySet()
         lastRequest = null
         awaitingFreshSessionReady = false
+        freshSessionChecks.clear()
+        sessionPageNewestIds.clear()
         channelMessagesLoadingSubject.onNext(false)
     }
 
@@ -626,6 +659,14 @@ class StoreMessagesLoader @JvmOverloads constructor(
         }
 
         log("Loaded ${messages.size} messages for channel [$channelId], all loaded: $isAllLoaded.")
+        if (isInitial && awaitingFreshSessionReady) sessionPageNewestIds[channelId] = messages.maxOfOrNull { it.id } ?: 0L
+        val readyNewestId = if (isInitial) freshSessionChecks.remove(channelId) else null
+        if (readyNewestId != null && (messages.maxOfOrNull { it.id } ?: 0L) < readyNewestId) {
+            // Answered before READY after all: it misses what READY knows of, so fetch it again.
+            channelLoadedStateUpdate(channelId) { it.copy(isInitialMessagesLoaded = false) }
+            tryLoadMessages(force = true, targetChannelId = channelId)
+            return@synchronized
+        }
         tryLoadMessages(delay = RETRY_DELAY_DEFAULT)
     }
 

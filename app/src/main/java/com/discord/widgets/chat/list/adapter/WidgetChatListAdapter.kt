@@ -107,7 +107,7 @@ class WidgetChatListAdapter @JvmOverloads constructor(
             // row then its ack, a new message then the typing/unread churn behind it). The later
             // ones read a layout not yet redone for the earlier growth, so they see "not at bottom";
             // overwriting would cancel the stick, so the decision only latches on until it runs.
-            if (stickToBottom && newestGrew && atBottom && !pagingNewer) pendingStickToBottom = true
+            if (stickToBottom && newestGrew && atBottom && !pagingNewer && !unreadLanding) pendingStickToBottom = true
             field = value
             setData(value.list)
             if (viewerChanged && itemCount > 0) {
@@ -135,6 +135,13 @@ class WidgetChatListAdapter @JvmOverloads constructor(
     private var pendingScrollAnchor: ScrollAnchor? = null
     private var pausedItemAnimator: RecyclerView.ItemAnimator? = null
     private var pendingStickToBottom = false
+
+    /**
+     * The list sits where opening the channel put it (the unread divider, or the top of the newest
+     * page) and keeps that place through later updates until the user touches it. Reaching the
+     * bottom would ack the channel and dismiss the "new messages" bar before it was read.
+     */
+    private var unreadLanding = false
     private var atBottomBeforeResize = true
 
     private val resizeSettleHandler = Handler(Looper.getMainLooper())
@@ -278,6 +285,11 @@ class WidgetChatListAdapter @JvmOverloads constructor(
         }
         setOnUpdated { _, _ ->
             restorePendingScrollAnchor()
+            // Placed before the rows are first laid out, not from a posted pass after: rows drawn at
+            // the bottom first would visibly jump, and could ack the channel in between.
+            if (stickToBottom && (data.channelId != handlerOfUpdates.channelId || (unreadLanding && !isTouchedSinceLastJump))) {
+                ScrollToWithHighlight(this, 0L, autoStart = false) {}.placeNow()
+            }
             recycler.removeCallbacks(handlerOfUpdates)
             recycler.post(handlerOfUpdates)
             recycler.setOnTouchListener(handlerOfTouches)
@@ -374,11 +386,14 @@ class WidgetChatListAdapter @JvmOverloads constructor(
     fun scrollToMessageId(messageId: Long, onCompleted: () -> Unit) {
         val supersededByJump = scrollToWithHighlight.let { it != null && it.messageId > 0L } &&
             messageId <= 0L
-        if (supersededByJump) {
+        // An unread landing re-issued by a later load (the first fetch after connecting, or the
+        // reload after a reconnect) must not drag back a list the user has since moved.
+        if (supersededByJump || (messageId == 0L && isTouchedSinceLastJump)) {
             onCompleted()
             return
         }
         isTouchedSinceLastJump = false
+        unreadLanding = messageId == 0L
         // A fling still running would keep dragging the list away while the jump pulls it back.
         recycler.stopScroll()
         scrollToWithHighlight?.cancel()
@@ -710,6 +725,7 @@ class WidgetChatListAdapter @JvmOverloads constructor(
             val isMove = event?.action == MotionEvent.ACTION_MOVE
             if (!isTouchedSinceLastJump && isMove) {
                 isTouchedSinceLastJump = true
+                unreadLanding = false
                 publishInteractionState()
             }
             return event != null && tapGestureDetector.onTouchEvent(event)
@@ -724,16 +740,21 @@ class WidgetChatListAdapter @JvmOverloads constructor(
      * reported so the host can prefetch further back.
      */
     private inner class HandlerOfUpdates : Runnable {
-        private var channelId: Long = 0L
+        var channelId: Long = 0L
         private var oldestMessageId: Long = 0L
 
         override fun run() {
             if (channelId != data.channelId) {
                 channelId = data.channelId
+                // Before the jump: a drag in the previous channel must not cancel this one's landing.
+                isTouchedSinceLastJump = false
                 if (stickToBottom) scrollToMessageId(0L) {}
                 else layoutManager?.scrollToPositionWithOffset(0, 0)
-                isTouchedSinceLastJump = false
                 pendingStickToBottom = false
+            } else if (unreadLanding && scrollToWithHighlight == null) {
+                // The cached rows, the fresh page and any reload each land again; a landing already
+                // in place is left alone.
+                scrollToMessageId(0L) {}
             } else if (pendingStickToBottom) {
                 pendingStickToBottom = false
                 val last = data.list.lastIndex
@@ -757,13 +778,32 @@ class WidgetChatListAdapter @JvmOverloads constructor(
     private class ScrollToWithHighlight(
         private val adapter: WidgetChatListAdapter,
         val messageId: Long,
+        autoStart: Boolean = true,
         private val onCompleted: () -> Unit,
     ) : Runnable {
         private var attempts: Int = 0
 
         init {
-            adapter.recycler.post(this)
+            if (autoStart) adapter.recycler.post(this)
         }
+
+        /** Sets where the next layout lands, from whatever rows are bound now (cached ones included). */
+        fun placeNow() {
+            val index = adapter.data.list.newMessageEntryIndex()
+            if (index >= 0) adapter.layoutManager?.scrollToPositionWithOffset(index, offsetFor(index))
+        }
+
+        /**
+         * More is unread than the newest page holds, so the divider is not loaded: land with the
+         * page's oldest message at the top, one row below the older-page spinner so the landing
+         * itself does not fetch history, and short of the bottom so the "new messages" bar stays.
+         */
+        private fun landsOnPageTop(index: Int): Boolean {
+            val entries = adapter.data.list
+            return messageId == SCROLL_TO_UNREAD && entries.getOrNull(index) !is NewMessagesEntry && index < entries.lastIndex
+        }
+
+        private fun offsetFor(index: Int): Int = if (landsOnPageTop(index)) 0 else (adapter.recycler.height / 2f).toInt()
 
         fun cancel() {
             adapter.recycler.removeCallbacks(this)
@@ -780,12 +820,23 @@ class WidgetChatListAdapter @JvmOverloads constructor(
                 scheduleRetry()
                 return
             }
-            val centreOffset = (adapter.recycler.height / 2f).toInt()
+            val layoutManager = adapter.layoutManager
+            val entries = adapter.data.list
+            val landsOnPageTop = landsOnPageTop(index)
+            // The unread landing is issued again when a fresh page replaces the cached one; once its
+            // row is already on screen, re-centring it only makes the list jump.
+            if (messageId == SCROLL_TO_UNREAD && !landsOnPageTop && layoutManager != null &&
+                !adapter.recycler.hasPendingAdapterUpdates() &&
+                index in layoutManager.findFirstCompletelyVisibleItemPosition()..layoutManager.findLastCompletelyVisibleItemPosition()
+            ) {
+                onCompleted()
+                return
+            }
+            val offset = offsetFor(index)
             // The layout manager's scroll does not stop a fling; one that started while this
             // attempt waited would otherwise fight every retry.
             adapter.recycler.stopScroll()
-            val layoutManager = adapter.layoutManager
-            layoutManager?.scrollToPositionWithOffset(index, centreOffset)
+            layoutManager?.scrollToPositionWithOffset(index, offset)
             val view = layoutManager?.findViewByPosition(index)
             if (view == null) {
                 scheduleRetry()
@@ -794,7 +845,8 @@ class WidgetChatListAdapter @JvmOverloads constructor(
             // The unread divider is its own affordance; flashing it as well would be noise.
             val landedOnDivider = index < adapter.data.list.size &&
                 adapter.data.list[index] is NewMessagesEntry
-            if (!landedOnDivider) {
+            // An unread landing is a place to start reading, not a message to point at.
+            if (!landedOnDivider && messageId != SCROLL_TO_UNREAD) {
                 // A message spans several rows (text, then each attachment, embed, reaction bar...);
                 // flash every one of them, not only the first.
                 val list = adapter.data.list

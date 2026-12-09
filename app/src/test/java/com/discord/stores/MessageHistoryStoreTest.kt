@@ -371,6 +371,58 @@ class MessageHistoryStoreTest {
     }
 
     @Test
+    fun freshGatewayReadyDoesNotRefetchAFirstPageStillInFlight() {
+        for ((pageNewestId, expectedRequests) in listOf(100L to 1, 90L to 2)) {
+            val requests = mutableListOf<LoadRequest>()
+            val pending = mutableListOf<(Result<List<Message>>) -> Unit>()
+            val loader = StoreMessagesLoader(
+                loader = { request, callback ->
+                    requests += request
+                    pending += callback
+                },
+                scheduler = TestScheduler(),
+                retryJitter = { 0 },
+            ).apply { handleBackgrounded(false) }
+            loader.handleAuthToken("token")
+            loader.handleChannelSelected(12)
+            loader.handleFreshSession()
+
+            // Still counted stale so the page replaces cached history, but not requested again.
+            assertTrue(loader.handleFreshSessionReady(mapOf(12L to 100L)) { null }.contains(12L))
+            assertEquals(1, requests.size)
+
+            // A page answered before READY misses its newest message and is fetched again.
+            pending.removeAt(0)(Result.success(((pageNewestId - 49)..pageNewestId).map(::message).reversed()))
+            assertEquals(expectedRequests, requests.size)
+        }
+    }
+
+    @Test
+    fun aFirstPageFetchedWhileConnectingIsCurrentUnlessReadyKnowsNewer() {
+        for ((readyIds, expectedRequests) in listOf(emptyMap<Long, Long>() to 1, mapOf(12L to 50L) to 1, mapOf(12L to 51L) to 2)) {
+            val requests = mutableListOf<LoadRequest>()
+            val loader = loader(requests) { Result.success((1L..50L).map(::message).reversed()) }
+            loader.handleAuthToken("token")
+            loader.handleFreshSession()
+            loader.handleChannelSelected(12)
+
+            // The store copy of the page may still be queued behind READY, so "local" reads empty.
+            loader.handleFreshSessionReady(readyIds) { null }
+            assertEquals(expectedRequests, requests.size)
+        }
+    }
+
+    @Test
+    fun reselectingTheOpenChannelDoesNotReloadIt() {
+        val requests = mutableListOf<LoadRequest>()
+        val loader = loader(requests) { Result.success(emptyList()) }
+        loader.handleAuthToken("token")
+        loader.handleChannelSelected(12)
+        loader.handleChannelSelected(12)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
     fun freshGatewayReadyRefetchesChannelsMissingFromPartialReady() {
         val requests = mutableListOf<LoadRequest>()
         val loader = loader(requests) { Result.success(emptyList()) }

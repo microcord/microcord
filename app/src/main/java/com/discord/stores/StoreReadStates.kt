@@ -148,6 +148,9 @@ class StoreReadStates(private val clock: Clock) : Store() {
                     }
                 }
             }
+            // Every live ack change recomputes the marker, usually unchanged; resubscribing below
+            // would clear the count and flash the "new messages" bar off and on again.
+            .distinctUntilChanged()
             .switchMap { marker ->
                 StoreStream.getMessages().observeMessagesForChannel(marker.channelId)
                     .map { Unread(marker, it) }

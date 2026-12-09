@@ -291,8 +291,13 @@ class StoreMessageAck @JvmOverloads constructor(
                         .distinctUntilChanged(),
                     chat.observeInteractionState().filter { it.channelId == channelId },
                     observeForChannel(channelId),
-                ) { detachedChannels, isLoadingSettled, interactionState, existingAck ->
-                    val isAtBottom = interactionState.isAtBottomIgnoringTouch()
+                    storeMessages.observeMessagesForChannel(channelId).map { it.lastOrNull()?.id ?: 0L }.distinctUntilChanged(),
+                ) { detachedChannels, isLoadingSettled, interactionState, existingAck, newestLoadedId ->
+                    // The loader settles as soon as a page arrives, while the list on screen may still
+                    // be the placeholder it replaces, which sits "at the bottom". Only a list that
+                    // shows the loaded page can say the newest message has been seen.
+                    val isAtBottom = interactionState.isAtBottomIgnoringTouch() &&
+                        interactionState.lastMessageId >= newestLoadedId
                     val isDetached = channelId in detachedChannels
                     val isManaged = selected.maybeChannel?.isManaged() == true
                     val isLocked = existingAck?.isLockedAck == true
