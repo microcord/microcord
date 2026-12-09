@@ -112,10 +112,13 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
     private var endPanelState: PanelState = PanelState.Closed
     private var pluginHeaderRegistration: PluginRegistration? = null
     private var userPanel: HomeUserPanel? = null
+    private var panelLoading: WidgetHomePanelLoading? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = WidgetHomeBinding.bind(view)
         awaitingInitialSelection = true
+        // Before super: its onViewBoundOrOnResume configures the splash.
+        panelLoading = WidgetHomePanelLoading(view)
         // A restored WidgetChatList needs its container before child restoration advances.
         if (savedInstanceState != null || childFragmentManager.findFragmentById(R.id.widget_chat_list) != null) {
             ensureChatInflated()
@@ -126,7 +129,6 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         }
         applyPanelInsets()
         if (panels.isDocked) userPanel = HomeUserPanel(binding.panelLeft.widgetProfileStrip, childFragmentManager)
-        WidgetHomePanelLoading(binding.root).configure(this)
         startPanelState = PanelState.Closed
         endPanelState = PanelState.Closed
         // Registered here rather than in onViewBound so `panels` is already resolved, and before the
@@ -342,6 +344,7 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         WidgetChannelSidebarActions.onNotifications = null
         WidgetChannelSidebarActions.onSearch = null
         WidgetUserSheet.onCall = null
+        panelLoading = null
         chatBinding = null
         userPanel = null
         _binding = null
@@ -587,6 +590,9 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
 
     override fun onViewBoundOrOnResume() {
         super.onViewBoundOrOnResume()
+        // Per resume, as in the reference: the subscription dies on pause, and a splash still
+        // waiting then would never be dismissed.
+        panelLoading?.configure(this)
         // Leaving search changes whether the chat's toolbar leads back to it.
         refreshChatToolbar()
         AccessibilityDetectionNavigator.enqueueNoticeWhenEnabled(this)
