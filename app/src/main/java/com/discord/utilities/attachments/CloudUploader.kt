@@ -12,8 +12,10 @@ import com.discord.utilities.rest.RestAPI
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import retrofit2.HttpException
 import rx.Observable
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.ProtocolException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -190,10 +192,10 @@ object CloudUploader {
             ),
         )
         client.put(slot.uploadUrl, body, null).map { response ->
-            // Storage answers 200 or 201; anything else leaves nothing to claim.
-            if (!response.isSuccessful) {
-                throw IOException("Upload of ${attachment.fileName} failed: ${response.code()}")
-            }
+            // Storage answers 200 or 201; anything else leaves nothing to claim. An HttpException,
+            // not an IOException, so a refusal is judged by its code rather than retried as a
+            // dropped connection.
+            if (!response.isSuccessful) throw HttpException(response)
             Unit
         }
     }
@@ -204,11 +206,14 @@ object CloudUploader {
      * Storage answering 4xx means it understood and declined, so repeating the same request would
      * only waste the user's data — except for the two codes that explicitly invite a retry.
      */
-    private fun isRetryable(error: Throwable, reserving: Boolean): Boolean = when (error) {
+    internal fun isRetryable(error: Throwable, reserving: Boolean): Boolean = when (error) {
         is HttpException ->
             error.code() >= 500 || error.code() in RETRYABLE_CLIENT_CODES ||
                 (!reserving && isExpiredUrl(error))
         is InterruptedIOException -> false
+        // The local file is gone, or holds a different byte count than was reserved: sending the
+        // same file again fails the same way.
+        is FileNotFoundException, is ProtocolException -> false
         is IOException -> true
         else -> false
     }

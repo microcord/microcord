@@ -270,7 +270,9 @@ class MessageQueue @JvmOverloads constructor(
                 }
                 .doAfterTerminate { UploadAttachmentPreprocessor.deleteConverted(attachments, request.attachments) }
         }
-            .restSubscribeOn(retry = message.nonce != null)
+            // A staged upload already retries each file itself; retrying the whole send on top of
+            // that restarts every upload from zero several more times.
+            .restSubscribeOn(retry = message.nonce != null && (uploadInline || request.attachments.isNullOrEmpty()))
             .appSubscribe(
                 errorClass = MessageQueue::class.java,
                 subscriptionHandler = { subscription ->
