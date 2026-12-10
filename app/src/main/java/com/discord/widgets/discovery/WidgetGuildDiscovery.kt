@@ -1,6 +1,7 @@
 package com.discord.widgets.discovery
 
 import android.content.Context
+import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -15,6 +16,7 @@ import com.discord.stores.JoinGuildSources
 import com.discord.stores.StoreStream
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.ui
+import com.discord.widgets.applicationdirectory.WidgetApplicationDirectory
 import com.discord.widgets.hubs.HubEmailArgs
 import com.discord.widgets.hubs.toArgsIntent
 import com.discord.widgets.hubs.WidgetHubEmailFlow
@@ -34,6 +36,19 @@ class WidgetGuildDiscovery : AppFragment(R.layout.widget_guild_discovery) {
         },
     )
 
+    /** The Apps tab of RN's Discover screen, which is where mobile reaches the app directory. */
+    private var showingApps = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showingApps = savedInstanceState?.getBoolean(STATE_SHOWING_APPS) ?: false
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_SHOWING_APPS, showingApps)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onViewBound(view: View) {
         super.onViewBound(view)
         _binding = WidgetGuildDiscoveryBinding.bind(view)
@@ -52,6 +67,24 @@ class WidgetGuildDiscovery : AppFragment(R.layout.widget_guild_discovery) {
             },
         )
         bindPills()
+        binding.discoverySegmentedControl.setup(if (showingApps) APPS_INDEX else 0)
+        binding.discoverySegmentedControl.setOnSegmentSelectedChangeListener { showApps(it == APPS_INDEX) }
+        showApps(showingApps)
+    }
+
+    private fun showApps(apps: Boolean) {
+        showingApps = apps
+        binding.discoverySegmentedControl.setSelectedIndex(if (apps) APPS_INDEX else 0)
+        val serversVisibility = if (apps) View.GONE else View.VISIBLE
+        binding.discoveryPillScroll.visibility = serversVisibility
+        binding.discoveryList.visibility = serversVisibility
+        binding.discoveryAppsContainer.visibility = if (apps) View.VISIBLE else View.GONE
+        if (apps) binding.discoveryLoading.visibility = View.GONE
+        if (apps && childFragmentManager.findFragmentById(R.id.discovery_apps_container) == null) {
+            childFragmentManager.beginTransaction()
+                .replace(R.id.discovery_apps_container, WidgetApplicationDirectory.embedded())
+                .commit()
+        }
     }
 
     private fun bindPills() {
@@ -85,7 +118,7 @@ class WidgetGuildDiscovery : AppFragment(R.layout.widget_guild_discovery) {
 
     private fun configureUi(state: WidgetGuildDiscoveryViewModel.ViewState) {
         renderPills(state.tab)
-        binding.discoveryLoading.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.discoveryLoading.visibility = if (state.isLoading && !showingApps) View.VISIBLE else View.GONE
         adapter.submitList(buildItems(state))
     }
 
@@ -133,6 +166,8 @@ class WidgetGuildDiscovery : AppFragment(R.layout.widget_guild_discovery) {
 
     companion object {
         private const val LOAD_MORE_THRESHOLD = 5
+        private const val APPS_INDEX = 1
+        private const val STATE_SHOWING_APPS = "guild_discovery_showing_apps"
 
         fun launch(context: Context) =
             AppScreenRouter.launch(context, WidgetGuildDiscovery::class.java)

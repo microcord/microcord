@@ -2,11 +2,11 @@ package com.discord.widgets.applicationdirectory
 
 import android.content.Context
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
@@ -18,7 +18,6 @@ import com.discord.app.AppViewModel
 import com.discord.app.appViewModels
 import com.discord.databinding.WidgetApplicationDirectoryBinding
 import com.discord.databinding.WidgetApplicationDirectoryItemBinding
-import com.discord.dialogs.SelectorDialog
 import com.discord.stores.StoreApplicationDirectory
 import com.discord.stores.StoreStream
 import com.discord.utilities.icon.IconUtils
@@ -35,35 +34,56 @@ class WidgetApplicationDirectory : AppFragment(R.layout.widget_application_direc
     private var binding: WidgetApplicationDirectoryBinding? = null
     private val viewModel: ApplicationDirectoryViewModel by appViewModels { ApplicationDirectoryViewModel() }
     private val adapter = ApplicationAdapter { WidgetApplicationDirectoryDetail.launch(requireContext(), it.id) }
-    private var displayedCategories: List<ApplicationDirectoryCategory> = emptyList()
+    private val embedded: Boolean get() = arguments?.getBoolean(ARG_EMBEDDED) == true
+    private var renderedCategories: List<ApplicationDirectoryCategory>? = null
+    private var query = ""
     private var selectedCategoryId: Int? = null
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
         val binding = WidgetApplicationDirectoryBinding.bind(view).also { this.binding = it }
+        // Inside Discover's Apps tab the host's toolbar already says where you are.
+        binding.appBar.visibility = if (embedded) View.GONE else View.VISIBLE
         binding.toolbar.setNavigationOnClickListener { activity?.onBackPressed() }
-        binding.applications.layoutManager = LinearLayoutManager(requireContext())
         binding.applications.adapter = adapter
-        binding.loadMore.setOnClickListener { viewModel.loadMore() }
+        binding.applications.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    if (dy <= 0) return
+                    val layout = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                    if (layout.findLastVisibleItemPosition() >= adapter.itemCount - LOAD_MORE_THRESHOLD) {
+                        viewModel.loadMore()
+                    }
+                }
+            },
+        )
         binding.message.setOnClickListener { viewModel.retry() }
-        binding.category.setOnClickListener { showCategorySelector() }
-        binding.search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) =
-                viewModel.search(s?.toString().orEmpty(), selectedCategory())
-            override fun afterTextChanged(s: Editable?) = Unit
-        })
+        binding.search.bindTextWatcher(this) { text ->
+            if (text == query) return@bindTextWatcher
+            query = text
+            viewModel.search(text, selectedCategoryId)
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (embedded) {
+            // Every AppFragment root pads itself for the status bar and takes the theme's wallpaper;
+            // nested under Discover, which already does both, that was a second band of each.
+            view.fitsSystemWindows = false
+            view.setPadding(0, 0, 0, 0)
+            view.background = null
+        }
         savedInstanceState ?: return
         selectedCategoryId = savedInstanceState.getInt(STATE_CATEGORY_ID).takeUnless { it == NO_CATEGORY }
-        binding?.search?.setText(savedInstanceState.getString(STATE_QUERY).orEmpty())
+        savedInstanceState.getString(STATE_QUERY).orEmpty().takeIf(String::isNotEmpty)?.let {
+            query = it
+            binding?.search?.setText(it)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(STATE_QUERY, binding?.search?.text?.toString().orEmpty())
+        outState.putString(STATE_QUERY, query)
         outState.putInt(STATE_CATEGORY_ID, selectedCategoryId ?: NO_CATEGORY)
         super.onSaveInstanceState(outState)
     }
@@ -74,63 +94,71 @@ class WidgetApplicationDirectory : AppFragment(R.layout.widget_application_direc
     }
 
     override fun onDestroyView() {
+        binding?.applications?.adapter = null
         binding = null
+        renderedCategories = null
         super.onDestroyView()
-    }
-
-    private fun selectedCategory(): Int? = selectedCategoryId
-
-    private fun showCategorySelector() {
-        val binding = binding ?: return
-        if (displayedCategories.isEmpty()) {
-            viewModel.retryCategories()
-            return
-        }
-        val options = listOf(getString(R.string.application_directory_all_categories)) +
-            displayedCategories.map(ApplicationDirectoryCategory::name)
-        SelectorDialog.show(
-            parentFragmentManager,
-            getString(R.string.application_directory_choose_category),
-            Array<CharSequence>(options.size, options::get),
-        ) { position ->
-            viewModel.search(binding.search.text?.toString().orEmpty(), displayedCategories.getOrNull(position - 1)?.id)
-        }
     }
 
     private fun render(state: StoreApplicationDirectory.State) {
         val binding = binding ?: return
-        if (displayedCategories != state.categories) {
-            displayedCategories = state.categories
-        }
         val search = state.search
         selectedCategoryId = search.categoryId
-        binding.category.setText(
-            state.categories.firstOrNull { it.id == search.categoryId }?.name
-                ?: getString(
-                    if (state.categoriesError && state.categories.isEmpty()) R.string.application_directory_categories_error
-                    else R.string.application_directory_all_categories,
-                ),
-        )
-        binding.category.isEnabled = !state.categoriesLoading
-        binding.category.setIsLoading(state.categoriesLoading)
+        renderCategories(binding, state.categories, search.categoryId)
         adapter.submit(search.applications)
-        val loading = search.loading && search.applications.isEmpty()
-        binding.progress.visibility = if (loading) View.VISIBLE else View.GONE
-        if (loading) binding.progress.start() else binding.progress.stop()
-        binding.applications.visibility = if (search.applications.isEmpty()) View.GONE else View.VISIBLE
-        binding.loadMore.visibility = if (search.canLoadMore || search.loading && search.applications.isNotEmpty()) View.VISIBLE else View.GONE
-        binding.loadMore.isEnabled = !search.loading
-        binding.loadMore.setIsLoading(search.loading && search.applications.isNotEmpty())
-        binding.message.visibility = if (search.error || search.empty) View.VISIBLE else View.GONE
-        binding.message.setText(if (search.error) R.string.application_directory_error else R.string.application_directory_empty)
-        binding.message.isClickable = search.error
-        binding.message.isFocusable = search.error
+        binding.progress.visibility = if (search.loading && search.applications.isEmpty()) View.VISIBLE else View.GONE
+        val failed = search.error && search.applications.isEmpty()
+        binding.message.visibility = if (failed || search.empty) View.VISIBLE else View.GONE
+        binding.message.setText(if (failed) R.string.application_directory_error else R.string.application_directory_empty)
+        binding.message.isClickable = failed
+        binding.message.isFocusable = failed
+    }
+
+    /** Featured, then the server's categories, as pills like the Servers tab's. */
+    private fun renderCategories(
+        binding: WidgetApplicationDirectoryBinding,
+        categories: List<ApplicationDirectoryCategory>,
+        selected: Int?,
+    ) {
+        val row = binding.categories
+        if (renderedCategories != categories) {
+            renderedCategories = categories
+            row.removeAllViews()
+            val featured = categories.firstOrNull { it.id == StoreApplicationDirectory.FEATURED_CATEGORY_ID }
+            addCategoryPill(row, featured?.name ?: getString(R.string.application_directory_all_categories), null)
+            categories.filter { it.id != StoreApplicationDirectory.FEATURED_CATEGORY_ID }
+                .forEach { addCategoryPill(row, it.name, it.id) }
+        }
+        for (index in 0 until row.childCount) {
+            val pill = row.getChildAt(index)
+            pill.isSelected = pill.tag as Int? == selected
+        }
+    }
+
+    private fun addCategoryPill(row: LinearLayout, label: String, categoryId: Int?) {
+        val pill = layoutInflater.inflate(R.layout.guild_discovery_tab, row, false) as TextView
+        pill.text = label
+        pill.tag = categoryId
+        pill.setOnClickListener {
+            if (categoryId == selectedCategoryId) return@setOnClickListener
+            selectedCategoryId = categoryId
+            binding?.applications?.scrollToPosition(0)
+            viewModel.selectCategory(query, categoryId)
+        }
+        row.addView(pill)
     }
 
     companion object {
         private const val STATE_QUERY = "application_directory_query"
         private const val STATE_CATEGORY_ID = "application_directory_category_id"
         private const val NO_CATEGORY = Int.MIN_VALUE
+        private const val LOAD_MORE_THRESHOLD = 5
+        private const val ARG_EMBEDDED = "application_directory_embedded"
+
+        /** The directory without its own toolbar, for Discover's Apps tab. */
+        fun embedded() = WidgetApplicationDirectory().apply {
+            arguments = Bundle().apply { putBoolean(ARG_EMBEDDED, true) }
+        }
 
         fun launch(context: Context) = AppScreenRouter.launch(context, WidgetApplicationDirectory::class.java)
     }
@@ -149,9 +177,14 @@ class ApplicationDirectoryViewModel(
     }
 
     fun search(query: String, categoryId: Int?) = searchDebouncer.submit(query, categoryId)
+
+    /** A pill tap is deliberate: no debounce. */
+    fun selectCategory(query: String, categoryId: Int?) = store.search(query, categoryId)
     fun loadMore() = store.loadNextPage()
-    fun retry() = withViewState { store.search(it.search.query, it.search.categoryId) }
-    fun retryCategories() = store.loadCategories(force = true)
+    fun retry() = withViewState {
+        store.loadCategories()
+        store.search(it.search.query, it.search.categoryId)
+    }
 
     override fun onCleared() {
         searchDebouncer.clear()
@@ -201,12 +234,17 @@ private class ApplicationAdapter(
             binding.description.text = application.directoryEntry?.shortDescription
                 ?.takeIf(String::isNotBlank) ?: application.description
             val installs = application.approximateUserInstallCount ?: application.approximateGuildCount
-            binding.metadata.text = installs?.let {
-                binding.root.context.getString(
-                    R.string.application_directory_installs,
-                    NumberFormat.getIntegerInstance().format(it),
-                )
-            }.orEmpty()
+            val metadata = listOfNotNull(
+                application.categories?.firstOrNull()?.name,
+                installs?.let {
+                    binding.root.context.getString(
+                        R.string.application_directory_installs,
+                        NumberFormat.getIntegerInstance().format(it),
+                    )
+                },
+            ).joinToString(" \u00B7 ")
+            binding.metadata.text = metadata
+            binding.metadata.visibility = if (metadata.isEmpty()) View.GONE else View.VISIBLE
             MGImages.setImage(
                 binding.icon,
                 application.icon?.let { IconUtils.getApplicationIcon(application.id, it) },

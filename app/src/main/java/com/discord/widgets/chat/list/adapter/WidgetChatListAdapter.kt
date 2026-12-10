@@ -97,7 +97,7 @@ class WidgetChatListAdapter @JvmOverloads constructor(
                 captureVisibleMessageAnchor(field.list, value.list, evenIfUnmoved = false)
             } else if (newestGrew && pagingNewer) {
                 // The list holds its place by the bottom row, here the spinner, which the new page
-                // goes in above — it would follow the spinner down, land at the bottom again and
+                // goes in above â€” it would follow the spinner down, land at the bottom again and
                 // fetch the next page, over and over until the present. Hold a message instead.
                 captureVisibleMessageAnchor(field.list, value.list, evenIfUnmoved = true)
             }
