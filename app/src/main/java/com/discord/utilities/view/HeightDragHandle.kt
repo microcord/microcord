@@ -29,7 +29,21 @@ class HeightDragHandle(
     private var max = 0
 
     init {
-        handle.setOnTouchListener { _, event -> onDrag(event) }
+        handle.setOnClickListener {
+            if (!isExpanded && collapsed <= 0) collapsed = target.height
+            animateTo(!isExpanded)
+        }
+        handle.setOnTouchListener { view, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                view.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            if (event.actionMasked == MotionEvent.ACTION_UP && abs(startY - event.rawY) < touchSlop) {
+                view.performClick()
+                true
+            } else {
+                onDrag(event)
+            }
+        }
     }
 
     /** Feeds a drag from anywhere, starting with its `ACTION_DOWN`; the handle's own touches come here. */
@@ -45,10 +59,14 @@ class HeightDragHandle(
             MotionEvent.ACTION_MOVE -> if (max > collapsed) target.updateLayoutParams {
                 height = (startHeight + (startY - event.rawY)).toInt().coerceIn(collapsed, max)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 // Settles the way the finger was going, so a short flick is enough either way.
                 val moved = startY - event.rawY
                 animateTo(if (abs(moved) < touchSlop) !isExpanded else moved > 0)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                val moved = startY - event.rawY
+                animateTo(if (abs(moved) < touchSlop) isExpanded else moved > 0)
             }
         }
         return true
@@ -76,5 +94,6 @@ class HeightDragHandle(
     fun reset() {
         animator?.cancel()
         isExpanded = false
+        collapsed = 0
     }
 }

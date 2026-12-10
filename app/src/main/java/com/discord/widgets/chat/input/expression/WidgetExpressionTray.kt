@@ -144,7 +144,10 @@ class WidgetExpressionTray : AppFragment(R.layout.widget_expression_tray), Widge
                 // Room the chat list gives up, so the composer stops just under the toolbar.
                 panel.height + (view.rootView.findViewById<View>(R.id.widget_chat_list)?.height ?: 0)
             }
-            (view as? PullToShrinkLayout)?.sizeHandle = sizeHandle
+            (view as? PullToShrinkLayout)?.apply {
+                sizeHandle = this@WidgetExpressionTray.sizeHandle
+                dragHeader = appBarLayout
+            }
         }
         appBarLayout.addOnOffsetChangedListener(
             AppBarLayout.OnOffsetChangedListener { _, verticalOffset ->
