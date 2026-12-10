@@ -58,6 +58,27 @@ class StoreMessagesMostRecent @JvmOverloads constructor(
         markChanged()
     }
 
+    /**
+     * `READY_SUPPLEMENTAL` delivers the private channels omitted from `READY` under
+     * `PRIORITIZED_READY_PAYLOAD`. Without folding them in here, an unread DM delivered lazily
+     * keeps a stale `mostRecentIds` entry and `StoreMessageAck` concludes there is nothing to ack.
+     */
+    @StoreThread
+    fun handleConnectionOpenSupplemental(lazyPrivateChannels: Collection<Channel>) {
+        mostRecentIdsUpdateFromChannels(lazyPrivateChannels)
+    }
+
+    /**
+     * Advances the channel's newest id when a page reaching the live tail brings a message newer
+     * than the gateway had reported (e.g. a cold start or lazy DM opened before READY settles).
+     */
+    @StoreThread
+    fun handleMessagesLoaded(chunk: StoreMessagesLoader.ChannelChunk) {
+        if (!chunk.isPresent || chunk.messages.isEmpty()) return
+        val newestId = chunk.messages.maxOfOrNull(Message::id) ?: return
+        if (updateMostRecentIds(chunk.channelId, newestId)) markChanged()
+    }
+
     @StoreThread
     fun handleGuildAdd(guild: Guild) {
         mostRecentIdsUpdateFromChannels(guild.channels.orEmpty())

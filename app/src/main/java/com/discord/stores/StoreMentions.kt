@@ -65,6 +65,8 @@ class StoreMentions @JvmOverloads constructor(
     private val countsEmpty: Map<Long, Int> = HashMap()
     private val countsCache = Persister(MENTION_COUNTS_CACHE_KEY, countsEmpty)
     private var countsSnapshot: Map<Long, Int> = emptyMap()
+    /** Includes the currently selected channel so auto-ack knows whether it is clearing mentions. */
+    @Volatile private var unreadMentionCountsSnapshot: Map<Long, Int> = emptyMap()
 
     /** The `READY`/`MESSAGE_ACK` read states that reported a non-zero mention count. */
     private val serverInitReadStates = ArrayList<ModelReadState>()
@@ -84,6 +86,15 @@ class StoreMentions @JvmOverloads constructor(
     private var myId = 0L
 
     fun getMentionCounts(): Map<Long, Int> = countsSnapshot
+
+    /**
+     * Unread mention count for [channelId] without hiding the currently selected channel.
+     *
+     * [getMentionCounts] omits the open channel so its badge hides immediately on open;
+     * [StoreMessageAck] needs the unfiltered count to send mention/DM acks without the 3-second
+     * non-mention debounce.
+     */
+    fun getUnreadMentionCount(channelId: Long): Int = unreadMentionCountsSnapshot[channelId] ?: 0
 
     fun observeMentionCounts(): Observable<Map<Long, Int>> =
         observationDeck.connectRx(this) { getMentionCounts() }.distinctUntilChanged()
@@ -259,9 +270,10 @@ class StoreMentions @JvmOverloads constructor(
 
     @StoreThread
     override fun snapshotData() {
-        val counts = computeMentionCounts()
+        val (counts, allCounts) = computeMentionCounts()
         countsCache.set(counts)
         countsSnapshot = counts
+        unreadMentionCountsSnapshot = allCounts
         lowImportanceChannelsSnapshot = computeLowImportanceChannels(counts.keys)
     }
 
@@ -274,17 +286,19 @@ class StoreMentions @JvmOverloads constructor(
      * to echo a new read state back.
      */
     @StoreThread
-    private fun computeMentionCounts(): Map<Long, Int> {
-        if (serverInitReadStates.isEmpty() && mentionedMessages.isEmpty()) return countsEmpty
+    private fun computeMentionCounts(): Pair<Map<Long, Int>, Map<Long, Int>> {
+        if (serverInitReadStates.isEmpty() && mentionedMessages.isEmpty()) {
+            return countsEmpty to countsEmpty
+        }
 
-        val counts = HashMap<Long, Int>()
+        val allCounts = HashMap<Long, Int>()
         val acks = storeMessageAck.getAllInternal()
 
         serverInitReadStates.forEach { readState ->
-            if (readState.mentionCount < 1 || !isMentionableChannel(readState.channelId)) return@forEach
+            if (readState.mentionCount < 1 || !isVisibleChannel(readState.channelId)) return@forEach
             val ack = acks[readState.channelId] ?: return@forEach
             if (ack.messageId <= readState.lastMessageId) {
-                counts[readState.channelId] = (counts[readState.channelId] ?: 0) + readState.mentionCount
+                allCounts[readState.channelId] = (allCounts[readState.channelId] ?: 0) + readState.mentionCount
             }
         }
 
@@ -292,27 +306,32 @@ class StoreMentions @JvmOverloads constructor(
             val authorId = message.author?.id
             // Ignoring mutes a user as far as badges go, exactly as blocking does.
             if (authorId != null && storeUserRelationships.isBlockedOrIgnored(authorId)) return@forEach
-            if (!isMentionableChannel(message.channelId)) return@forEach
+            if (!isVisibleChannel(message.channelId)) return@forEach
             val ack = acks[message.channelId]
             if (ack != null && ack.messageId >= message.id) return@forEach
-            counts[message.channelId] = (counts[message.channelId] ?: 0) + 1
+            allCounts[message.channelId] = (allCounts[message.channelId] ?: 0) + 1
         }
-        return counts
+
+        val selected = selectedChannelId
+        val selectedLocked = acks[selected]?.isLockedAck == true
+        val visibleCounts = if (selected != 0L && !selectedLocked && selected in allCounts) {
+            HashMap(allCounts).apply { remove(selected) }
+        } else {
+            allCounts
+        }
+        return visibleCounts to allCounts
     }
 
     /**
-     * Whether [channelId]'s mentions should show a badge at all.
+     * Whether [channelId] is visible to the current user (a DM or a channel with VIEW_CHANNEL).
      *
-     * The currently open channel is excluded, since its mentions are being read right now — the
-     * exception being a channel the user explicitly marked unread, which must keep its badge.
+     * Badge display additionally hides the currently open channel unless it was explicitly marked
+     * unread, applied in [computeMentionCounts].
      */
     @StoreThread
-    private fun isMentionableChannel(channelId: Long): Boolean {
-        val isLockedAck = storeMessageAck.getAllInternal()[channelId]?.isLockedAck ?: false
-        val visible = channelId in privateChannels ||
+    private fun isVisibleChannel(channelId: Long): Boolean =
+        channelId in privateChannels ||
             PermissionUtils.can(Permission.VIEW_CHANNEL, storePermissions.getPermissionsByChannel()[channelId])
-        return (channelId != selectedChannelId || isLockedAck) && visible
-    }
 
     @StoreThread
     private fun hasMention(message: com.discord.api.message.Message): Boolean = hasMention(

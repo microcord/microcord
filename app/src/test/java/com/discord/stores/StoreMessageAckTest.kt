@@ -1,5 +1,6 @@
 package com.discord.stores
 
+import com.discord.api.channel.Channel
 import com.discord.api.message.Message
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
 import com.discord.api.notification.ReadStateFlags
@@ -11,6 +12,7 @@ import com.discord.utilities.time.Clock
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
 import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
+import rx.plugins.RxJavaHooks
 import rx.schedulers.TestScheduler
+import rx.subjects.BehaviorSubject
 
 class StoreMessageAckTest {
     @Before
@@ -181,6 +185,170 @@ class StoreMessageAckTest {
         assertEquals(mapOf(10L to ack(100), DM_ID to ack(200)), fixture.ackStore.getAll())
     }
 
+    @Test
+    fun `lazy private channel delivered in supplemental ready advances most recent and acks`() {
+        val lazyDmId = 99L
+        val fixture = Fixture()
+        fixture.ready(payload(partial = false, states = mapOf(lazyDmId to 100L), lastMessageId = 300L))
+        val lazyDm = gson.fromJson(
+            """{"id":$lazyDmId,"type":1,"last_message_id":400}""",
+            Channel::class.java,
+        )
+
+        fixture.dispatch {
+            channels.handleConnectionOpenSupplemental(listOf(lazyDm), emptyMap())
+            mostRecent.handleConnectionOpenSupplemental(listOf(lazyDm))
+        }
+
+        assertEquals(400L, fixture.mostRecent.getMostRecentIds()[lazyDmId])
+        fixture.ackStore.ack(lazyDmId, isLockedAck = false)
+        fixture.await { fixture.ackStore.getForChannel(lazyDmId)?.messageId == 400L }
+        assertEquals(listOf(AckRequest(lazyDmId, 400L, manual = false, mentionCount = 0)), fixture.requests)
+    }
+
+    @Test
+    fun `present loaded message chunk advances stale most recent id`() {
+        val fixture = Fixture()
+        fixture.ready(payload(partial = false, states = mapOf(DM_ID to 100L), lastMessageId = 100L))
+
+        val chunk = StoreMessagesLoader.ChannelChunk(
+            channelId = DM_ID,
+            messages = listOf(com.discord.models.message.Message(message(450L, DM_ID, 22L))),
+            isInitial = true,
+            isPresent = true,
+            isAppendingTop = false,
+            isJump = false,
+        )
+        fixture.dispatch { mostRecent.handleMessagesLoaded(chunk) }
+
+        assertEquals(450L, fixture.mostRecent.getMostRecentIds()[DM_ID])
+    }
+
+    @Test
+    fun `selected dm keeps unread mention count for immediate auto ack while hiding badge`() {
+        val compute = TestScheduler()
+        RxJavaHooks.setOnComputationScheduler { compute }
+        try {
+            val fixture = Fixture()
+            val dmChannel = gson.fromJson("""{"id":$DM_ID,"type":1,"last_message_id":300}""", Channel::class.java)
+            fixture.ready(
+                payload(
+                    partial = false,
+                    states = mapOf(DM_ID to 100L),
+                    mentionCounts = mapOf(DM_ID to 1),
+                    lastMessageId = 300L,
+                ),
+            )
+
+            // Selecting the DM hides the badge, but getUnreadMentionCount still reports 1 so auto-ack
+            // posts immediately instead of sitting behind the 3-second non-mention debounce.
+            fixture.dispatch {
+                mentions.handleChannelSelected(DM_ID)
+                ackStore.handleChannelSelected(DM_ID)
+                messages.handleChannelSelected(DM_ID)
+                messages.handleMessageCreate(com.discord.models.message.Message(message(300L, DM_ID, 22L)))
+            }
+            assertEquals(null, fixture.mentions.getMentionCounts()[DM_ID])
+            assertEquals(1, fixture.mentions.getUnreadMentionCount(DM_ID))
+
+            val chat = StoreChat(fixture.dispatcher, fixture.deck)
+            fixture.dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(chat), fixture.deck))
+            val loader = StoreMessagesLoader(
+                loader = { _, cb -> cb(Result.success(listOf(com.discord.models.message.Message(message(300L, DM_ID, 22L))))) },
+                scheduler = compute,
+                retryJitter = { 0 },
+            ).apply {
+                handleBackgrounded(false)
+                handleAuthToken("token")
+                handleChannelSelected(DM_ID)
+            }
+            val selected = BehaviorSubject.create<StoreChannelsSelected.ResolvedSelectedChannel>(
+                StoreChannelsSelected.ResolvedSelectedChannel.Channel(dmChannel),
+            )
+            fixture.ackStore.init(selected, chat, loader)
+            fixture.dispatch {
+                chat.setInteractionState(
+                    StoreChat.InteractionState(DM_ID, 300L, false, StoreChat.InteractionState.SCROLLED_BOTTOM),
+                )
+            }
+
+            compute.advanceTimeBy(600L, TimeUnit.MILLISECONDS)
+            fixture.scheduler.triggerActions()
+
+            // Posted immediately after the 500ms settle — no 3000ms outgoing debounce wait.
+            assertEquals(300L, fixture.ackStore.getForChannel(DM_ID)?.messageId)
+            assertEquals(listOf(AckRequest(DM_ID, 300L, manual = false, mentionCount = 0)), fixture.requests)
+        } finally {
+            RxJavaHooks.setOnComputationScheduler(null)
+        }
+    }
+
+    @Test
+    fun `flushOutgoingAcks posts debounced non-mention ack immediately`() {
+        val compute = TestScheduler()
+        RxJavaHooks.setOnComputationScheduler { compute }
+        try {
+            val fixture = Fixture()
+            val guildChannel = gson.fromJson("""{"id":10,"type":0,"guild_id":1,"name":"general","last_message_id":300}""", Channel::class.java)
+            fixture.ready(payload(partial = false, states = mapOf(10L to 100L), lastMessageId = 300L))
+            fixture.dispatch {
+                messages.handleChannelSelected(10L)
+                messages.handleMessageCreate(com.discord.models.message.Message(message(300L, 10L, 22L)))
+            }
+            val chat = StoreChat(fixture.dispatcher, fixture.deck)
+            fixture.dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(chat), fixture.deck))
+            val loader = StoreMessagesLoader(
+                loader = { _, cb -> cb(Result.success(listOf(com.discord.models.message.Message(message(300L, 10L, 22L))))) },
+                scheduler = compute,
+                retryJitter = { 0 },
+            ).apply {
+                handleBackgrounded(false)
+                handleAuthToken("token")
+                handleChannelSelected(10L)
+            }
+            val selected = BehaviorSubject.create<StoreChannelsSelected.ResolvedSelectedChannel>(
+                StoreChannelsSelected.ResolvedSelectedChannel.Channel(guildChannel),
+            )
+            fixture.ackStore.init(selected, chat, loader)
+            fixture.dispatch {
+                chat.setInteractionState(
+                    StoreChat.InteractionState(10L, 300L, false, StoreChat.InteractionState.SCROLLED_BOTTOM),
+                )
+            }
+
+            compute.advanceTimeBy(600L, TimeUnit.MILLISECONDS)
+            fixture.scheduler.triggerActions()
+            // Local ledger moved immediately, while the non-mention HTTP call is still debounced.
+            assertEquals(300L, fixture.ackStore.getForChannel(10L)?.messageId)
+            assertTrue(fixture.requests.isEmpty())
+
+            // Flushing on channel switch or backgrounding posts it without waiting 3 seconds.
+            fixture.dispatch { ackStore.flushOutgoingAcks() }
+            assertEquals(listOf(AckRequest(10L, 300L, manual = false, mentionCount = 0)), fixture.requests)
+        } finally {
+            RxJavaHooks.setOnComputationScheduler(null)
+        }
+    }
+
+    @Test
+    fun `stuck server mention count at same last message id still triggers one ack`() {
+        val fixture = Fixture()
+        fixture.ready(
+            payload(
+                partial = false,
+                states = mapOf(DM_ID to 300L),
+                mentionCounts = mapOf(DM_ID to 1),
+                lastMessageId = 300L,
+            ),
+        )
+
+        fixture.ackStore.ack(DM_ID, isLockedAck = false)
+        fixture.await { fixture.requests.isNotEmpty() }
+
+        assertEquals(listOf(AckRequest(DM_ID, 300L, manual = false, mentionCount = 0)), fixture.requests)
+        assertTrue(requireNotNull(fixture.ackStore.getForChannel(DM_ID)).viewed)
+    }
+
     private class Fixture(
         markUnreadMentionCount: Int = 0,
         guildEventAcks: Map<Long, Long> = emptyMap(),
@@ -199,6 +367,10 @@ class StoreMessageAckTest {
         val threadsActiveJoined = StoreThreadsActiveJoined(threadsActive, threadsJoined, deck, dispatcher)
         val messages = StoreMessages(deck)
         val mostRecent = StoreMessagesMostRecent(deck, storeChannels = channels)
+        val userRelationships = StoreUserRelationships(deck)
+        val permissions = StorePermissions(users, channels, guilds, deck)
+        val userGuildSettings = StoreUserGuildSettings(dispatcher, Clock { NOW }, deck)
+        lateinit var mentions: StoreMentions
         val ackStore = StoreMessageAck(
             dispatcher,
             deck,
@@ -219,14 +391,23 @@ class StoreMessageAckTest {
                 )
             },
             processMarkUnread = { _, _ -> markUnreadMentionCount },
+            getMentionCount = { mentions.getUnreadMentionCount(it) },
             bulkAckRequest = { bulkRequests += it },
             ackGuildEventsLocally = { guildEventAcks[it] },
         )
 
         init {
+            mentions = StoreMentions(
+                userRelationships,
+                permissions,
+                ackStore,
+                userGuildSettings,
+                channels,
+                deck,
+            )
             dispatcher.registerDispatchHandlers(
                 StoreV2DispatchHandler(
-                    listOf(users, guilds, channels, threadsActive, threadsJoined, threadsActiveJoined, messages, mostRecent, ackStore),
+                    listOf(users, guilds, channels, threadsActive, threadsJoined, threadsActiveJoined, messages, mostRecent, ackStore, mentions),
                     deck,
                 ),
             )
@@ -241,6 +422,7 @@ class StoreMessageAckTest {
             threadsActiveJoined.handleConnectionOpen()
             mostRecent.handleConnectionOpen(payload)
             ackStore.handleConnectionOpen(payload)
+            mentions.handleConnectionOpen(payload)
         }
 
         fun dispatch(block: Fixture.() -> Unit) {
@@ -290,6 +472,7 @@ class StoreMessageAckTest {
         private fun payload(
             partial: Boolean,
             states: Map<Long, Long>,
+            mentionCounts: Map<Long, Int> = emptyMap(),
             lastMessageId: Long = 300L,
         ): ModelPayload = gson.fromJson(
             """
@@ -297,7 +480,7 @@ class StoreMessageAckTest {
               "user":{"id":$ME_ID,"username":"me","discriminator":"0001"},
               "private_channels":[{"id":$DM_ID,"type":1,"last_message_id":$lastMessageId}],
               "read_state":{"version":3,"partial":$partial,"entries":[
-                ${states.entries.joinToString(",") { "{\"id\":${it.key},\"last_message_id\":${it.value},\"mention_count\":0,\"version\":1}" }}
+                ${states.entries.joinToString(",") { "{\"id\":${it.key},\"last_message_id\":${it.value},\"mention_count\":${mentionCounts[it.key] ?: 0},\"version\":1}" }}
               ]},
               "guilds":[{
                 "id":1,"name":"guild","owner_id":$ME_ID,"unavailable":false,"features":[],

@@ -65,7 +65,7 @@ class StoreMessageAck @JvmOverloads constructor(
      * Wired to `StoreMentions.processMarkUnread`; defaulted so this store is usable standalone.
      */
     private val processMarkUnread: (channelId: Long, messagesAfter: List<Message>) -> Int = { _, _ -> 0 },
-    /** Mentions currently badged for a channel. Wired to `StoreMentions.getMentionCounts`. */
+    /** Mentions currently badged for a channel. Wired to `StoreMentions.getUnreadMentionCount`. */
     private val getMentionCount: (channelId: Long) -> Int = { 0 },
     /** Posts the pin ack. Injected for the same reason as [ackRequest]. */
     private val pinAckRequest: (channelId: Long) -> Unit = {},
@@ -482,7 +482,22 @@ class StoreMessageAck @JvmOverloads constructor(
             restoringFromCache = false
             markChanged()
         }
+        flushOutgoingAcks()
         if (channelId > 0L) recordLastViewed(channelId)
+    }
+
+    /**
+     * Posts any debounced outgoing acks immediately instead of waiting out the 3-second timer.
+     * Called on channel switch and app backgrounding so an ack is not stranded if the process is
+     * frozen or killed before the timer fires.
+     */
+    @StoreThread
+    fun flushOutgoingAcks() {
+        val pendingIds = outgoingAcks.keys.toList()
+        pendingIds.forEach { channelId ->
+            outgoingAckTimers.remove(channelId)?.unsubscribe()
+            outgoingAcks.remove(channelId)?.let(ackRequest)
+        }
     }
 
     /**
@@ -521,11 +536,13 @@ class StoreMessageAck @JvmOverloads constructor(
     fun handlePreLogout() {
         threadSyncSubscription?.unsubscribe()
         threadSyncSubscription = null
+        clearOutgoingAcks()
     }
 
     /** Target account isolation: global Persister reset does not clear this live map. */
     @StoreThread
     fun clearForAccountIsolation() {
+        clearOutgoingAcks()
         restored = true
         restoringFromCache = false
         needsCacheUpgrade = false
@@ -578,7 +595,7 @@ class StoreMessageAck @JvmOverloads constructor(
                 observeThreadAckState(channelId),
             ) { ack, mostRecentMessageId, threadState ->
                 val ackable = threadState.isNonThreadChannel() || threadState.isThreadAndAbleToAck()
-                val required = isLockedAck || isUpdateRequired(ack, mostRecentMessageId, clearLock)
+                val required = isLockedAck || isUpdateRequired(channelId, ack, mostRecentMessageId, clearLock)
                 if (ackable && required) {
                     PendingAck(channelId, Ack(ackMessageIdFor(channelId, mostRecentMessageId), true, isLockedAck))
                 } else {
@@ -606,9 +623,14 @@ class StoreMessageAck @JvmOverloads constructor(
      * A locked ack blocks the automatic path unless [clearLock] was requested; otherwise the
      * write is only worth making when the newest message is ahead of the stored marker.
      */
-    private fun isUpdateRequired(ack: Ack?, mostRecentMessageId: Long, clearLock: Boolean) =
-        MessageUtils.isNewer(ack?.messageId, mostRecentMessageId) &&
-            (clearLock || ack?.isLockedAck != true)
+    private fun isUpdateRequired(channelId: Long, ack: Ack?, mostRecentMessageId: Long, clearLock: Boolean): Boolean {
+        if (!clearLock && ack?.isLockedAck == true) return false
+        if (MessageUtils.isNewer(ack?.messageId, mostRecentMessageId)) return true
+        // A deleted unread message can leave mention_count > 0 at ack.messageId == mostRecentMessageId.
+        // Only at exactly that id: a stale (older) mostRecentMessageId must never move the ack back.
+        return ack != null && !ack.viewed && ack.messageId == mostRecentMessageId &&
+            mostRecentMessageId > 0L && getMentionCount(channelId) > 0
+    }
 
     /**
      * Writes the ledger locally, then posts. Local first, per the class comment.
@@ -710,6 +732,13 @@ class StoreMessageAck @JvmOverloads constructor(
         outgoingAcks.remove(channelId)
     }
 
+    @StoreThread
+    private fun clearOutgoingAcks() {
+        outgoingAckTimers.values.forEach(Subscription::unsubscribe)
+        outgoingAckTimers.clear()
+        outgoingAcks.clear()
+    }
+
     private fun observeThreadAckState(channelId: Long): Observable<ThreadAckState?> =
         observationDeck.connectRx<ThreadAckState?>(storeThreadsActiveJoined, storeThreadsActive) { threadAckState(channelId) }
             .distinctUntilChanged()
@@ -727,7 +756,8 @@ class StoreMessageAck @JvmOverloads constructor(
         val existing = acks[channelId]
         val changed = existing == null ||
             MessageUtils.compareMessages(existing.messageId, ackNewer.messageId) != 0 ||
-            (ackNewer.isLockedAck && !existing.isLockedAck)
+            (ackNewer.isLockedAck && !existing.isLockedAck) ||
+            (ackNewer.viewed && !existing.viewed)
         if (changed) {
             acks[channelId] = ackNewer
             restoringFromCache = false

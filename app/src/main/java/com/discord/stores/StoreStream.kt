@@ -642,7 +642,7 @@ class StoreStream private constructor(
             }
         },
         processMarkUnread = { channelId, messagesAfter -> mentions.processMarkUnread(channelId, messagesAfter) },
-        getMentionCount = { mentions.getMentionCounts()[it] ?: 0 },
+        getMentionCount = { mentions.getUnreadMentionCount(it) },
         bulkAckRequest = { chunks -> chunks.forEach(bulkAckQueue::onNext) },
         ackGuildEventsLocally = { guildScheduledEvents.localAckGuildEvents(it) },
         pinAckRequest = { channelId ->
@@ -1638,6 +1638,7 @@ class StoreStream private constructor(
                 users.handleMessagesLoaded(chunk.messages)
                 applicationInteractions.handleMessagesCreateOrLoad(chunk.messages)
                 messages.handleMessagesLoaded(chunk)
+                messagesMostRecent.handleMessagesLoaded(chunk)
                 val threads = chunk.messages.mapNotNull(DomainMessage::thread)
                 channels.handleMessagesLoaded(threads)
                 permissions.handleThreadsDiscovered(threads)
@@ -1692,6 +1693,7 @@ class StoreStream private constructor(
                 dispatcher.schedule {
                     connectivity.handleBackgrounded(backgrounded)
                     messagesLoader.handleBackgrounded(backgrounded)
+                    if (backgrounded) messageAck.flushOutgoingAcks()
                 }
             },
             {},
@@ -3829,6 +3831,7 @@ class StoreStream private constructor(
         )
         gameParty.handleConnectionOpenSupplemental(payload.mergedPresences?.friends.orEmpty())
         channels.handleConnectionOpenSupplemental(payload.lazyPrivateChannels.orEmpty(), readyUsers)
+        messagesMostRecent.handleConnectionOpenSupplemental(payload.lazyPrivateChannels.orEmpty())
         mentions.handleConnectionOpenSupplemental()
         updateSortedGuilds()
     }
