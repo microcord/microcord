@@ -15,8 +15,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.TextSwitcher
-import android.widget.TextView
+import com.discord.utilities.view.text.SimpleDraweeSpanTextView
+import com.discord.views.renderReactionEmoji
 import android.widget.Toast
 import com.discord.R
 import com.discord.i18n.FormatUtils
@@ -67,7 +67,6 @@ import com.discord.widgets.guild_role_subscriptions.entrypoint.WidgetGuildRoleSu
 import com.discord.widgets.guilds.profile.WidgetGuildProfileSheet
 import com.discord.widgets.stickers.StickerSheets
 import com.discord.widgets.user.usersheet.WidgetUserSheet
-import com.discord.views.ReactionView
 import com.discord.utilities.user.UserUtils.isPremiumTier2
 import java.lang.ref.WeakReference
 
@@ -475,69 +474,63 @@ class WidgetChatListAdapterEventsHandler(
             messageActionCoordinator.delete(message)
             dismissQuickActions()
         }
-        quickActionsPopup = PopupWindow(
-            binding.root,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true,
-        ).apply {
-            isOutsideTouchable = true
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setOnDismissListener {
-                quickActionsPopup = null
-                quickActionsMessageId = 0L
-            }
-            showAsDropDown(
-                anchor.findViewById<View>(R.id.chat_list_adapter_item_text) ?: anchor,
-                dp(anchor, 16),
-                dp(anchor, 4),
-            )
+        binding.quickMessageMoreReactions.setOnClickListener {
+            (host as? WidgetChatListActions.Host)?.requestMessageReaction(message, messageActionCoordinator)
+            dismissQuickActions()
         }
         quickActionsMessageId = message.id
+        // Shown once the reactions are in, so it opens at its final size instead of growing.
         StoreStream.getEmojis()
             .getEmojiSet(channel.guildId, channel.id, forReaction = true)
             .take(1)
             .ui(host)
             .appSubscribe(WidgetChatListAdapterEventsHandler::class.java) { emojiSet ->
-                if (quickActionsMessageId != message.id) return@appSubscribe
+                if (quickActionsMessageId != message.id || quickActionsPopup != null) return@appSubscribe
                 emojiSet.recentEmojis.orEmpty()
                     .asSequence()
                     .filter { it.isUsable() && it.isAvailable() }
                     .take(QUICK_REACTION_COUNT)
                     .forEach { emoji -> addQuickReaction(binding.quickMessageReactions, message, emoji) }
+                if (!anchor.isAttachedToWindow) return@appSubscribe
+                quickActionsPopup = PopupWindow(
+                    binding.root,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    true,
+                ).apply {
+                    isOutsideTouchable = true
+                    setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                    setOnDismissListener {
+                        quickActionsPopup = null
+                        quickActionsMessageId = 0L
+                    }
+                    showAsDropDown(
+                        anchor.findViewById<View>(R.id.chat_list_adapter_item_text) ?: anchor,
+                        dp(anchor, 16),
+                        dp(anchor, 4),
+                    )
+                }
             }
     }
 
+    /** One 36dp slot like the action icons beside it, with the emoji at their 24dp icon size. */
     private fun addQuickReaction(container: LinearLayout, message: Message, emoji: Emoji) {
         val reactionEmoji = emoji.toReactionEmoji()
-        val reaction = message.reactions.orEmpty().firstOrNull { existing ->
-            if (reactionEmoji.id != null) existing.emoji.id == reactionEmoji.id
-            else existing.emoji.id == null && existing.emoji.name == reactionEmoji.name
-        } ?: MessageReaction(0, reactionEmoji, false)
+        val size = dp(container, 36)
         container.addView(
-            ReactionView(container.context).apply {
-                configure(reaction, message.id, true)
-                findViewById<TextSwitcher>(R.id.counter_text_switcher).visibility = View.GONE
-                findViewById<TextView>(R.id.emoji_text_view).apply {
-                    gravity = Gravity.CENTER
-                    layoutParams = (layoutParams as LinearLayout.LayoutParams).apply {
-                        marginEnd = 0
-                        gravity = Gravity.CENTER
-                    }
-                }
-                setPadding(dp(this, 6), paddingTop, dp(this, 6), paddingBottom)
+            SimpleDraweeSpanTextView(container.context).apply {
                 gravity = Gravity.CENTER
-                minimumWidth = dp(this, 30)
+                includeFontPadding = false
                 setBackgroundResource(R.drawable.drawable_quick_reaction_bg)
+                contentDescription = reactionEmoji.name
+                renderReactionEmoji(this, reactionEmoji, animate = true, sizePx = dp(container, 24))
                 setOnClickListener {
                     StoreStream.getEmojis().onEmojiUsed(emoji, isReaction = true)
                     messageActionCoordinator.toggleReaction(message, reactionEmoji)
                     dismissQuickActions()
                 }
             },
-            LinearLayout.LayoutParams(dp(container, 30), dp(container, 26)).apply {
-                marginStart = dp(container, 4)
-            },
+            LinearLayout.LayoutParams(size, size),
         )
     }
 
