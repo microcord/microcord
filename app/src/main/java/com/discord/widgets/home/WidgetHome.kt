@@ -91,6 +91,8 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
     private var _binding: WidgetHomeBinding? = null
     private val binding get() = requireNotNull(_binding)
     private var chatBinding: WidgetHomePanelCenterChatBinding? = null
+    internal val chatBottomSpace get() = chatBinding?.widgetChatBottomSpace
+    internal var onChatInsetsChanged: (() -> Unit)? = null
     private val panels get() = binding.overlappingPanels
     private var navigationSubscription: Subscription? = null
     private var selectedChannelSubscription: Subscription? = null
@@ -193,6 +195,7 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             frame.updatePadding(top = bars.top)
             panelViews.forEach { it.updatePadding(left = bars.left, right = bars.right, bottom = bars.bottom) }
+            onChatInsetsChanged?.invoke()
             WindowInsetsCompat.CONSUMED
         }
     }
@@ -346,6 +349,7 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         WidgetUserSheet.onCall = null
         panelLoading = null
         chatBinding = null
+        onChatInsetsChanged = null
         userPanel = null
         _binding = null
         super.onDestroyView()

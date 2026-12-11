@@ -77,6 +77,13 @@ that compatibility. This documentation cleanup does not change the SDK settings.
 
 ### UI and media
 
+- On Android 11+, smooth keyboard mode follows the Home tab and preserves the
+  window's keyboard visibility flags. Home forwards inset changes before
+  consuming them so the composer can reconcile the root IME height between
+  animations and after focus returns. A065 verified the composer aligned with
+  the keyboard in both modes, the spacer cleared on close, and returning from
+  Settings reapplied the mode without restarting. Automatic keyboard opening
+  after a reaction remains unconfirmed.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled

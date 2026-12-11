@@ -23,7 +23,6 @@ import android.view.ViewTreeObserver
 import android.view.ViewGroup
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.WindowManager
 import android.view.animation.AnimationUtils
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -44,6 +43,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import kotlinx.coroutines.launch
 import com.discord.R
+import com.discord.widgets.home.WidgetHome
+import com.discord.widgets.tabs.NavigationTab
 import com.discord.widgets.forums.WidgetAddMediaToOriginalPostSheet
 import com.discord.activities.EmbeddedActivityLauncher
 import com.discord.api.channel.Channel
@@ -224,6 +225,9 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     private var panelAnimator: ValueAnimator? = null
     private var lastKnownKeyboardHeight = 0
     private var windowFocusListener: ViewTreeObserver.OnWindowFocusChangeListener? = null
+    private var smoothKeyboard: SmoothKeyboardReactionHelper? = null
+    private var previousSoftInputMode = 0
+    private val bottomSpace get() = (parentFragment as? WidgetHome)?.chatBottomSpace
     private var panelSyncToken = 0
     private var pendingKeyboardSwap = false
     private data class PanelSwap(val container: View, val target: Int)
@@ -379,47 +383,20 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
                 viewLifecycleOwner.lifecycleScope.launch { viewLifecycleOwner.withStarted { bindFlexInput() } }
             }
         }
-        fun applyBottomInset(bottom: Int) {
-            view.rootView.findViewById<View>(R.id.widget_chat_bottom_space)
-                ?.updateLayoutParams { height = bottom }
-            // Mirrors the panel-swap sync loop's own math, but from directly inside the same
-            // callback that just set bottom_space's height — zero extra latency, vs. the polling
-            // loop's inherent one-frame lag reading bottom_space back out after the fact. The
-            // loop still runs concurrently as a fallback for when this callback never fires.
-            activePanelSwap?.let { swap ->
-                swap.container.updateLayoutParams { height = (swap.target - bottom).coerceIn(0, swap.target) }
-            }
-            // Tracks the keyboard's peak height, not just its latest sample: this fires on every
-            // frame of both the opening AND closing animation, and closing ends with a run of
-            // small-but-positive values ticking down to 0 — overwriting unconditionally would leave
-            // this holding one of those near-zero tail values instead of the real keyboard height.
-            if (bottom > lastKnownKeyboardHeight) lastKnownKeyboardHeight = bottom
-        }
         ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
-            // The panel already reserves the nav-bar's own height as padding (see
-            // WidgetHome.applyPanelInsets); ime()'s bottom inset overlaps that same region, so
-            // subtract it out rather than reserving it a second time here.
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            val navBar = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            applyBottomInset((ime - navBar).coerceAtLeast(0))
+            if (smoothKeyboard == null) {
+                applyBottomInset(composerBottomInset(
+                    insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
+                    insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+                ))
+            }
             insets
         }
         ViewCompat.requestApplyInsets(view)
-        // A dialog or sheet opened over the chat (a user profile) takes the window focus, and the
-        // keyboard hides on its window: this window can miss the end of that animation and keep
-        // the keyboard's height as empty space. Closing the sheet neither pauses nor resumes this
-        // fragment, so have the insets dispatched again when the window gets focus back. Dispatched,
-        // not read off the window: when the window resizes for the keyboard itself (adjustResize),
-        // the keyboard never reaches the listener above, and applying it here as well doubled the
-        // gap after unlocking the phone with the keyboard up.
         windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            smoothKeyboard?.onWindowFocusChanged(hasFocus)
             if (hasFocus) ViewCompat.requestApplyInsets(view)
         }.also(view.viewTreeObserver::addOnWindowFocusChangeListener)
-        if (FeatureFlags.smoothKeyboardEnabled()) {
-            // Drives widget_chat_bottom_space's height from every frame of the real IME animation
-            // (not just its settled value), so the resize tracks the keyboard instead of jumping.
-            SmoothKeyboardReactionHelper.install(view, ::applyBottomInset)
-        }
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
             // Below Android 11 this edge-to-edge window is not resized for the keyboard, the IME
             // inset never reaches the listener above, and the animation callback does not exist:
@@ -438,6 +415,17 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
                 }
             }
         }
+    }
+
+    private fun applyBottomInset(bottom: Int) {
+        bottomSpace?.takeIf { it.layoutParams.height != bottom }?.updateLayoutParams { height = bottom }
+        activePanelSwap?.let { swap ->
+            val remaining = (swap.target - bottom).coerceIn(0, swap.target)
+            if (swap.container.layoutParams.height != remaining) {
+                swap.container.updateLayoutParams { height = remaining }
+            }
+        }
+        if (bottom > lastKnownKeyboardHeight) lastKnownKeyboardHeight = bottom
     }
 
     override fun onViewBoundOrOnResume() {
@@ -493,23 +481,34 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
         super.onResume()
         // Re-applied on resume so the switch takes effect on returning to the chat.
         input?.let(::applyCapitalizeSentences)
-        // Below Android 11 there is no animation callback to drive the spacer, and adjustNothing
-        // would stop the keyboard height being reported at all; adjustResize stays.
-        if (FeatureFlags.smoothKeyboardEnabled() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            // adjustResize performs its own window resize in lockstep with our manual
-            // widget_chat_bottom_space resize, doubling the offset on API 35+ edge-to-edge
-            // devices; owning IME positioning exclusively through insets avoids the stacking.
-            @Suppress("DEPRECATION")
-            requireActivity().window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        StoreStream.getTabsNavigation().observeSelectedTab().ui(this).subscribe { tab ->
+            setSmoothKeyboardActive(tab == NavigationTab.HOME && FeatureFlags.smoothKeyboardEnabled())
         }
     }
 
     override fun onPause() {
-        if (FeatureFlags.smoothKeyboardEnabled() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            @Suppress("DEPRECATION")
-            requireActivity().window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
+        setSmoothKeyboardActive(false)
         super.onPause()
+    }
+
+    private fun setSmoothKeyboardActive(active: Boolean) {
+        if (active == (smoothKeyboard != null)) return
+        if (active) {
+            val helper = SmoothKeyboardReactionHelper.install(requireView(), ::applyBottomInset) ?: return
+            smoothKeyboard = helper
+            (parentFragment as? WidgetHome)?.onChatInsetsChanged = helper::refresh
+            val window = requireActivity().window
+            previousSoftInputMode = window.attributes.softInputMode
+            window.setSoftInputMode(smoothKeyboardMode(previousSoftInputMode))
+            helper.refresh()
+            ViewCompat.requestApplyInsets(requireView())
+        } else {
+            (parentFragment as? WidgetHome)?.onChatInsetsChanged = null
+            smoothKeyboard?.uninstall()
+            smoothKeyboard = null
+            requireActivity().window.setSoftInputMode(previousSoftInputMode)
+            applyBottomInset(0)
+        }
     }
 
     override fun onStart() {
@@ -1236,7 +1235,6 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
         panelSyncToken++
         activePanelSwap = null
         val target = panelHeight()
-        val bottomSpace = view?.rootView?.findViewById<View>(R.id.widget_chat_bottom_space)
         val keyboardCurrentlyOpen = (bottomSpace?.height ?: 0) > 0
 
         if (shown) {
@@ -1295,27 +1293,20 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
      * [flexInputViewModel]) and immediately open a dialog or bottom sheet over the composer — e.g.
      * the attachment picker, or the attachment preview's long-press sheet.
      *
-     * With smooth keyboard enabled, [widget_chat_bottom_space]'s height is driven purely by the IME
-     * WindowInsetsAnimation on this fragment's own window (see [SmoothKeyboardReactionHelper]) —
-     * there is no [WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE] to fall back on. Whatever's
-     * about to show opens in its own window, which steals focus before that animation reaches its
-     * settled frame, so the callback never fires again with the real closed height and the space is
-     * left stuck at whatever it last reported. The keyboard is known to be closing here, so force
-     * the space to its known final value instead of waiting on an animation that won't finish.
      */
     fun forceKeyboardClosed() {
         if (!FeatureFlags.smoothKeyboardEnabled()) return
         panelAnimator?.cancel()
         panelSyncToken++
         activePanelSwap = null
-        view?.rootView?.findViewById<View>(R.id.widget_chat_bottom_space)?.updateLayoutParams { height = 0 }
+        applyBottomInset(0)
     }
 
     private fun panelHeight(): Int {
         // Prefer the keyboard's own live space over the cached peak: falling back to a stale
         // remembered height when the real one is available is exactly what produces a mismatched
         // final size — and a visible jump — the moment this swaps places with the keyboard.
-        val liveKeyboardHeight = view?.rootView?.findViewById<View>(R.id.widget_chat_bottom_space)?.height ?: 0
+        val liveKeyboardHeight = bottomSpace?.height ?: 0
         return liveKeyboardHeight.takeIf { it > 0 }
             ?: lastKnownKeyboardHeight.takeIf { it > 0 }
             ?: resources.getDimensionPixelSize(R.dimen.default_keyboard_height)
