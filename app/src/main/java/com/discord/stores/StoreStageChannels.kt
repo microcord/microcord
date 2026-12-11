@@ -361,7 +361,7 @@ class StoreStageChannels(
         for (channelId in stageChannelIdsInGuildForDispatch(member.guildId)) {
             val channelRoles = stageRolesByChannel[channelId] ?: continue
             val oldRoles = channelRoles[userId] ?: continue
-            val channel = channelsStore.getChannelsByIdInternal()[channelId] ?: continue
+            val channel = channelsStore.getGuildChannelInternal(member.guildId, channelId) ?: continue
             val newRoles = computeUserRolesInDispatch(userId, channel)
             if (newRoles == oldRoles) continue
             channelRoles[userId] = newRoles
@@ -381,7 +381,7 @@ class StoreStageChannels(
         if (userStore.getUsersInternal()[userId]?.isBot == true) return
         for (channelId in stageChannelIdsInGuildForDispatch(guildId)) {
             val roles = stageRolesByChannel[channelId]?.get(userId) ?: continue
-            val channel = channelsStore.getChannelsByIdInternal()[channelId] ?: continue
+            val channel = channelsStore.getGuildChannelInternal(guildId, channelId) ?: continue
             handleUserLeftStageOrLostRoles(channel, userId, roles)
             dirtyChannelIds.add(channelId)
             markChanged()

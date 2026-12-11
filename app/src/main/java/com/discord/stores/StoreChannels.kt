@@ -16,6 +16,7 @@ import com.discord.models.domain.ModelPayload
 import com.discord.stores.updates.ObservationDeck
 import com.discord.utilities.permissions.PermissionUtils
 import com.discord.utilities.persister.Persister
+import java.util.Collections
 import rx.Observable
 
 /**
@@ -59,12 +60,15 @@ class StoreChannels(
     private var channelsByGuildSnapshot: Map<Long, Map<Long, Channel>> = emptyMap()
     private var channelsByIdSnapshot: Map<Long, Channel> = emptyMap()
     private var threadsByIdSnapshot: Map<Long, Channel> = emptyMap()
+    @Volatile private var allChannelsSnapshot = lazyOf(emptyMap<Long, Channel>())
 
     init { channelsByGuild[PRIVATE_CHANNELS_ID] = HashMap() }
 
     @StoreThread
     fun init() {
-        channelsCache.get().filterNotNull().forEach { channel ->
+        val cached: List<Channel?> = channelsCache.get()
+        for (channel in cached) {
+            if (channel == null) continue
             channelsByGuild.getOrPut(channel.guildId) { HashMap() }[channel.id] = channel
         }
         updateInitializationState()
@@ -73,13 +77,25 @@ class StoreChannels(
 
     @StoreThread
     override fun snapshotData() {
-        val channels = channelsByGuild.values.flatMap { it.values }
-        val lurkingChannelIds = getLurkingGuildIds().flatMap { channelsByGuild[it].orEmpty().keys }.toSet()
-        channelsCache.set(channels.filterNotTo(CachedChannelList(channels.size)) { it.id in lurkingChannelIds })
-        channelsByIdSnapshot = channels.associateBy(Channel::id)
-        channelsByGuildSnapshot = channelsByGuild.mapValues { it.value.toMap() }
+        val count = channelsByGuild.values.sumOf { it.size }
+        val byId = LinkedHashMap<Long, Channel>(count + count / 3 + 1)
+        val cached = CachedChannelList(count)
+        val lurkingGuilds = getLurkingGuildIds().toSet()
+        val byGuild = channelsByGuild.mapValues { (guildId, channels) ->
+            byId.putAll(channels)
+            if (guildId !in lurkingGuilds) {
+                for (channel in channels.values) cached.add(channel)
+            }
+            channels.toMap()
+        }
+        val threads = threadsById.toMap()
+        channelsCache.set(cached)
+        channelsByIdSnapshot = Collections.unmodifiableMap(byId)
+        channelsByGuildSnapshot = byGuild
         channelNamesSnapshot = channelNames.toMap()
-        threadsByIdSnapshot = threadsById.toMap()
+        threadsByIdSnapshot = threads
+        allChannelsSnapshot = if (threads.isEmpty()) lazyOf(channelsByIdSnapshot)
+            else lazy { Collections.unmodifiableMap(byId + threads) }
     }
 
     @StoreThread
@@ -120,10 +136,10 @@ class StoreChannels(
             .associateByTo(HashMap(), Channel::id)
         initialPrivateChannels = initialChannels
         channelsByGuild[PRIVATE_CHANNELS_ID] = cachedPrivateChannels.apply { putAll(initialChannels) }
+        cachedPrivateChannels.values.forEach { channelNames[it.id] = it.getDisplayName() }
         payload.guilds.orEmpty().forEach(::storeGuild)
         preloadedThreads.values.filterNot { it.id in threadsById }.forEach { storeThread(it, it.guildId) }
         preloadedThreads.clear()
-        rebuildNames()
         handledReadyPayload = true
         updateInitializationState()
         markChanged()
@@ -142,8 +158,9 @@ class StoreChannels(
                 recipients = channel.recipientIds.orEmpty().mapNotNull(readyUsers::get),
             )
         }
+        channelsByGuild[PRIVATE_CHANNELS_ID]?.keys?.forEach(channelNames::remove)
         channelsByGuild[PRIVATE_CHANNELS_ID] = privateChannels
-        rebuildNames()
+        privateChannels.values.forEach { channelNames[it.id] = it.getDisplayName() }
         markChanged()
     }
 
@@ -247,11 +264,11 @@ class StoreChannels(
     // -- Snapshot reads (safe off the store thread) ----------------------------------------------
 
     fun getChannel(channelId: Long): Channel? = channelsByIdSnapshot[channelId] ?: threadsByIdSnapshot[channelId]
-    fun getAllChannels(): Map<Long, Channel> = channelsByIdSnapshot + threadsByIdSnapshot
+    fun getAllChannels(): Map<Long, Channel> = allChannelsSnapshot.value
 
     /** Threads first, then any guild; reads the published snapshots. */
     fun findChannelById(channelId: Long): Channel? = threadsByIdSnapshot[channelId]
-        ?: channelsByGuildSnapshot.values.firstNotNullOfOrNull { it[channelId] }
+        ?: channelsByIdSnapshot[channelId]
 
     fun getChannelsForGuild(guildId: Long): Map<Long, Channel> = channelsByGuildSnapshot[guildId].orEmpty()
     fun getChannelNames(): Map<Long, String> = channelNamesSnapshot
@@ -308,9 +325,9 @@ class StoreChannels(
 
     // -- Observables -----------------------------------------------------------------------------
 
-    fun observeAllChannels(): Observable<Map<Long, Channel>> = observe { channelsByIdSnapshot + threadsByIdSnapshot }
+    fun observeAllChannels(): Observable<Map<Long, Channel>> = observe(::getAllChannels)
     fun observeGuildAndPrivateChannels(): Observable<Map<Long, Channel>> = observe { channelsByIdSnapshot }
-    fun observeChannel(channelId: Long): Observable<Channel?> = observeAllChannels().map { it[channelId] }.distinctUntilChanged()
+    fun observeChannel(channelId: Long): Observable<Channel?> = observe { getChannel(channelId) }.distinctUntilChanged()
     fun observeChannelsForGuild(guildId: Long, type: Int? = null): Observable<Map<Long, Channel>> = observe {
         channelsByGuildSnapshot[guildId].orEmpty().let { channels ->
             if (type == null) channels else channels.filterValues { it.type == type }
@@ -351,8 +368,14 @@ class StoreChannels(
             }
         }.distinctUntilChanged()
 
-    fun observeThreadsFromMessages(threadIds: Collection<Long>): Observable<Map<Long, Channel>> =
-        observeAllChannels().map { threadsByIdSnapshot.filterKeys(threadIds.toSet()::contains) }.distinctUntilChanged()
+    fun observeThreadsFromMessages(threadIds: Collection<Long>): Observable<Map<Long, Channel>> = observe {
+        val threads = threadsByIdSnapshot
+        buildMap {
+            if (threads.isNotEmpty()) {
+                for (id in threadIds) threads[id]?.let { put(id, it) }
+            }
+        }
+    }.distinctUntilChanged()
 
     // -- Internals -------------------------------------------------------------------------------
 
@@ -395,13 +418,6 @@ class StoreChannels(
             if (!isConnectionOpen) preloadedThreads[thread.id] = thread
         }
         if (changed) markChanged()
-    }
-
-    @StoreThread
-    private fun rebuildNames() {
-        channelNames.clear()
-        channelsByGuild.values.flatMap { it.values }.forEach { channelNames[it.id] = it.getDisplayName() }
-        threadsById.values.forEach { channelNames[it.id] = it.getDisplayName() }
     }
 
     @StoreThread

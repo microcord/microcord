@@ -1934,7 +1934,7 @@ class StoreStream private constructor(
      */
     @StoreThread
     private fun maybeNotify(message: DomainMessage) {
-        val channel = channels.getChannelsByIdInternal()[message.channelId]
+        val channel = channels.getChannelInternal(message.guildId ?: StoreChannels.PRIVATE_CHANNELS_ID, message.channelId)
             ?: channels.findChannelByIdInternal(message.channelId)
             ?: return
         val meId = users.getMeInternal().id
@@ -1944,7 +1944,7 @@ class StoreStream private constructor(
                 message = message,
                 channel = channel,
                 parentChannel = channel.parentId.takeIf { it != 0L }
-                    ?.let { channels.getChannelsByIdInternal()[it] },
+                    ?.let { channels.getGuildChannelInternal(guildId, it) },
                 guild = guilds.getGuildsInternal()[guildId],
                 currentUserId = meId,
                 isAuthorBlockedOrIgnored =
@@ -3328,7 +3328,7 @@ class StoreStream private constructor(
             if (token != null) {
                 gatewayInitTimeout = gatewayScheduler.schedule(GATEWAY_INIT_TIMEOUT_MS) {
                     dispatcher.schedule {
-                        if (channels.getChannelsByIdInternal().isNotEmpty() || guilds.getGuildsInternal().isNotEmpty()) {
+                        if (guilds.getGuildsInternal().isNotEmpty() || channels.getChannelsByGuildInternal().values.any { it.isNotEmpty() }) {
                             channels.handleStoreInitTimeout()
                             channelsSelected.handleStoreInitTimeout()
                             navigation.updateAuthState(authentication.getAuthState())

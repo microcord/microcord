@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -64,6 +65,55 @@ class StoreGuildsChannelsTest {
         assertEquals(setOf(10L), channelSnapshot.keys)
         assertNotSame(channelSnapshot, channels.getChannelsForGuild(1))
         assertEquals(setOf(1L), guildSnapshot.keys)
+    }
+
+    @Test fun readersShareOneMapPerSnapshotAndThreadObserversIgnoreUnrelatedChanges() {
+        val selected = mutableListOf<Channel?>()
+        val matches = mutableListOf<Map<Long, Channel>>()
+        val selection = channels.observeChannel(11).subscribe(selected::add)
+        val threads = channels.observeThreadsFromMessages(listOf(10L, 11L, 11L, 99L)).subscribe(matches::add)
+        try {
+            dispatcher.schedule { channels.handleConnectionOpen(ModelPayload().withGuilds(listOf(readyGuild()))) }
+            val first = channels.getAllChannels()
+            assertSame(first, channels.observeAllChannels().toBlocking().first())
+            assertSame(first, channels.getAllChannels())
+            assertEquals(setOf(10L, 11L), first.keys)
+            assertEquals(setOf(11L), matches.last().keys)
+            assertEquals(first[11L], selected.last())
+
+            dispatcher.schedule { channels.handleConnectionOpenSupplemental(listOf(channel(20, Channel.DM, 0, "dm")), emptyMap()) }
+            assertEquals("general", channels.getChannelNames()[10L])
+            assertEquals("thread", channels.getChannelNames()[11L])
+            assertEquals("dm", channels.getChannelNames()[20L])
+            assertEquals(2, matches.size)
+            assertEquals(2, selected.size)
+
+            dispatcher.schedule { channels.handleChannelOrThreadDelete(first.getValue(11L)) }
+            assertEquals(listOf(null, first[11L], null), selected)
+            assertEquals(3, matches.size)
+            assertTrue(matches.last().isEmpty())
+            assertEquals(setOf(10L, 11L), first.keys)
+            assertEquals(setOf(10L, 20L), channels.getAllChannels().keys)
+            assertSame(channels.observeGuildAndPrivateChannels().toBlocking().first(), channels.getAllChannels())
+        } finally {
+            selection.unsubscribe()
+            threads.unsubscribe()
+        }
+    }
+
+    @Test fun previewGuildChannelsStayVisibleButAreExcludedFromTheDiskCache() {
+        val cache = Persister<List<Channel>>("preview_channels", emptyList(), preload = false)
+        val preview = StoreChannels(dispatcher, deck, getLurkingGuildIds = { listOf(1L) }, channelsCache = cache)
+        dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(preview), deck))
+        dispatcher.schedule {
+            preview.handleGuildAdd(readyGuild())
+            preview.handleChannelOrThreadCreateOrUpdate(channel(20, Channel.DM, 0, "dm"))
+            preview.handleChannelOrThreadCreateOrUpdate(channel(30, Channel.GUILD_TEXT, 2, "joined"))
+        }
+        assertEquals(setOf(10L, 11L, 20L, 30L), preview.getAllChannels().keys)
+        assertTrue(cache.persistNow())
+        val restored = Persister<List<Channel>>(cache.key, emptyList(), preload = false).get()
+        assertEquals(setOf(20L, 30L), restored.map { it.id }.toSet())
     }
 
     @Test fun unavailableDeleteThreadEventsAndResetMatchReferenceSemantics() {

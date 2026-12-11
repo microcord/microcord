@@ -36,6 +36,15 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   entry points provide call, share and Android task behavior.
 - `StoreStream` owns the store graph. All `StoreV2` mutations run on its single
   registered dispatcher; `ObservationDeck` publishes post-dispatch snapshots.
+- `StoreChannels` shares one lazily combined channel/thread map per snapshot.
+  Single-channel and message-thread observers use the indexes directly.
+  `StoreGuildsChannelsTest` verifies reuse, thread updates and preview-guild
+  cache exclusion. On A065, installed vs updated ARM64 release (five cold
+  starts each, six chat swipes each), median Android launch time was 418 vs
+  414 ms and janky frames were 13/569 vs 13/565. Median `channels.init`
+  including cache waits was 2.6 vs 7.6 ms. No clear end-to-end gain in this
+  sample. Both used `speed-profile` with different profile sources
+  (`bg-dexopt` vs `install-dm`).
 - Stores include their complete semantic state: caches, indexes, persistence,
   loading/error state and update sources, not just fields required by one screen.
 - Models preserve types, nullability, constructor order, JSON names, enum wire
@@ -53,6 +62,13 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   are ready. `CLIENT_STATE_V2` versions support full/partial READY hydration.
 - Cached authenticated UI opens before READY; known required actions still take
   precedence. Network work must not block first-frame rendering.
+- A065 ARM64 release Perfetto traces put the in-app boot clock about 100–116 ms
+  after Android launch. Across four comparable cold starts with eight holders
+  and two attachment views, median route-to-first-display was 205 ms. Main
+  thread inflation took 85 ms including 38 ms inside chat layout. Chat layout
+  took 73–75 ms including 24 ms creating and 37 ms binding holders. A separate
+  308 ms launch drew no rows in its first frame. Compare populated frames when
+  testing deferred attachment controls, since initial display can precede chat.
 - Captcha and MFA challenges use the shared transport/coordinator paths rather
   than separate implementations in every screen. Cancellation remains distinct
   from a transport failure.
