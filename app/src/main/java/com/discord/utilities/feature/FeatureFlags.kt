@@ -43,6 +43,8 @@ object FeatureFlags {
     fun gifUrlToInputEnabled() = enabled(ClientSettings.gifUrlToInput)
     fun setGifUrlToInputEnabled(enabled: Boolean) = setEnabled(ClientSettings.gifUrlToInput, enabled)
     fun quickMessageActionsEnabled() = enabled(ClientSettings.quickMessageActions)
+    fun copyInlineCodeEnabled() = enabled(ClientSettings.copyInlineCode)
+    fun setCopyInlineCodeEnabled(enabled: Boolean) = setEnabled(ClientSettings.copyInlineCode, enabled)
     fun mediaMosaicEnabled() = enabled(ClientSettings.mediaMosaic)
     fun setMediaMosaicEnabled(enabled: Boolean) = setEnabled(ClientSettings.mediaMosaic, enabled)
     fun dataSaverEnabled() = enabled(ClientSettings.dataSaver)

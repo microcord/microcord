@@ -223,6 +223,11 @@ coverage and passing builds do not establish complete behavioral parity.
 - Forwarded text cards expose their snapshot text to message decorators using the destination
   message and channel IDs. Translate 1.2 uses the same snapshot for Translate Message and
   restores the formatted card on Show Original.
+- Tap to Copy Code keeps the existing opt-in `feature_copy_inline_code` setting.
+  Inline snippets copy the selected run. Fenced blocks copy the entire parsed
+  source from any line in the box, without language labels or renderer padding.
+  The user confirmed code-block copying on A065. Inline taps and unrevealed
+  spoiler handling still need device verification.
 - Emoji, sticker and GIF grids reflow to the measured pane width when tablet members toggle.
   GIFs retain their aspect ratio. Focused JVM tests cover narrow panes and column spacing.
   A visual check of narrow tablet layouts remains open.

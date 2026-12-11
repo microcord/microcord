@@ -46,13 +46,14 @@ class ClientSettingsTest {
     fun `every public feature flag uses a registered definition and only consent stays local`() {
         SharedPreferencesProvider.setInstanceForTesting(null)
         val getters = FeatureFlags::class.java.declaredMethods.filter {
-            it.name.endsWith("Enabled") && it.parameterCount == 0 && it.returnType == Boolean::class.javaPrimitiveType
+            it.parameterCount == 0 && it.returnType == Boolean::class.javaPrimitiveType &&
+                java.lang.reflect.Modifier.isPublic(it.modifiers)
         }
         val defaults = getters.associateWith { it.invoke(FeatureFlags) as Boolean }
         assertEquals(setOf("voiceMessagesEnabled", "avatarDecorationsEnabled", "nameplatesEnabled",
             "profileEffectsEnabled", "profileFramesEnabled", "maximumRefreshRateEnabled", "capitalizeSentencesEnabled",
-            "mediaMosaicEnabled"), defaults.filterValues { it }.keys.map { it.name }.toSet())
-        assertEquals(34, getters.size)
+            "mediaMosaicEnabled", "favoritesServerEnabled"), defaults.filterValues { it }.keys.map { it.name }.toSet())
+        assertFalse(FeatureFlags.copyInlineCodeEnabled())
         assertFalse(FeatureFlags.disableServerProfilesEnabled())
 
         val scopes = Scope.entries.associate { it.id to MemoryPreferences() }
@@ -75,6 +76,7 @@ class ClientSettingsTest {
             assertEquals(default, definition.default)
         }
         val flags = ClientSettings.registered.filter { it.type == Type.BOOLEAN && it.key.startsWith("feature_") }
+        assertEquals(flags.size, getters.size)
         assertEquals(flags.map { it.key }.toSet(), writtenKeys)
         assertEquals(listOf(ClientSettings.cloudSettingsBackup), flags.filter { it.backupPolicy == BackupPolicy.EXCLUDE })
         val captured = ClientPreferenceSnapshot.capture(scopes)

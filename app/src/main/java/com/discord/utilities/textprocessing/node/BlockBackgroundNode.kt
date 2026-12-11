@@ -4,8 +4,10 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.LeadingMarginSpan
 import com.discord.R
+import com.discord.simpleast.code.CodeNode
 import com.discord.simpleast.core.node.Node
 import com.discord.utilities.color.ColorCompat
+import com.discord.utilities.textprocessing.CodeCopySpan
 import com.discord.utilities.textprocessing.dpToPixels
 import com.discord.utilities.textprocessing.spans.BlockBackgroundSpan
 import com.discord.utilities.textprocessing.spans.VerticalPaddingSpan
@@ -18,16 +20,18 @@ import com.discord.utilities.textprocessing.spans.VerticalPaddingSpan
  */
 class BlockBackgroundNode<RC : BasicRenderContext>(
     private val inQuote: Boolean,
-    vararg children: Node<RC>,
-) : Node.Parent<RC>(*children), Spoilerable {
+    code: CodeNode<RC>,
+) : Node.Parent<RC>(code), Spoilerable {
 
     override var isRevealed: Boolean = true
+    internal val copySpan = CodeCopySpan(code.content, isBlock = true)
 
     override fun render(builder: SpannableStringBuilder, renderContext: RC) {
         ensureEndsWithNewline(builder)
         val start = builder.length
         super.render(builder, renderContext)
         ensureEndsWithNewline(builder)
+        builder.setSpan(copySpan, start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
         val context = renderContext.context
         val backgroundColor = when {

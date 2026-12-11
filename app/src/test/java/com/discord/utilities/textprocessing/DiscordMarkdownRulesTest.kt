@@ -77,12 +77,23 @@ class DiscordMarkdownRulesTest {
     }
 
     @Test
+    fun codeBlockCopiesTheWholeBodyWithoutLanguageOrDisplayPadding() {
+        val source = "val text = \"hello\"\n\n    println(text)"
+        val block = parse("before\n```kotlin\n$source\n```\nafter")
+            .filterIsInstance<BlockBackgroundNode<*>>().single()
+
+        assertTrue(block.copySpan.isBlock)
+        assertEquals(source, block.copySpan.source)
+    }
+
+    @Test
     fun codeBlockRuleKeepsUnknownLanguagesAsPlainCode() {
         val block = parse("```\nno language here\n```")
             .filterIsInstance<BlockBackgroundNode<*>>()
             .single()
 
         assertTrue(plainText(listOf(block)).contains("no language here"))
+        assertEquals("no language here", block.copySpan.source)
     }
 
     @Test
@@ -91,6 +102,13 @@ class DiscordMarkdownRulesTest {
 
         assertTrue(nodes.none { it is BlockBackgroundNode<*> })
         assertEquals("inline", plainText(nodes))
+    }
+
+    @Test
+    fun adjacentInlineSnippetsKeepSeparateLiteralContents() {
+        val nodes = parse("before `one **two**` and `three + four` after")
+        val snippets = nodes.flatten().filterIsInstance<CodeNode<*>>()
+        assertEquals(listOf("one **two**", "three + four"), snippets.map { plainText(listOf(it)) })
     }
 
     @Test

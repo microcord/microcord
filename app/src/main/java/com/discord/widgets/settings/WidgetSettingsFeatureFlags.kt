@@ -158,6 +158,10 @@ class WidgetSettingsFeatureFlags : AppFragment(R.layout.widget_settings_feature_
             isChecked = FeatureFlags.quickMessageActionsEnabled()
             setOnCheckedListener(FeatureFlags::setQuickMessageActionsEnabled)
         }
+        binding.settingsFeatureCopyInlineCode.apply {
+            isChecked = FeatureFlags.copyInlineCodeEnabled()
+            setOnCheckedListener(FeatureFlags::setCopyInlineCodeEnabled)
+        }
         binding.settingsFeatureMessageLimitCounter.apply {
             isChecked = FeatureFlags.messageLimitCounterEnabled()
             setOnCheckedListener(FeatureFlags::setMessageLimitCounterEnabled)

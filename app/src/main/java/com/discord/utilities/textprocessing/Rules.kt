@@ -46,6 +46,8 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 import com.discord.utilities.textprocessing.spans.TextBackgroundSpan
 
+internal class CodeCopySpan(val source: String? = null, val isBlock: Boolean = false)
+
 /**
  * The Discord flavoured markdown rule set layered on top of SimpleAST's generic markdown rules.
  *
@@ -316,6 +318,7 @@ object Rules {
                     override fun render(builder: SpannableStringBuilder, renderContext: RC) {
                         val start = builder.length
                         super.render(builder, renderContext)
+                        builder.setSpan(CodeCopySpan(codeNode.content), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         builder.setSpan(
                             TextBackgroundSpan(ColorCompat.getThemedColor(renderContext.context, R.attr.theme_chat_code)),
                             start,
@@ -333,7 +336,7 @@ object Rules {
         CodeRules.createInlineCodeRule(
             spanProvider { context -> listOf(codeTextAppearance(context), RelativeSizeSpan(CODE_TEXT_SCALE)) },
             spanProvider { renderContext ->
-                listOf(TextBackgroundSpan(ColorCompat.getThemedColor(renderContext.context, R.attr.theme_chat_code)))
+                listOf(TextBackgroundSpan(ColorCompat.getThemedColor(renderContext.context, R.attr.theme_chat_code)), CodeCopySpan())
             },
         )
 

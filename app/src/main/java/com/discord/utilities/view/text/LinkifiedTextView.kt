@@ -13,6 +13,11 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView.BufferType
+import com.discord.R
+import com.discord.app.AppToast
+import com.discord.utilities.feature.FeatureFlags
+import com.discord.utilities.textprocessing.CodeCopySpan
+import com.discord.utilities.textprocessing.spans.SpoilerSpan
 import java.util.concurrent.atomic.AtomicBoolean
 
 class LinkifiedTextView @JvmOverloads constructor(
@@ -123,15 +128,40 @@ class LinkifiedTextView @JvmOverloads constructor(
             val y = view.scrollY + event.y.toInt() - view.totalPaddingTop
             return try {
                 val line = textLayout.getLineForVertical(y)
-                if (x > textLayout.getLineRight(line) || (x >= 0 && x < textLayout.getLineLeft(line))) {
-                    null
-                } else {
-                    val offset = textLayout.getOffsetForHorizontal(line, x.toFloat())
+                val insideText = x >= textLayout.getLineLeft(line) && x <= textLayout.getLineRight(line)
+                val offset = if (insideText) textLayout.getOffsetForHorizontal(line, x.toFloat()) else -1
+                val existing = if (insideText) {
                     spanned.getSpans(offset, offset, ClickableSpan::class.java).firstOrNull()
+                } else null
+                if (view.id == R.id.chat_list_adapter_item_text && (existing == null || existing is URLSpan) &&
+                    y in 0 until textLayout.height && x in 0 until textLayout.width
+                ) {
+                    val start = textLayout.getLineStart(line)
+                    val end = textLayout.getLineEnd(line)
+                    val code = spanned.getSpans(start, end, CodeCopySpan::class.java).firstOrNull {
+                        it.isBlock || offset in spanned.getSpanStart(it)..spanned.getSpanEnd(it)
+                    }
+                    if (code != null) return codeAction(spanned, code) ?: existing
                 }
+                existing
             } catch (error: IndexOutOfBoundsException) {
                 Log.w(javaClass.name, "failed to get touched clickable spans", error)
                 null
+            }
+        }
+
+        private fun codeAction(text: Spanned, code: CodeCopySpan): ClickableSpan? {
+            if (!FeatureFlags.copyInlineCodeEnabled()) return null
+            val start = text.getSpanStart(code)
+            val end = text.getSpanEnd(code)
+            if (start < 0 || end <= start || text.getSpans(start, end, SpoilerSpan::class.java).any { !it.isRevealed }) {
+                return null
+            }
+            return com.discord.utilities.spans.ClickableSpan(null, false, onLongPress = { view ->
+                generateSequence(view.parent) { it.parent }.filterIsInstance<View>()
+                    .firstOrNull { it.isLongClickable }?.performLongClick()
+            }) { view ->
+                AppToast.copyToClipboard(view.context, code.source ?: text.subSequence(start, end).toString())
             }
         }
     }
