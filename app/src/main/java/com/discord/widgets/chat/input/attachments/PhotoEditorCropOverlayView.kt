@@ -32,7 +32,7 @@ class PhotoEditorCropOverlayView @JvmOverloads constructor(context: Context, att
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val threshold = 32 * resources.displayMetrics.density
+        val threshold = minOf(32 * resources.displayMetrics.density, width / 2f, height / 2f)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 drag = when {
@@ -64,4 +64,9 @@ class PhotoEditorCropOverlayView @JvmOverloads constructor(context: Context, att
     fun cropPercent() = RectF(crop.left / width, crop.top / height, crop.right / width, crop.bottom / height)
 
     private companion object { const val NONE = 0; const val MOVE = 1; const val TOP_LEFT = 2; const val TOP_RIGHT = 3; const val BOTTOM_LEFT = 4; const val BOTTOM_RIGHT = 5 }
+}
+
+internal fun cropPixelRange(size: Int, start: Float, end: Float): IntRange {
+    val first = (size * start).toInt().coerceIn(0, size - 1)
+    return first until (size * end).toInt().coerceIn(first + 1, size)
 }

@@ -234,6 +234,9 @@ coverage and passing builds do not establish complete behavioral parity.
 - The attachment grid shows the video duration or the localized video label. The badge sits
   3dp from the bottom-end corner, with a leading play icon and white text on translucent
   black. Both badges use the same 10sp text size. Tapping selects and holding previews.
+- Queued image previews offer Crop Image below Edit Image. Apply saves a separate
+  static PNG in the same draft slot with the current spoiler setting. JVM tests
+  cover source pixel bounds. Verify Apply, Cancel and draft restoration on device.
 - Emoji search keeps one result per emoji ID across recent and category rows. The picker
   JVM tests cover Unicode 17 orca alongside same-named guild uploads.
 - Bot profiles show Add App beside Message in place of Call. The shared installer looks up

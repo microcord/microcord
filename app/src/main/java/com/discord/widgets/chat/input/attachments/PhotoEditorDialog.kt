@@ -81,6 +81,7 @@ class PhotoEditorDialog : DialogFragment() {
     private lateinit var editor: PhotoEditor
     private var imageSubscription: Subscription? = null
     private var spoiler = false
+    private val cropOnly get() = requireArguments().getBoolean(ARG_CROP_ONLY)
     private var brushColor = Color.WHITE
     private var brushSize = 24f
     private var editingText: View? = null
@@ -89,12 +90,15 @@ class PhotoEditorDialog : DialogFragment() {
         uri?.let { loadBitmap(it, ::addOverlay) }
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
-        Dialog(requireContext(), android.R.style.Theme_Translucent_NoTitleBar_Fullscreen).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-        }
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val dialog = if (cropOnly) Dialog(requireContext())
+            else Dialog(requireContext(), android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        return dialog
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
+        if (cropOnly) return DialogPhotoEditorCropBinding.inflate(inflater, container, false).root
         _binding = DialogPhotoEditorBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -102,6 +106,16 @@ class PhotoEditorDialog : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         spoiler = requireArguments().getBoolean(ARG_SPOILER)
+        if (cropOnly) {
+            val crop = DialogPhotoEditorCropBinding.bind(view)
+            crop.photoEditorCropCancel.setOnClickListener { dismiss() }
+            crop.photoEditorCropApply.isEnabled = false
+            loadBitmap(Uri.parse(requireArguments().getString(ARG_URI))) { bitmap ->
+                crop.photoEditorCropApply.isEnabled = true
+                configureCrop(crop, bitmap) { cropped -> saveCrop(cropped, crop) }
+            }
+            return
+        }
         editor = PhotoEditor.Builder(requireContext(), binding.photoEditorView)
             .setPinchTextScalable(true)
             .setClipSourceImage(false)
@@ -160,6 +174,10 @@ class PhotoEditorDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        if (cropOnly) {
+            configureCropWindow(requireDialog())
+            return
+        }
         dialog?.window?.apply {
             WindowCompat.setDecorFitsSystemWindows(this, false)
             statusBarColor = EDITOR_CHROME_COLOR
@@ -339,6 +357,18 @@ class PhotoEditorDialog : DialogFragment() {
         val source = drawable.bitmap
         val cropBinding = DialogPhotoEditorCropBinding.inflate(layoutInflater)
         val cropDialog = Dialog(requireContext()).apply { requestWindowFeature(Window.FEATURE_NO_TITLE); setContentView(cropBinding.root) }
+        cropBinding.photoEditorCropCancel.setOnClickListener { cropDialog.dismiss() }
+        configureCrop(cropBinding, source) { cropped ->
+            editor.setFilterEffect(PhotoFilter.NONE)
+            binding.photoEditorView.source.setImageBitmap(cropped)
+            fitCanvas(cropped)
+            cropDialog.dismiss()
+        }
+        cropDialog.setOnShowListener { configureCropWindow(cropDialog) }
+        cropDialog.show()
+    }
+
+    private fun configureCrop(cropBinding: DialogPhotoEditorCropBinding, source: Bitmap, apply: (Bitmap) -> Unit) {
         var rotation = 0f
         var flipH = false
         var flipV = false
@@ -350,8 +380,8 @@ class PhotoEditorDialog : DialogFragment() {
             if (box.width == 0) return
             val maxHeight = resources.displayMetrics.heightPixels * CROP_PREVIEW_MAX_HEIGHT
             val scale = minOf(box.width.toFloat() / preview.width, maxHeight / preview.height)
-            val width = (preview.width * scale).toInt()
-            val height = (preview.height * scale).toInt()
+            val width = (preview.width * scale).toInt().coerceAtLeast(1)
+            val height = (preview.height * scale).toInt().coerceAtLeast(1)
             box.post {
                 box.updateLayoutParams<ViewGroup.LayoutParams> { this.height = height }
                 cropBinding.photoEditorCropFrame.updateLayoutParams<ViewGroup.LayoutParams> {
@@ -373,30 +403,24 @@ class PhotoEditorDialog : DialogFragment() {
         cropBinding.photoEditorCropFlipH.setOnClickListener { flipH = !flipH; it.isSelected = flipH; updatePreview() }
         cropBinding.photoEditorCropFlipV.setOnClickListener { flipV = !flipV; it.isSelected = flipV; updatePreview() }
         cropBinding.photoEditorCropRotate.setOnClickListener { rotation = if (rotation + 90f > 180f) rotation - 270f else rotation + 90f; cropBinding.photoEditorCropRotation.value = rotation }
-        cropBinding.photoEditorCropCancel.setOnClickListener { cropDialog.dismiss() }
         cropBinding.photoEditorCropApply.setOnClickListener {
+            if (!cropBinding.photoEditorCropOverlay.isLaidOut) return@setOnClickListener
             val rect = cropBinding.photoEditorCropOverlay.cropPercent()
-            val left = (preview.width * rect.left).toInt().coerceIn(0, preview.width - 1)
-            val top = (preview.height * rect.top).toInt().coerceIn(0, preview.height - 1)
-            val width = (preview.width * rect.width()).toInt().coerceIn(1, preview.width - left)
-            val height = (preview.height * rect.height()).toInt().coerceIn(1, preview.height - top)
-            val cropped = Bitmap.createBitmap(preview, left, top, width, height)
-            editor.setFilterEffect(PhotoFilter.NONE)
-            binding.photoEditorView.source.setImageBitmap(cropped)
-            fitCanvas(cropped)
-            cropDialog.dismiss()
+            val columns = cropPixelRange(preview.width, rect.left, rect.right)
+            val rows = cropPixelRange(preview.height, rect.top, rect.bottom)
+            apply(Bitmap.createBitmap(preview, columns.first, rows.first, columns.count(), rows.count()))
         }
         updatePreview()
-        cropDialog.setOnShowListener {
-            cropDialog.window?.apply {
-                setBackgroundDrawableResource(android.R.color.transparent)
-                setGravity(Gravity.BOTTOM)
-                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                attributes = attributes.apply { dimAmount = 0.6f }
-            }
+    }
+
+    private fun configureCropWindow(dialog: Dialog) {
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setGravity(Gravity.BOTTOM)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply { dimAmount = 0.6f }
         }
-        cropDialog.show()
     }
 
     private fun fitCanvas(bitmap: Bitmap) = binding.photoEditorCanvas.post {
@@ -408,25 +432,55 @@ class PhotoEditorDialog : DialogFragment() {
         binding.photoEditorView.source.scaleType = android.widget.ImageView.ScaleType.FIT_XY
     }
 
+    private fun outputFile() = File(requireContext().cacheDir, "photo-editor/${UUID.randomUUID()}.png")
+        .apply { parentFile?.mkdirs() }
+
+    private fun completeEdit(output: File) {
+        parentFragmentManager.setFragmentResult(
+            RESULT_KEY,
+            bundleOf(
+                RESULT_URI to Uri.fromFile(output).toString(),
+                RESULT_NAME to editedName(requireArguments().getString(ARG_NAME)),
+                RESULT_SPOILER to spoiler,
+            ),
+        )
+        dismiss()
+    }
+
+    private fun saveCrop(bitmap: Bitmap, crop: DialogPhotoEditorCropBinding) {
+        val output = outputFile()
+        crop.photoEditorCropApply.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            var delivered = false
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        output.outputStream().buffered().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    }.getOrDefault(false)
+                }
+                if (!isAdded || isStateSaved || dialog?.isShowing != true) return@launch
+                if (saved) {
+                    completeEdit(output)
+                    delivered = true
+                } else {
+                    Toast.makeText(context, R.string.photo_editor_save_failed, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                if (!delivered) output.delete()
+                crop.photoEditorCropApply.isEnabled = true
+            }
+        }
+    }
+
     private fun save() {
-        val output = File(requireContext().cacheDir, "photo-editor/${UUID.randomUUID()}.png").apply { parentFile?.mkdirs() }
+        val output = outputFile()
         binding.photoEditorProgress.visibility = View.VISIBLE
         editor.clearHelperBox()
         editor.saveAsFile(
             output.absolutePath,
             SaveSettings.Builder().setClearViewsEnabled(false).setTransparencyEnabled(true).build(),
             object : PhotoEditor.OnSaveListener {
-                override fun onSuccess(imagePath: String) {
-                    parentFragmentManager.setFragmentResult(
-                        RESULT_KEY,
-                        bundleOf(
-                            RESULT_URI to Uri.fromFile(output).toString(),
-                            RESULT_NAME to editedName(requireArguments().getString(ARG_NAME)),
-                            RESULT_SPOILER to spoiler,
-                        ),
-                    )
-                    dismiss()
-                }
+                override fun onSuccess(imagePath: String) = completeEdit(output)
 
                 override fun onFailure(exception: Exception) {
                     binding.photoEditorProgress.visibility = View.GONE
@@ -453,7 +507,10 @@ class PhotoEditorDialog : DialogFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val bitmap = withContext(Dispatchers.IO) { runCatching(load).getOrNull() }
             if (bitmap != null) loaded(bitmap)
-            else Toast.makeText(context, R.string.photo_editor_load_failed, Toast.LENGTH_SHORT).show()
+            else {
+                Toast.makeText(context, R.string.photo_editor_load_failed, Toast.LENGTH_SHORT).show()
+                if (cropOnly) dismissAllowingStateLoss()
+            }
         }
     }
 
@@ -515,6 +572,7 @@ class PhotoEditorDialog : DialogFragment() {
         private const val ARG_URI = "uri"
         private const val ARG_NAME = "name"
         private const val ARG_SPOILER = "spoiler"
+        private const val ARG_CROP_ONLY = "crop_only"
         private const val DRAW_TOOLBAR = 0
         private const val FILTER_TOOLBAR = 1
         internal const val TEXT_RESULT_KEY = "photo_editor_text_result"
@@ -531,9 +589,17 @@ class PhotoEditorDialog : DialogFragment() {
         private const val CROP_PREVIEW_MAX_HEIGHT = 0.55f
         private val FILTERS = arrayOf(PhotoFilter.NONE, PhotoFilter.AUTO_FIX, PhotoFilter.BRIGHTNESS, PhotoFilter.CONTRAST, PhotoFilter.DOCUMENTARY, PhotoFilter.DUE_TONE, PhotoFilter.FILL_LIGHT, PhotoFilter.FISH_EYE, PhotoFilter.GRAIN, PhotoFilter.GRAY_SCALE, PhotoFilter.LOMISH, PhotoFilter.NEGATIVE, PhotoFilter.POSTERIZE, PhotoFilter.SATURATE, PhotoFilter.SEPIA, PhotoFilter.SHARPEN, PhotoFilter.TEMPERATURE, PhotoFilter.TINT, PhotoFilter.VIGNETTE)
 
-        fun show(fragmentManager: androidx.fragment.app.FragmentManager, uri: Uri, name: String?, spoiler: Boolean) {
+        fun show(
+            fragmentManager: androidx.fragment.app.FragmentManager,
+            uri: Uri,
+            name: String?,
+            spoiler: Boolean,
+            cropOnly: Boolean = false,
+        ) {
             PhotoEditorDialog().apply {
-                arguments = bundleOf(ARG_URI to uri.toString(), ARG_NAME to name, ARG_SPOILER to spoiler)
+                arguments = bundleOf(
+                    ARG_URI to uri.toString(), ARG_NAME to name, ARG_SPOILER to spoiler, ARG_CROP_ONLY to cropOnly,
+                )
             }.show(fragmentManager, PhotoEditorDialog::class.java.simpleName)
         }
 

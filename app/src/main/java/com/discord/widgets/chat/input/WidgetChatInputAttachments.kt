@@ -50,6 +50,7 @@ import com.discord.api.sticker.Sticker
 import com.discord.app.AppFragment
 import com.discord.app.AppLog
 import com.discord.databinding.FragmentCameraBinding
+import com.discord.databinding.FlexInputWidgetBinding
 import com.discord.databinding.WidgetChatInputGridImageBinding
 import com.discord.databinding.WidgetChatInputMediaPeekBinding
 import com.discord.databinding.WidgetChatInputPermReqMediaBinding
@@ -165,14 +166,16 @@ class WidgetChatInputAttachments(
      *
      * @return the tray, so the host can drive [WidgetExpressionTray.isShown].
      */
-    fun configureFlexInputFragment(fragment: AppFragment): WidgetExpressionTray? {
+    fun configureFlexInputFragment(fragment: AppFragment, binding: FlexInputWidgetBinding): WidgetExpressionTray {
         configureFlexInputContentPages(canCreateThread = false)
-        configurePreviewAdapter(fragment)
-        configureKeyboardContent(fragment)
+        configurePreviewAdapter(fragment, binding.attachmentPreviewList)
+        binding.textInput.inputContentHandler = { info ->
+            fragment.context?.let { setAttachmentFromPicker(fragment, it, info) }
+        }
         return configureExpressionTray()
     }
 
-    private fun configurePreviewAdapter(fragment: AppFragment) {
+    private fun configurePreviewAdapter(fragment: AppFragment, previewList: RecyclerView) {
         val context = fragment.context ?: return
         val adapter = AttachmentPreviewAdapter<Attachment<Any>>(context.contentResolver) { previewAdapter ->
             object : SelectionAggregator<Attachment<Any>>(previewAdapter) {
@@ -198,9 +201,6 @@ class WidgetChatInputAttachments(
             }
         }
         flexInputFragment.setAttachmentPreviewAdapter(adapter)
-        val previewList = flexInputFragment.view
-            ?.findViewById<RecyclerView>(com.lytefast.flexinput.R.id.attachment_preview_list)
-            ?: return
         flexInputFragment.childFragmentManager.setFragmentResultListener(
             PhotoEditorDialog.RESULT_KEY,
             fragment,
@@ -208,7 +208,7 @@ class WidgetChatInputAttachments(
             val original = editingAttachment ?: return@setFragmentResultListener
             editingAttachment = null
             val aggregator = adapter.selectionAggregator
-            val index = aggregator.attachments.indexOfFirst { it === original || it.id == original.id }
+            val index = aggregator.attachments.indexOfFirst { it === original || (it.id == original.id && it.uri == original.uri) }
             if (index < 0) return@setFragmentResultListener
             if (result.getBoolean(PhotoEditorDialog.RESULT_DELETED)) {
                 aggregator.unselectItem(aggregator[index])
@@ -225,6 +225,7 @@ class WidgetChatInputAttachments(
             )
             adapter.notifyItemChanged(index)
             previewList.invalidateItemDecorations()
+            notifyAttachmentsChanged(fragment, adapter)
         }
         adapter.selectionAggregator.addItemSelectionListener(
             object : SelectionCoordinator.ItemSelectionListener<Attachment<Any>> {
@@ -293,13 +294,15 @@ class WidgetChatInputAttachments(
                     }
                     previewList.invalidateItemDecorations()
                 },
-                onEditImage = {
+                onEditImage = edit@{ cropOnly, spoiler ->
+                    if (!flexInputFragment.isAdded || flexInputFragment.childFragmentManager.isStateSaved) return@edit
                     editingAttachment = attachment
                     PhotoEditorDialog.show(
                         flexInputFragment.childFragmentManager,
                         attachment.uri,
                         attachment.displayName,
-                        (attachment as? SourcedAttachment<*>)?.spoiler == true,
+                        spoiler,
+                        cropOnly,
                     )
                 },
             )
@@ -335,16 +338,6 @@ class WidgetChatInputAttachments(
                 }
             },
         )
-    }
-
-    /** Images committed straight from the IME (GIF keyboards) become attachments. */
-    private fun configureKeyboardContent(fragment: AppFragment) {
-        val editText = flexInputFragment.view
-            ?.findViewById<com.lytefast.flexinput.widget.FlexEditText>(com.lytefast.flexinput.R.id.text_input)
-            ?: return
-        editText.inputContentHandler = { info ->
-            fragment.context?.let { setAttachmentFromPicker(fragment, it, info) }
-        }
     }
 
     /**
@@ -393,11 +386,7 @@ class WidgetChatInputAttachments(
      * Puts [WidgetExpressionTray] into FlexInput's emoji slot and connects its three callbacks back
      * to the composer's own `EditText`.
      */
-    private fun configureExpressionTray(): WidgetExpressionTray? {
-        val chatInput = flexInputFragment.view
-            ?.findViewById<View>(com.lytefast.flexinput.R.id.text_input) as? android.widget.TextView
-            ?: return null
-
+    private fun configureExpressionTray(): WidgetExpressionTray {
         val existing = flexInputFragment.childFragmentManager
             .findFragmentById(com.lytefast.flexinput.R.id.emoji_container) as? WidgetExpressionTray
         val tray = existing ?: WidgetExpressionTray()

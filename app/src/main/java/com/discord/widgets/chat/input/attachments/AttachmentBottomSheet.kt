@@ -45,7 +45,7 @@ class AttachmentBottomSheet : AppBottomSheet() {
     private var isSpoiler = false
     private var onFileRemoved: (() -> Unit)? = null
     private var onMarkSpoiler: ((Boolean) -> Unit)? = null
-    private var onEditImage: (() -> Unit)? = null
+    private var onEditImage: ((cropOnly: Boolean, spoiler: Boolean) -> Unit)? = null
     private var onDismissed: (() -> Unit)? = null
 
     override fun getContentViewResId(): Int = R.layout.widget_attachment_bottom_sheet
@@ -62,8 +62,9 @@ class AttachmentBottomSheet : AppBottomSheet() {
 
         binding.attachmentFilename.text = attachment?.displayName
 
+        val mimeType = attachmentMimeType()
         binding.attachmentDuration.apply {
-            val durationMs = videoDurationMs()
+            val durationMs = if (mimeType?.startsWith("video/") == true) videoDurationMs() else null
             binding.attachmentVideoIndicator.visibility = if (durationMs == null) View.GONE else View.VISIBLE
             visibility = if (durationMs == null) View.GONE else View.VISIBLE
             if (durationMs != null) {
@@ -97,15 +98,21 @@ class AttachmentBottomSheet : AppBottomSheet() {
             markSpoiler(next)
             onMarkSpoiler?.invoke(next)
         }
-        binding.attachmentEditImage.apply {
-            visibility = if (onEditImage == null || videoDurationMs() != null) View.GONE else View.VISIBLE
-            setOnClickListener {
-                val edit = onEditImage
-                dismiss()
-                Handler(Looper.getMainLooper()).post { edit?.invoke() }
-            }
-        }
+        val imageActions = if (onEditImage != null && mimeType?.startsWith("image/") == true) View.VISIBLE else View.GONE
+        binding.attachmentEditImage.visibility = imageActions
+        binding.attachmentCropImage.visibility = imageActions
+        binding.attachmentEditImage.setOnClickListener { editImage(cropOnly = false) }
+        binding.attachmentCropImage.setOnClickListener { editImage(cropOnly = true) }
         setPeekHeightBottomView(binding.attachmentRemoveItem)
+    }
+
+    private fun editImage(cropOnly: Boolean) {
+        val edit = onEditImage ?: return
+        val spoiler = isSpoiler
+        dismiss()
+        Handler(Looper.getMainLooper()).post {
+            edit(cropOnly, spoiler)
+        }
     }
 
     override fun onDestroyView() {
@@ -156,15 +163,19 @@ class AttachmentBottomSheet : AppBottomSheet() {
         )
     }
 
-    private fun videoDurationMs(): Long? {
+    private fun attachmentMimeType(): String? {
         val attachment = attachment ?: return null
         val resolver = context?.contentResolver ?: return null
-        val mimeType = runCatching { resolver.getType(attachment.uri) }.getOrNull()
+        return runCatching { resolver.getType(attachment.uri) }.getOrNull()
+            ?.takeUnless { it == "application/octet-stream" }
             ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(
                 attachment.displayName.substringAfterLast('.', "").lowercase(),
             )
-        if (mimeType?.startsWith("video/") != true) return null
+    }
 
+    private fun videoDurationMs(): Long? {
+        val attachment = attachment ?: return null
+        val resolver = context?.contentResolver ?: return null
         return runCatching {
             resolver.query(
                 attachment.uri,
@@ -206,7 +217,7 @@ class AttachmentBottomSheet : AppBottomSheet() {
             spoiler: Boolean,
             onFileRemoved: () -> Unit,
             onMarkSpoiler: (Boolean) -> Unit,
-            onEditImage: (() -> Unit)? = null,
+            onEditImage: ((cropOnly: Boolean, spoiler: Boolean) -> Unit)? = null,
             onDismissed: (() -> Unit)? = null,
         ): AttachmentBottomSheet = AttachmentBottomSheet().apply {
             arguments = bundleOf(EXTRA_ATTACHMENT to attachment, EXTRA_SPOILER to spoiler)
