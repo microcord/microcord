@@ -40,6 +40,7 @@ import com.discord.widgets.chat.list.entries.AttachmentEntry
 import com.discord.widgets.media.WidgetMedia
 import java.io.IOException
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 import okhttp3.Call
 import okhttp3.Callback
@@ -79,9 +80,22 @@ class ChatAttachmentView @JvmOverloads constructor(
     }
 
     init {
+        // Claims only a horizontal drag the preview can actually scroll; anything else, including
+        // every drag while wrapped, stays with the chat list so it can scroll past the file.
+        var downX = 0f
+        var downY = 0f
         binding.chatListItemAttachmentTextPreviewScroll.setOnTouchListener { view, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> view.parent.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - downX
+                    if (abs(dx) > abs(event.y - downY) && view.canScrollHorizontally(if (dx < 0) 1 else -1)) {
+                        view.parent.requestDisallowInterceptTouchEvent(true)
+                    }
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.parent.requestDisallowInterceptTouchEvent(false)
             }
             false
