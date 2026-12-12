@@ -48,7 +48,10 @@ class RateLimitInterceptor(
     }
 
     private fun recordLimit(route: String, delayMillis: Long, global: Boolean) = synchronized(this) {
-        val until = nowMillis() + delayMillis
+        val now = nowMillis()
+        val until = now + delayMillis
+        // Paths carry ids, so without pruning every limited channel or message stays here forever.
+        routeUntilMillis.values.removeAll { it <= now }
         if (global) globalUntilMillis = maxOf(globalUntilMillis, until)
         else routeUntilMillis[route] = maxOf(routeUntilMillis[route] ?: 0L, until)
     }

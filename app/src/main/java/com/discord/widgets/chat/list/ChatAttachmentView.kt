@@ -1,5 +1,6 @@
 package com.discord.widgets.chat.list
 
+import com.discord.restapi.mediaHttpClient
 import com.discord.widgets.media.toMediaViewerContext
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -42,7 +43,6 @@ import java.util.Locale
 import kotlin.math.ceil
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
@@ -464,7 +464,7 @@ class ChatAttachmentView @JvmOverloads constructor(
         const val DOWNLOAD_STARTED_ALPHA = 0.3f
         const val TILE_RADIUS_DP = 2f
         const val WRAP_DISABLED_ALPHA = 0.6f
-        val previewClient = OkHttpClient()
+        val previewClient get() = mediaHttpClient
         val codeLanguageRules by lazy {
             CodeRules.createCodeLanguageMap<MessageRenderContext, MessageParseState>(
                 Rules.createCodeStyleProviders(),

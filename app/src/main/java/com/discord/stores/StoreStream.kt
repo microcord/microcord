@@ -4113,7 +4113,7 @@ class StoreStream private constructor(
     }
 
     companion object {
-        private const val APP_STATE_FOCUSED = "focused"
+        private const val APP_STATE_FOCUSED = "active"
         private const val APP_STATE_BACKGROUND = "background"
         private const val GATEWAY_COLD_START = "COLD_START"
         private const val GATEWAY_NO_REASONS = "NO_REASONS"

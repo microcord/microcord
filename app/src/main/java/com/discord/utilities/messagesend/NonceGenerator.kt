@@ -10,7 +10,8 @@ class NonceGenerator(private val now: () -> Long = System::currentTimeMillis) {
 
         @Synchronized
         fun computeNonce(nowMillis: Long = System.currentTimeMillis()): Long {
-            val candidate = SnowflakeUtils.fromTimestamp(nowMillis + 1_471_228_928L)
+            // RN (createNonce.tsx) uses the current time; 126.21 added ~17 days, which RN dropped.
+            val candidate = SnowflakeUtils.fromTimestamp(nowMillis)
             return maxOf(candidate, previousNonce + 1).also { previousNonce = it }
         }
     }

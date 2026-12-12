@@ -193,13 +193,39 @@ class ModelUserSettings(
         const val THEME_MIDNIGHT = "midnight"
         const val THEME_LEGACY_MIDNIGHT = "pureEvil"
 
-        @JvmStatic fun getDefaultLocale(): String = localeString(Locale.getDefault())
+        /**
+         * The languages Discord ships, in the reference's order — grouped by script and region
+         * rather than sorted, so the Latin-script European languages stay together.
+         */
+        val SUPPORTED_LOCALES = listOf(
+            "da", "de", "en-GB", "en-US", "es-ES", "fr", "hr", "it", "lt", "hu",
+            "nl", "no", "pl", "pt-BR", "ro", "fi", "sv-SE", "vi", "tr", "cs",
+            "el", "bg", "ru", "uk", "ja", "zh-TW", "th", "zh-CN", "ko", "hi",
+        )
+
+        @JvmStatic fun getDefaultLocale(): String = closestSupportedLocale(Locale.getDefault())
+
+        /**
+         * RN's `getNormalizedLocale`: the exact tag, then the bare language, then `zh-Hant` as
+         * zh-TW, then the first code of that language in RN's order (en-US, zh-CN first), else en-US.
+         * So "tr-TR" becomes "tr", and "nb" or Java's legacy "in"/"iw" become "en-US".
+         */
+        internal fun closestSupportedLocale(locale: Locale): String {
+            val parts = locale.toLanguageTag().split('-')
+            val language = parts[0]
+            return SUPPORTED_LOCALES.firstOrNull { it == locale.toLanguageTag() }
+                ?: language.takeIf { it in SUPPORTED_LOCALES }
+                ?: "zh-TW".takeIf { language == "zh" && parts.getOrNull(1) == "Hant" }
+                ?: when (language) {
+                    "en" -> "en-US"
+                    "zh" -> "zh-CN"
+                    else -> SUPPORTED_LOCALES.firstOrNull { it.substringBefore('-') == language }
+                }
+                ?: "en-US"
+        }
 
         @JvmStatic fun getLocaleObject(locale: String): Locale = locale.split('-').let {
             if (it.size > 1) Locale(it[0], it[1]) else Locale(locale)
         }
-
-        private fun localeString(locale: Locale) = locale.language +
-            locale.country.takeIf(String::isNotEmpty)?.let { "-${it.uppercase(Locale.getDefault())}" }.orEmpty()
     }
 }

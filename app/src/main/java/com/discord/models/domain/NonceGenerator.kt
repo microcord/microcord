@@ -22,13 +22,11 @@ class NonceGenerator {
         @JvmOverloads
         @Synchronized
         fun computeNonce(clock: Clock = ClockFactory.get()): Long {
-            var nonce = SnowflakeUtils.fromTimestamp(clock.currentTimeMillis() + MILLIS_OFFSET)
+            // RN (createNonce.tsx) uses the current time; 126.21 added ~17 days, which RN dropped.
+            var nonce = SnowflakeUtils.fromTimestamp(clock.currentTimeMillis())
             if (nonce <= previousNonce) nonce = previousNonce + 1
             previousNonce = nonce
             return nonce
         }
-
-        /** Keeps generated nonces clear of real snowflakes so they can never collide. */
-        private const val MILLIS_OFFSET = 1_471_228_928L
     }
 }

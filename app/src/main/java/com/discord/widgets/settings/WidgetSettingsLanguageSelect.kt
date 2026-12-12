@@ -10,6 +10,7 @@ import androidx.fragment.app.setFragmentResultListener
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.app.AppDialog
+import com.discord.models.domain.ModelUserSettings
 import com.discord.utilities.mg_recycler.MGRecyclerAdapter
 import com.discord.utilities.mg_recycler.MGRecyclerAdapterSimple
 import com.discord.utilities.mg_recycler.MGRecyclerDataPayload
@@ -34,7 +35,7 @@ class WidgetSettingsLanguageSelect : AppDialog(R.layout.widget_settings_language
         val recycler = requireView().findViewById<RecyclerView>(R.id.settings_language_select_list)
         adapter = MGRecyclerAdapter
             .configure<Item, Adapter>(Adapter(recycler, this))
-            .also { it.setData(LOCALES.map(::Item)) }
+            .also { it.setData(ModelUserSettings.SUPPORTED_LOCALES.map(::Item)) }
     }
 
     private fun onLocaleSelected(locale: String) {
@@ -78,16 +79,6 @@ class WidgetSettingsLanguageSelect : AppDialog(R.layout.widget_settings_language
     companion object {
         private const val REQUEST_KEY_USER_LOCALE = "REQUEST_KEY_USER_LOCALE"
         private const val RESULT_KEY_LOCALE = "INTENT_EXTRA_LOCALE"
-
-        /**
-         * The languages Discord ships, in the reference's order — grouped by script and region
-         * rather than sorted, so the Latin-script European languages stay together.
-         */
-        private val LOCALES = listOf(
-            "da", "de", "en-GB", "en-US", "es-ES", "fr", "hr", "it", "lt", "hu",
-            "nl", "no", "pl", "pt-BR", "ro", "fi", "sv-SE", "vi", "tr", "cs",
-            "el", "bg", "ru", "uk", "ja", "zh-TW", "th", "zh-CN", "ko", "hi",
-        )
 
         fun registerForResult(fragment: Fragment, onLocaleSelected: (String) -> Unit) {
             fragment.setFragmentResultListener(REQUEST_KEY_USER_LOCALE) { _, bundle ->

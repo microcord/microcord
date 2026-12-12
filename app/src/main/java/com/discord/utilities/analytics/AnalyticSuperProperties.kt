@@ -54,7 +54,9 @@ object AnalyticSuperProperties {
     @Volatile
     private var appState: String = "active"
 
-    private val launchSignature = (System.currentTimeMillis() * 1_000_000L).toString()
+    /** Mobile sends the launch time in Unix nanoseconds; the wall clock only has milliseconds. */
+    private val launchSignature =
+        (System.currentTimeMillis() * 1_000_000L + (System.nanoTime() and Long.MAX_VALUE) % 1_000_000L).toString()
 
     private val vendorId: String by lazy {
         val preferences = runCatching { SharedPreferencesProvider.get() }.getOrNull()
@@ -69,7 +71,8 @@ object AnalyticSuperProperties {
 
     private const val RELEASE_CHANNEL = "canaryRelease"
     private const val DESIGN_ID = 2
-    private const val VENDOR_ID_KEY = "rn_vendor_id"
+    /** Identifies the device, not the account: kept across logout and account switches. */
+    const val VENDOR_ID_KEY = "rn_vendor_id"
 
     private val GSON = GsonBuilder().serializeNulls().create()
 }

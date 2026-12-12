@@ -444,7 +444,6 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
     ) : ModalField(component, root) {
         override fun payload() = RestAPIParams.ModalInteractionDataLayout(
             component.type,
-            component.id,
             components = if (wrapsSingleComponent) null else listOf(child.payload()),
             component = if (wrapsSingleComponent) child.payload() else null,
         )
@@ -456,7 +455,7 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         override val component: Component,
         override val root: View,
     ) : ModalField(component, root) {
-        override fun payload() = RestAPIParams.ModalInteractionDataContent(component.type, component.id)
+        override fun payload() = RestAPIParams.ModalInteractionDataContent(component.type)
     }
 
     private class TextField(
@@ -465,7 +464,6 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
     ) : ModalField(component, input.root) {
         override fun payload() = RestAPIParams.ModalInteractionDataText(
             component.type,
-            component.id,
             component.customId,
             input.editText.text?.toString().orEmpty(),
         )
@@ -498,9 +496,9 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         val button: MaterialButton = root as MaterialButton
 
         override fun payload(): RestAPIParams.ModalInteractionDataComponent = if (singleValue) {
-            RestAPIParams.ModalInteractionDataText(type, id, customId, values.firstOrNull().orEmpty())
+            RestAPIParams.ModalInteractionDataText(type, customId, values.firstOrNull().orEmpty())
         } else {
-            RestAPIParams.ModalInteractionDataValues(type, id, customId, values)
+            RestAPIParams.ModalInteractionDataValues(type, customId, values)
         }
 
         override fun validate(): Boolean {
@@ -527,7 +525,6 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
     ) : ModalField(component, root) {
         override fun payload() = RestAPIParams.ModalInteractionDataBoolean(
             component.type,
-            component.id,
             component.customId,
             checkbox.isChecked,
         )
@@ -545,7 +542,6 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
 
         override fun payload() = RestAPIParams.ModalInteractionDataValues(
             component.type,
-            component.id,
             component.customId,
             attachments.map { it.id.toString() },
         )

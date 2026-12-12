@@ -5,8 +5,11 @@ package com.discord.utilities.rx
 import android.content.Context
 import com.discord.app.AppComponent
 import com.discord.stores.utilities.LeadingEdgeThrottle
+import com.discord.utilities.captcha.CaptchaCancellationException
 import com.discord.utilities.dimmer.DimmerView
+import com.discord.utilities.error.AccountSuspendedException
 import com.discord.utilities.error.RestApiError
+import com.discord.utilities.mfa.MfaCancellationException
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.TimeUnit
@@ -107,6 +110,9 @@ private fun Throwable.isRetryableTransportFailure(): Boolean {
         }
 
         is TimeoutException -> return false
+        // IOExceptions only because OkHttp interceptors may throw nothing else: these are the user's
+        // or the server's final answer, and retrying replayed a declined captcha three more times.
+        is CaptchaCancellationException, is MfaCancellationException, is AccountSuspendedException -> return false
     }
     return this is IOException
 }

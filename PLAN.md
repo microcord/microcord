@@ -289,6 +289,7 @@ coverage and passing builds do not establish complete behavioral parity.
 | Modern features | Backport confirmed modern usernames, profile cosmetics, polls, forwarding, bot components, Apps/Activities and other explicitly requested features without replacing the native UI architecture |
 | Display names | Use the shared guild nickname/global name/username resolution; do not invent precedence separately per screen |
 | Gateway | Use zstd only, streaming Gson and CLIENT_STATE_V2; the Fastjson2 experiment and zlib fallback were removed |
+| Wire identity | Where 126.21 and RN differ on the wire, RN wins: reconnects close 4000 and reuse READY's `resume_gateway_url`, IDENTIFY sends `compress: false`, `client_app_state` active/background and `COLD_START`, nonces carry the current time (126.21's ~17-day offset dropped), the fingerprint comes from `GET /experiments`, `X-Installation-ID` is not consent-gated, the gateway sends `Origin: https://discord.com`, op 8 never mixes a query with user ids and sends an empty query only with limit 0, and the default locale follows RN's `getNormalizedLocale`. Op 9 still re-identifies immediately and 4010-4014 still reconnect, as RN does |
 | REST identity | One default Discord client-metadata transport; endpoint-specific parallel RN clients are retired |
 | Captcha | Shared bounded challenge handling; hCaptcha is supported, unsupported challenge providers fail explicitly |
 | Activity OAuth | Explicit user authorization; bearer authentication must not receive the Discord account token or cookies |

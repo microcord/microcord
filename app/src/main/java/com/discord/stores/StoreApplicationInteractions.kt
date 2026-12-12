@@ -650,7 +650,6 @@ class StoreApplicationInteractions(
             val body = RestAPIParams.ModalInteraction(
                 type = TYPE_MODAL_INTERACTION,
                 applicationId = modal.application.id,
-                messageId = sent.messageId,
                 channelId = sent.channelId,
                 guildId = sent.guildId,
                 sessionId = sessionId,

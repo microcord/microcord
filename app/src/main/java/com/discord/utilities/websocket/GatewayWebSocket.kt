@@ -30,7 +30,9 @@ class OkHttpGatewayWebSocketFactory(
     override fun connect(url: String, listener: GatewayWebSocketListener): GatewayWebSocket {
         require(url.startsWith("wss://")) { "Gateway WebSocket must use TLS" }
         lateinit var socket: WebSocket
-        socket = client.newWebSocket(Request.Builder().url(url).build(), OkHttpGatewayListener(listener))
+        // RN's native WebSocketModule sends this Origin and OkHttp's default User-Agent, as this does.
+        val request = Request.Builder().url(url).header("Origin", "https://discord.com").build()
+        socket = client.newWebSocket(request, OkHttpGatewayListener(listener))
         return object : GatewayWebSocket {
             override fun send(text: String): Boolean = socket.send(text)
             override fun close(code: Int, reason: String?): Boolean = socket.close(code, reason)

@@ -24,6 +24,7 @@ import com.discord.restapi.RestAPIInterface
 import com.discord.restapi.RestAPIParams
 import com.discord.restapi.cookie.CookieJars
 import com.discord.stores.authentication.AuthStateCache
+import com.discord.utilities.analytics.AnalyticSuperProperties
 import com.discord.utilities.cache.SharedPreferencesProvider
 import com.discord.utilities.error.AccountSuspendedException
 import com.discord.utilities.persister.Persister
@@ -321,7 +322,9 @@ class StoreAuthentication(
                 SharedPreferencesProvider.clearUserScoped()
             } else {
                 Persister.reset()
-                preferences.edit().clear().apply()
+                // `clear()` runs before the put in one commit, so only the device's vendor id survives.
+                val vendorId = preferences.getString(AnalyticSuperProperties.VENDOR_ID_KEY, null)
+                preferences.edit().clear().putString(AnalyticSuperProperties.VENDOR_ID_KEY, vendorId).apply()
             }
             CookieJars.clear()
         }
@@ -338,12 +341,10 @@ class StoreAuthentication(
     fun getFingerprint(): String? = fingerprint
 
     /**
-     * The installation token, or null when tracking consent has not been given.
-     *
-     * Gated at read rather than at store: the token is kept so it survives a consent change, but it
-     * only reaches the wire while consent stands.
+     * The installation token, or null until the server has minted one. Not consent-gated: RN's
+     * `canUseInstallationId()` always answers true, so it sends the header whenever it has a value.
      */
-    fun getInstallationForTracking(): String? = installation?.takeIf { !isConsentRequired() }
+    fun getInstallationForTracking(): String? = installation
 
     /**
      * Records the installation token the server minted.
@@ -420,8 +421,10 @@ class StoreAuthentication(
     @Synchronized
     fun isConsentRequired(): Boolean = _isConsentRequired ?: true
 
+    /** RN mints the fingerprint through `GET /experiments`; `POST /auth/fingerprint` is gone. */
     private fun getFingerprintSnapshotOrGenerate(): Observable<String> = fingerprint?.let { Observable.just(it) }
-        ?: requireApi().postAuthFingerprint(RestAPIParams.EmptyBody())
+        ?: requireApi().getExperiments()
+            .doOnNext { setInstallation(it.installation) }
             .map { it.fingerprint }
             .doOnNext { setFingerprint(it, false) }
 

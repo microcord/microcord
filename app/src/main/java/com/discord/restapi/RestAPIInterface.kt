@@ -36,7 +36,6 @@ import com.discord.api.directory.DirectoryEntryEvent
 import com.discord.api.directory.DirectoryEntryGuild
 import com.discord.api.discovery.DiscoverableGuildsResponse
 import com.discord.api.discovery.DiscoveryCategory
-import com.discord.api.fingerprint.FingerprintResponse
 import com.discord.api.forum.ForumPostFirstMessages
 import com.discord.api.friendsuggestions.BulkAddFriendsResponse
 import com.discord.api.friendsuggestions.BulkFriendSuggestions
@@ -181,9 +180,6 @@ import rx.Observable
 interface RestAPIInterface {
 
     // -- Authentication -------------------------------------------------------------------------
-
-    @POST("auth/fingerprint")
-    fun postAuthFingerprint(@Body body: RestAPIParams.EmptyBody): Observable<FingerprintResponse>
 
     @POST("auth/register")
     fun postAuthRegister(@Body body: RestAPIParams.AuthRegister): Observable<RegisterResponse>
@@ -1245,9 +1241,6 @@ interface RestAPIInterface {
     ): Observable<ForumPostFirstMessages>
 
     // -- Guilds ---------------------------------------------------------------------------------------
-
-    @POST("guilds/{guildId}/ack")
-    fun ackGuild(@Path("guildId") guildId: Long): Observable<Void>
 
     @POST("guilds/{guildId}/auto-moderation/report-raid")
     fun reportRaid(@Path("guildId") guildId: Long): Observable<Void>
@@ -2374,8 +2367,11 @@ interface RestAPIInterface {
     @POST("auth/handoff")
     fun createHandoffToken(@Body body: CreateHandoffTokenRequest): Observable<HandoffToken>
 
-    @get:GET("experiments")
-    val experiments: Observable<UnauthenticatedUserExperimentsDto>
+    /** RN's `fetchFingerprint` always asks with `with_guild_experiments=true`. */
+    @GET("experiments")
+    fun getExperiments(
+        @Query("with_guild_experiments") withGuildExperiments: Boolean = true,
+    ): Observable<UnauthenticatedUserExperimentsDto>
 
     // -- Reconstruction-only declarations ------------------------------------------------------------------------------------------------------------------------------------
     //

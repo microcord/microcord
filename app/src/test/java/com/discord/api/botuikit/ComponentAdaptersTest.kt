@@ -71,10 +71,8 @@ class ComponentAdaptersTest {
             components = listOf(
                 RestAPIParams.ModalInteractionDataLayout(
                     ComponentType.LABEL,
-                    7,
                     component = RestAPIParams.ModalInteractionDataBoolean(
                         ComponentType.CHECKBOX,
-                        8,
                         "terms",
                         true,
                     ),
@@ -82,7 +80,8 @@ class ComponentAdaptersTest {
             ),
         )
         val json = gson.toJson(submitted)
-        assertTrue(json.contains("\"component\":{\"type\":23,\"id\":8,\"custom_id\":\"terms\",\"value\":true}"))
+        // RN's modal submission carries no component ids.
+        assertTrue(json.contains("{\"type\":18,\"component\":{\"type\":23,\"custom_id\":\"terms\",\"value\":true}}"))
     }
 
     @Test

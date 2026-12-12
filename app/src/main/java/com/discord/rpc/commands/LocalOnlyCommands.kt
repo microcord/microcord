@@ -1,5 +1,6 @@
 package com.discord.rpc.commands
 
+import com.discord.restapi.mediaHttpClient
 import com.discord.utilities.rest.ClientBackend
 import android.util.Base64
 import com.discord.rpc.RpcBoolean
@@ -16,7 +17,6 @@ import com.discord.stores.StoreStream
 import com.discord.utilities.analytics.AnalyticsUtils
 import com.discord.utilities.rest.RestAPI
 import java.net.URL
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import rx.Observable
@@ -24,7 +24,7 @@ import rx.Observable
 /** Granted only to origin-less sockets, so registering these answers `INVALID_PERMISSIONS`. */
 private val localScope = RpcScopeConfig.One(RpcScopes.LOCAL)
 
-private val imageClient by lazy { OkHttpClient() }
+private val imageClient get() = mediaHttpClient
 
 val localOnlyCommands: Map<String, RpcCommand> = mapOf(
     RpcCommands.GET_IMAGE to rpcCommand(

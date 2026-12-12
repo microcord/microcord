@@ -121,6 +121,8 @@ class GatewaySocket(
     private var generation = 0
     private var sequence = 0
     private var sessionId: String? = null
+    /** READY's `resume_gateway_url`; like RN it serves every connect until a socket error or HELLO timeout. */
+    private var resumeGatewayUrl: String? = null
     private var token: String? = null
     private var heartbeatInterval = Long.MAX_VALUE
     private var heartbeatAcknowledged = true
@@ -174,6 +176,7 @@ class GatewaySocket(
             cleanup(1000, "Client closed")
             state = State.DISCONNECTED
             clearSession()
+            resumeGatewayUrl = null
             eventHandler.handleConnected(false)
             eventHandler.handleConnectionReady(false)
         }
@@ -319,7 +322,7 @@ class GatewaySocket(
         state = State.DISCOVERING
         lastFrameReceivedNanos = 0L
         BootLog.record(BootLogEvent.GATEWAY_DISCOVERY)
-        val url = try {
+        val url = resumeGatewayUrl ?: try {
             discovery.discover(ignoreSticky)
         } catch (e: Throwable) {
             logWarn("gateway discovery failed: ${e.javaClass.simpleName}: ${e.message}")
@@ -333,6 +336,7 @@ class GatewaySocket(
         helloTimeoutTask = scheduler.schedule(HELLO_TIMEOUT_MS) {
             // Fast Connect sends IDENTIFY before HELLO, so socket state cannot guard this deadline.
             if (currentGeneration == generation) {
+                resumeGatewayUrl = null
                 reconnect("Gateway HELLO timeout", immediate = false)
             }
         }
@@ -355,6 +359,7 @@ class GatewaySocket(
 
                 override fun onFailure(error: Throwable) = serialized(currentGeneration) {
                     logWarn("websocket failure: ${error.javaClass.simpleName}")
+                    resumeGatewayUrl = null
                     scheduleReconnect("Gateway socket failure: ${error.javaClass.simpleName}")
                 }
             })
@@ -430,7 +435,8 @@ class GatewaySocket(
         token = data.token
         send(
             Opcode.IDENTIFY,
-            Identify(data.token, true, GatewayCapabilities.ENABLED, identifyProperties(), data.clientState),
+            // `compress` means legacy zlib payload compression; RN sends false when the transport is zstd.
+            Identify(data.token, false, GatewayCapabilities.ENABLED, identifyProperties(), data.clientState),
             omitNulls = true,
         )
     }
@@ -491,13 +497,14 @@ class GatewaySocket(
         helloTimeoutTask = null
         heartbeatInterval = hello.heartbeatInterval.toLong()
         heartbeatAcknowledged = true
-        scheduleHeartbeat()
+        // RN fires the first heartbeat at a random point in the first interval, not after a full one.
+        scheduleHeartbeat((heartbeatInterval * jitter()).toLong())
         if (state == State.CONNECTING) resumeOrIdentify()
     }
 
-    private fun scheduleHeartbeat() {
+    private fun scheduleHeartbeat(delayMs: Long = heartbeatInterval) {
         heartbeatTask?.cancel()
-        heartbeatTask = scheduler.schedule(heartbeatInterval) {
+        heartbeatTask = scheduler.schedule(delayMs) {
             if (!heartbeatAcknowledged) {
                 scheduleReconnect("Gateway heartbeat ACK timeout")
             } else {
@@ -541,8 +548,7 @@ class GatewaySocket(
         initializationTimestamp: Long,
         sessionId: String,
         clientLaunchId: String,
-    ) {
-        if (!isSessionEstablished()) return
+    ) = scheduleSend {
         send(
             Opcode.UPDATE_TIME_SPENT_SESSION_ID,
             UpdateTimeSpentSessionId(initializationTimestamp, sessionId, clientLaunchId),
@@ -568,6 +574,7 @@ class GatewaySocket(
                     return
                 }
                 sessionId = ready.sessionId
+                resumeGatewayUrl = ready.resumeGatewayUrl?.trimEnd('/')
                 BootLog.record(BootLogEvent.GATEWAY_DATA_READY)
                 establishConnection()
             }
@@ -609,8 +616,9 @@ class GatewaySocket(
         scheduleReconnect("Gateway closed $code: $reason")
     }
 
+    /** Always 4000: 1000 ends the session server-side and the RESUME that follows would be refused. */
     private fun reconnect(reason: String, immediate: Boolean) {
-        cleanup(if (immediate) 1000 else 4000, reason)
+        cleanup(4000, reason)
         eventHandler.handleConnected(false)
         eventHandler.handleConnectionReady(false)
         eventHandler.handleDisconnect(false)

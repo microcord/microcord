@@ -222,6 +222,7 @@ class MessageQueue @JvmOverloads constructor(
         val body = RestAPIParams.Message(
             content = message.content,
             nonce = message.nonce,
+            tts = false,
             applicationId = message.application?.id,
             activity = sendActivity(request),
             stickerIds = message.stickerItems?.map { it.id } ?: message.stickers?.map { it.id },

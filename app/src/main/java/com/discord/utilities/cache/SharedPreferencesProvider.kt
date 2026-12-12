@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
 import androidx.preference.PreferenceManager
+import com.discord.utilities.analytics.AnalyticSuperProperties
 
 object SharedPreferencesProvider {
     private var sharedPreferences: SharedPreferences? = null
@@ -75,6 +76,7 @@ object SharedPreferencesProvider {
         "CACHE_KEY_SYNC_TEXT_AND_IMAGES",
         "CACHE_KEY_HIDE_VOICE_PARTICIPANTS",
         "screenshot_detection_enabled",
+        AnalyticSuperProperties.VENDOR_ID_KEY,
         // Wiping the proxy on a switch would send the next connections out directly.
         "client_proxy_type",
         "client_proxy_host",

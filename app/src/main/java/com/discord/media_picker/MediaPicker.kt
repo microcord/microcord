@@ -10,8 +10,8 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.annotation.ColorInt
 import androidx.core.content.FileProvider
+import com.discord.restapi.mediaHttpClient
 import com.yalantis.ucrop.UCrop
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
@@ -35,7 +35,7 @@ object MediaPicker {
     private const val PREFS_NAME = "picker"
     private const val KEY_PENDING_CAPTURE_URI = "picker_uri"
     private const val CROP_OUTPUT_EXTRA = "com.yalantis.ucrop.OutputUri"
-    private val cdnClient = OkHttpClient()
+    private val cdnClient get() = mediaHttpClient
 
     /**
      * Authority of the app's [FileProvider].

@@ -118,10 +118,10 @@ class WidgetServerSettingsMembers : AppFragment(R.layout.widget_server_settings_
             .debounce(MEMBER_REQUEST_DEBOUNCE_MS, TimeUnit.MILLISECONDS)
             .appSubscribe(WidgetServerSettingsMembers::class.java) { filter ->
                 // A numeric query is also a candidate user id, and asking for it by id is the only
-                // way to surface a member the client has never seen.
-                val userIds = filter.toLongOrNull()?.let { listOf(it) }
-                StoreStream.getGatewayConnection()
-                    .requestGuildMembers(guildId, filter, userIds)
+                // way to surface a member the client has never seen. Op 8 takes one or the other.
+                val gateway = StoreStream.getGatewayConnection()
+                gateway.requestGuildMembers(guildId, filter)
+                filter.toLongOrNull()?.let { gateway.requestGuildMembers(guildId, userIds = listOf(it)) }
             }
 
         WidgetServerSettingsMembersModel

@@ -125,11 +125,11 @@ class GatewaySocketTest {
         harness.scheduler.runCurrent()
 
         harness.scheduler.advanceBy(1000)
-        assertEquals(1, harness.socket.lastOp())
+        assertEquals(40, harness.socket.lastOp())
         harness.socket.serverMessage("{\"op\":11,\"d\":null}")
         harness.scheduler.runCurrent()
         harness.scheduler.advanceBy(1000)
-        assertEquals(1, harness.socket.lastOp())
+        assertEquals(40, harness.socket.lastOp())
 
         harness.scheduler.advanceBy(1000)
         assertEquals(1, harness.factory.sockets.size)
@@ -150,7 +150,7 @@ class GatewaySocketTest {
         harness.scheduler.runCurrent()
         harness.gateway.handleActiveStateChange(com.discord.gateway.io.HeartbeatQos(true, 1, listOf("foregrounded")))
         harness.scheduler.runCurrent()
-        assertEquals(1, harness.socket.lastOp())
+        assertEquals(40, harness.socket.lastOp())
         harness.scheduler.advanceBy(4_999)
         assertEquals(1, harness.factory.sockets.size)
         harness.scheduler.advanceBy(1)
@@ -186,6 +186,8 @@ class GatewaySocketTest {
     fun resumableTransportCloseRetainsTheSession() {
         val harness = Harness()
         harness.connectReady(sequence = 42, sessionId = "fixture-session")
+        harness.scheduler.advanceBy(1)
+        harness.socket.serverMessage("{\"op\":11,\"d\":null}")
 
         harness.socket.serverClosed(1006, "transport lost")
         harness.scheduler.runCurrent()
@@ -236,9 +238,36 @@ class GatewaySocketTest {
     }
 
     @Test
+    fun reconnectClosesWith4000AndResumesOnTheResumeGatewayUrl() {
+        val harness = Harness()
+        harness.connect()
+        harness.socket.serverMessage(hello())
+        harness.socket.serverMessage(
+            "{\"op\":0,\"s\":3,\"t\":\"READY\",\"d\":{\"session_id\":\"fixture-session\"," +
+                "\"resume_gateway_url\":\"wss://resume.example/\"}}",
+        )
+        harness.scheduler.advanceBy(1)
+        harness.socket.serverMessage("{\"op\":11,\"d\":null}")
+        harness.scheduler.runCurrent()
+        val first = harness.socket
+
+        harness.socket.serverMessage("{\"op\":7,\"d\":null}")
+        harness.scheduler.runCurrent()
+
+        assertEquals(4000, first.closeCode)
+        assertTrue(harness.factory.urls.last().startsWith("wss://resume.example/?"))
+        harness.socket.open()
+        harness.socket.serverMessage(hello())
+        harness.scheduler.runCurrent()
+        assertEquals(6, harness.socket.lastOp())
+    }
+
+    @Test
     fun resumableDeveloperDisconnectSendsResumeWithoutAReason() {
         val harness = Harness()
         harness.connectReady(sequence = 12, sessionId = "fixture-session")
+        harness.scheduler.advanceBy(1)
+        harness.socket.serverMessage("{\"op\":11,\"d\":null}")
 
         harness.gateway.disconnectForResumeTesting()
         harness.scheduler.runCurrent()
@@ -394,9 +423,11 @@ class GatewaySocketTest {
 
     private class FakeSocketFactory : GatewayWebSocketFactory {
         val sockets = mutableListOf<FakeSocket>()
+        val urls = mutableListOf<String>()
 
         override fun connect(url: String, listener: GatewayWebSocketListener): GatewayWebSocket {
             assertTrue(url.startsWith("wss://"))
+            urls += url
             return FakeSocket(listener).also(sockets::add)
         }
     }
@@ -406,9 +437,10 @@ class GatewaySocketTest {
     ) : GatewayWebSocket {
         val sent = mutableListOf<String>()
         var closed = false
+        var closeCode: Int? = null
 
         override fun send(text: String): Boolean = sent.add(text)
-        override fun close(code: Int, reason: String?): Boolean { closed = true; return true }
+        override fun close(code: Int, reason: String?): Boolean { closed = true; closeCode = code; return true }
         fun open() = listener.onOpen()
         fun fail() = listener.onFailure(IllegalStateException("fixture failure"))
         fun serverClosed(code: Int, reason: String) = listener.onClosed(code, reason)

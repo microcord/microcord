@@ -399,8 +399,13 @@ class StoreGatewayConnection(
         userIds: List<Long>? = null,
         limit: Int? = DEFAULT_MEMBER_REQUEST_LIMIT,
         nonce: String? = null,
-    ): Boolean = requestIfSessionEstablished {
-        it.requestGuildMembers(listOf(guildId), query, userIds, limit, nonce)
+    ): Boolean {
+        // Op 8 takes a query or user ids, never both, as RN's `handleGuildMembersRequest` sends them.
+        // An empty query lists every member and is only valid with limit 0, the one form RN sends.
+        val ids = userIds?.takeIf { it.isNotEmpty() }
+        val search = query?.takeIf { ids == null && (it.isNotEmpty() || limit == 0) }
+        if (ids == null && search == null) return false
+        return requestIfSessionEstablished { it.requestGuildMembers(listOf(guildId), search, ids, limit, nonce) }
     }
 
     fun updateGuildSubscriptions(guildId: Long, guildSubscriptions: GuildSubscriptions): Boolean =

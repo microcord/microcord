@@ -674,6 +674,8 @@ object RestAPIParams {
         val attachments: List<Attachment>? = null,
         val flags: Long? = null,
         val poll: Poll? = null,
+        /** RN sends `tts: false` on every new message; null leaves it off edits, as RN does. */
+        val tts: Boolean? = null,
         // ponytail: remove with StoreStream's legacy upload call site; 126.21 never sends this field.
         @Transient
         val enforceNonce: Boolean? = null,
@@ -761,11 +763,10 @@ object RestAPIParams {
 
     data class PollVote(@SerializedName("answer_ids") val answerIds: List<Int>)
 
-    /** `POST interactions` body for a modal submission. */
+    /** `POST interactions` body for a modal submission; like RN's, it carries no `message_id`. */
     data class ModalInteraction(
         val type: Long,
         val applicationId: Long,
-        val messageId: Long?,
         val channelId: Long,
         val guildId: Long?,
         val sessionId: String?,
@@ -782,42 +783,37 @@ object RestAPIParams {
 
     data class ModalAttachment(val id: Long, val filename: String)
 
+    /** RN's modal submission names each component by type and `custom_id`; it never sends `id`. */
     sealed interface ModalInteractionDataComponent {
         val type: ComponentType
-        val id: Int?
     }
 
     data class ModalInteractionDataLayout(
         override val type: ComponentType,
-        override val id: Int?,
         val components: List<ModalInteractionDataComponent>? = null,
         val component: ModalInteractionDataComponent? = null,
     ) : ModalInteractionDataComponent
 
     data class ModalInteractionDataText(
         override val type: ComponentType,
-        override val id: Int?,
         val customId: String,
         val value: String,
     ) : ModalInteractionDataComponent
 
     data class ModalInteractionDataBoolean(
         override val type: ComponentType,
-        override val id: Int?,
         val customId: String,
         val value: Boolean,
     ) : ModalInteractionDataComponent
 
     data class ModalInteractionDataValues(
         override val type: ComponentType,
-        override val id: Int?,
         val customId: String,
         val values: List<String>,
     ) : ModalInteractionDataComponent
 
     data class ModalInteractionDataContent(
         override val type: ComponentType,
-        override val id: Int?,
     ) : ModalInteractionDataComponent
 
     class Nick(val nick: String?)

@@ -2,6 +2,7 @@ package com.discord.widgets.guilds.profile
 
 import androidx.annotation.StringRes
 import com.discord.R
+import com.discord.api.channel.isThreadOnlyChannel
 import com.discord.api.guild.GuildFeature
 import com.discord.api.guild.GuildIncidentsData
 import com.discord.api.guild.preview.GuildPreview
@@ -153,11 +154,13 @@ class WidgetGuildProfileSheetViewModel(
         api.leaveGuild(guildId).restSubscribeOn().ui(this)
             .appSubscribe(WidgetGuildProfileSheetViewModel::class.java) { onSuccess() }
 
-    fun onClickMarkAsRead(guildId: Long) =
-        api.ackGuild(guildId).restSubscribeOn().ui(this)
-            .appSubscribe(WidgetGuildProfileSheetViewModel::class.java) {
-                eventSubject.onNext(Event.DismissAndShowToast(R.string.marked_as_read))
-            }
+    /** RN marks a guild read through the bulk read-state ack, like the guild context menu here. */
+    fun onClickMarkAsRead(guildId: Long) {
+        StoreStream.getMessageAck().bulkAck(listOf(guildId)) {
+            StoreStream.getChannels().getChannel(it)?.isThreadOnlyChannel() == true
+        }
+        eventSubject.onNext(Event.DismissAndShowToast(R.string.marked_as_read))
+    }
 
     fun onClickResetNickname(guildId: Long, onSuccess: () -> Unit) =
         onClickSaveNickname(guildId, "", onSuccess)

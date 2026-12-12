@@ -96,7 +96,6 @@ class AppIntegrationAddSheet : AppBottomSheet() {
             }
         }
         if (mode == MODE_ROLES_AND_MEMBERS) {
-            StoreStream.getGatewayConnection().requestGuildMembers(guildId)
             // As on desktop, unloaded members are found by asking the Gateway for the search text.
             searches.debounce(SEARCH_DEBOUNCE_MS, TimeUnit.MILLISECONDS)
                 .map { it.removePrefix("@") }

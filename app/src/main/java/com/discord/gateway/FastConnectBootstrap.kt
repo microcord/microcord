@@ -38,9 +38,9 @@ object FastConnectBootstrap {
         initialIdentify = IdentifyData(token, clientState)
         initialProperties = AnalyticSuperProperties.superProperties +
             mapOf(
-                "client_app_state" to "focused",
+                "client_app_state" to "active",
                 "is_fast_connect" to true,
-                "gateway_connect_reasons" to "cold_start",
+                "gateway_connect_reasons" to "COLD_START",
             ) + if (installation != null) mapOf("installation_id" to installation) else emptyMap()
         fastConnectActive = true
         socket = GatewaySocket(

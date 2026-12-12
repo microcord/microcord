@@ -35,6 +35,8 @@ class ModelPayload() {
         internal set
     var sessionId: String? = null
         internal set
+    var resumeGatewayUrl: String? = null
+        internal set
     var relationships: List<ModelUserRelationship>? = null
         internal set
     var readState: VersionedReadStates? = null
@@ -101,6 +103,7 @@ class ModelPayload() {
         userGuildSettings = other.userGuildSettings
         notificationSettings = other.notificationSettings
         sessionId = other.sessionId
+        resumeGatewayUrl = other.resumeGatewayUrl
         relationships = other.relationships
         readState = other.readState
         privateChannels = other.privateChannels
@@ -150,7 +153,7 @@ class ModelPayload() {
     override fun toString() = "ModelPayload(" +
         "v=$v, me=$me, userSettings=$userSettings, userGuildSettings=$userGuildSettings, " +
         "notificationSettings=$notificationSettings, " +
-        "sessionId=$sessionId, relationships=$relationships, readState=$readState, " +
+        "sessionId=$sessionId, resumeGatewayUrl=$resumeGatewayUrl, relationships=$relationships, readState=$readState, " +
         "privateChannels=$privateChannels, guilds=$guilds, readyGuilds=${readyGuilds?.size}, guildJoinRequests=$guildJoinRequests, " +
         "presences=$presences, analyticsToken=<redacted>, authToken=<redacted>, " +
         "authSessionIdHash=<redacted>, " +
@@ -160,7 +163,7 @@ class ModelPayload() {
         "trace=$trace, userSurvey=$userSurvey, friendSuggestionCount=$friendSuggestionCount, apiCodeVersion=$apiCodeVersion)"
 
     private fun fields() = listOf(
-        v, me, userSettings, userGuildSettings, notificationSettings, sessionId, relationships,
+        v, me, userSettings, userGuildSettings, notificationSettings, sessionId, resumeGatewayUrl, relationships,
         readState, privateChannels,
         guilds, readyGuilds, guildJoinRequests, presences, analyticsToken, authToken, authSessionIdHash,
         requiredAction, experiments,
@@ -274,6 +277,7 @@ private class ModelPayloadAdapter(private val gson: Gson) : TypeAdapter<ModelPay
                     "notification_settings" ->
                         payload.notificationSettings = gson.fromJson(reader, AccountNotificationSettings::class.java)
                     "session_id" -> payload.sessionId = reader.nextString()
+                    "resume_gateway_url" -> payload.resumeGatewayUrl = reader.nextString()
                     "relationships" -> payload.relationships = gson.fromJson(reader, type<List<ModelUserRelationship>>())
                     "read_state" -> payload.readState = versionedReadStates(reader)
                     "private_channels" -> payload.privateChannels = gson.fromJson(reader, type<List<Channel>>())

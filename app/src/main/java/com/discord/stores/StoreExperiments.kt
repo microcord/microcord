@@ -273,7 +273,7 @@ class StoreExperiments(
             setInitialized()
             return
         }
-        api.experiments
+        api.getExperiments()
             .restSubscribeOn()
             .timeout(UNAUTHENTICATED_FETCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .appSubscribe(
