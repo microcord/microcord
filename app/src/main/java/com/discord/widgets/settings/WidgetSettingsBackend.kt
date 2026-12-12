@@ -69,16 +69,27 @@ class WidgetSettingsBackend : AppFragment(R.layout.widget_settings_backend) {
         }
 
         binding.settingsBackendSave.setOnClickListener {
+            endpoints.forEach { it.error = null }
             val backend = if (custom) {
                 val (api, gateway, cdn, media, web) = endpoints.map { it.editText?.text?.toString()?.trim().orEmpty() }
-                ClientBackend.Backend(
+                val candidate = ClientBackend.Backend(
                     api = api.trimEnd('/') + "/",
                     cdn = cdn.trimEnd('/'),
                     media = media.ifEmpty { cdn }.trimEnd('/'),
                     gateway = gateway.trimEnd('/'),
-                    web = web.trimEnd('/'),
-                ).takeIf { it.isValid() }
-                    ?: return@setOnClickListener run { binding.settingsBackendApi.error = getString(R.string.backend_invalid) }
+                    // Optional: links fall back to the API's origin.
+                    web = web.ifEmpty { runCatching { ClientBackend.normalizeOrigin(api) }.getOrDefault("") }.trimEnd('/'),
+                )
+                if (!candidate.isValid()) {
+                    listOf(candidate.api, candidate.gateway, candidate.cdn, candidate.media, candidate.web)
+                        .zip(listOf("https", "wss", "https", "https", "https"))
+                        .zip(endpoints)
+                        .forEach { (check, field) ->
+                            if (!ClientBackend.isSecure(check.first, check.second)) field.error = getString(R.string.backend_invalid)
+                        }
+                    return@setOnClickListener
+                }
+                candidate
             } else {
                 null
             }

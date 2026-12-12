@@ -164,7 +164,7 @@ object ClientBackend {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
     }
 
-    private fun isSecure(url: String, scheme: String): Boolean = runCatching {
+    internal fun isSecure(url: String, scheme: String): Boolean = runCatching {
         val uri = URI(url)
         uri.scheme.equals(scheme, ignoreCase = true) && !uri.host.isNullOrEmpty() && uri.userInfo == null
     }.getOrDefault(false)
