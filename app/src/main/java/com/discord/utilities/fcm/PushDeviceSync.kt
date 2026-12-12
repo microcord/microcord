@@ -6,6 +6,7 @@ import com.discord.restapi.RestAPIInterface
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreMultiAccount
 import com.discord.stores.authentication.AccountTokens
+import com.discord.utilities.rest.ClientBackend
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.restSubscribeOn
 import retrofit2.HttpException
@@ -34,7 +35,11 @@ internal object PushDeviceSync {
         persisted: (Boolean) -> Unit,
     ) {
         val api = RestAPI.apiOrNull ?: return persisted(false)
-        val ordered = accounts.sortedByDescending { it.id == currentUserId }
+        // Only accounts on the active backend: another backend's token is a stranger to this API, so
+        // asking it would 401 and mark a perfectly good account as needing to sign in again.
+        val ordered = accounts
+            .filter { it.backend == ClientBackend.accountTag }
+            .sortedByDescending { it.id == currentUserId }
         if (ordered.size < 2 || ordered.firstOrNull()?.id != currentUserId) {
             return registerDevice(pushToken, persisted)
         }

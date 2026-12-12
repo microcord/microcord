@@ -22,6 +22,7 @@ import com.discord.stores.StoreMultiAccount
 import com.discord.stores.StoreMultiAccountSwitch
 import com.discord.stores.StoreStream
 import com.discord.utilities.icon.IconUtils
+import com.discord.utilities.rest.ClientBackend
 import com.discord.utilities.images.MGImages
 import com.discord.utilities.rx.ui
 import com.discord.widgets.notice.WidgetNoticeDialog
@@ -241,7 +242,14 @@ class WidgetSwitchAccounts : AppBottomSheet() {
             ) {
                 MGImages.setImage(
                     avatar,
-                    IconUtils.getForUser(account.id, account.avatar, account.discriminator, size = 128),
+                    // From the account's own backend: the active one has never heard of its avatar.
+                    IconUtils.getForUser(
+                        account.id,
+                        account.avatar,
+                        account.discriminator,
+                        size = 128,
+                        cdn = (account.backend ?: ClientBackend.DISCORD).cdn,
+                    ),
                 )
                 name.text = account.globalName?.takeIf(String::isNotBlank) ?: account.username
                 hint.text = when {

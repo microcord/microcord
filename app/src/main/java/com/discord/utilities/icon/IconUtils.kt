@@ -204,6 +204,7 @@ object IconUtils  {
      * Avatar URL for a raw user tuple.
      *
      * A [userId] of `-1` is the "synthetic user" marker: [userAvatar] is already a full URL.
+     * [cdn] is for a user of another backend, such as a saved account on the switcher.
      */
     @JvmStatic
     fun getForUser(
@@ -213,11 +214,12 @@ object IconUtils  {
         allowAnimation: Boolean = false,
         size: Int? = AVATAR_SIZE_DP,
         isWebhook: Boolean = false,
+        cdn: String = CDN_HOST,
     ): String? {
         if (userId == -1L) return userAvatar
         if (userId != null && userAvatar != null) {
             val extension = getImageExtension(userAvatar, allowAnimation)
-            return "$CDN_HOST/avatars/$userId/$userAvatar.$extension" +
+            return "$cdn/avatars/$userId/$userAvatar.$extension" +
                 assetQuery(size, userAvatar, allowAnimation, extension)
         }
         return getDefaultAvatar(getDefaultAvatarIndex(userId, discriminator, isWebhook))
