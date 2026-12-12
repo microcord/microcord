@@ -13,5 +13,4 @@ class WidgetIncomingShareTest {
         assertTrue(WidgetIncomingShare.canSend(true, "", 1))
         assertTrue(WidgetIncomingShare.canSend(true, "", 0, forwarding = true))
     }
-
 }

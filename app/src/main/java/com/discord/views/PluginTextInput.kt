@@ -2,9 +2,7 @@ package com.discord.views
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.view.KeyEvent
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -13,24 +11,16 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.text.InputFilter
 import android.text.Selection
-import android.text.Spanned
-import android.text.style.ImageSpan
 import androidx.fragment.app.FragmentActivity
 import com.discord.R
 import com.discord.databinding.ViewPluginTextInputBinding
 import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.lifecycle.ActivityProvider
+import com.discord.utilities.textprocessing.InputEmojiSpans
 import com.discord.models.domain.emoji.Emoji
 import com.discord.models.domain.emoji.ModelEmojiCustom
 import com.discord.widgets.chat.input.emoji.EmojiPickerListener
 import com.discord.widgets.chat.input.expression.WidgetEmojiPickerChatSheet
-import com.facebook.common.executors.CallerThreadExecutor
-import com.facebook.common.references.CloseableReference
-import com.facebook.datasource.DataSource
-import com.facebook.drawee.backends.pipeline.Fresco
-import com.facebook.imagepipeline.datasource.BaseBitmapDataSubscriber
-import com.facebook.imagepipeline.image.CloseableImage
-import com.facebook.imagepipeline.request.ImageRequest
 
 /** A stable Discord FlexInput wrapper that external plugin XML can safely inflate. */
 class PluginTextInput @JvmOverloads constructor(
@@ -119,32 +109,9 @@ class PluginTextInput @JvmOverloads constructor(
         editable.replace(start, end, replacement)
         Selection.setSelection(editable, start + replacement.length)
         if (emoji is ModelEmojiCustom) {
-            renderCustomEmoji(input, start, start + replacement.length, replacement, emoji)
+            InputEmojiSpans.render(input, start, start + replacement.length, emoji)
         }
         focusEditor()
-    }
-
-    private fun renderCustomEmoji(
-        input: com.lytefast.flexinput.widget.FlexEditText,
-        start: Int,
-        end: Int,
-        replacement: String,
-        emoji: ModelEmojiCustom,
-    ) {
-        Fresco.getImagePipeline()
-            .fetchDecodedImage(ImageRequest.fromUri(emoji.getImageUri(emoji.isAnimated, dp(24), input.context)), this)
-            .subscribe(object : BaseBitmapDataSubscriber() {
-                override fun onNewResultImpl(bitmap: Bitmap?) {
-                    val editable = input.text ?: return
-                    if (bitmap == null || editable.length < end || editable.substring(start, end) != replacement) return
-                    val size = input.lineHeight
-                    val drawable = BitmapDrawable(input.resources, bitmap).apply { setBounds(0, 0, size, size) }
-                    editable.setSpan(ImageSpan(drawable, ImageSpan.ALIGN_BOTTOM), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    input.invalidate()
-                }
-
-                override fun onFailureImpl(dataSource: DataSource<CloseableReference<CloseableImage>>) = Unit
-            }, CallerThreadExecutor.getInstance())
     }
 
     private fun focusEditor() {

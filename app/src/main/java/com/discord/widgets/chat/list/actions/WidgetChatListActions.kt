@@ -12,7 +12,6 @@ import androidx.core.view.doOnAttach
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.commit
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.utilities.developer.DeveloperSettings
@@ -537,12 +536,8 @@ class WidgetChatListActions : AppBottomSheet() {
     }
 
     private fun forward(message: Message) {
-        val target = parentFragment ?: return
+        WidgetIncomingShare.launchForward(requireContext(), message)
         dismiss()
-        target.parentFragmentManager.commit {
-            replace(target.id, WidgetIncomingShare.newForwardInstance(message))
-            addToBackStack("forward_message")
-        }
     }
 
     private fun canPublish(model: Model): Boolean =

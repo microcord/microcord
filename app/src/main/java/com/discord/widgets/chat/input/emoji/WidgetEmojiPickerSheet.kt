@@ -21,6 +21,9 @@ import com.discord.utilities.user.UserUtils.isPremiumTier2
 class WidgetEmojiPickerSheet : AppBottomSheet() {
 
     private var listener: ((MessageReactionEmoji) -> Unit)? = null
+
+    /** Set by [showForText]: receives the picked emoji itself, for inserting into message text. */
+    private var textListener: ((Emoji) -> Unit)? = null
     /** Whether the picker offers the super reaction toggle; see [showForReaction]. */
     private var superReactions = false
     private var burst = false
@@ -37,7 +40,7 @@ class WidgetEmojiPickerSheet : AppBottomSheet() {
             forReaction = forReaction,
         ).apply {
             onPicked = { emoji ->
-                listener?.invoke(emoji.toReactionEmoji())
+                textListener?.invoke(emoji) ?: listener?.invoke(emoji.toReactionEmoji())
                 dismiss()
             }
             if (superReactions) onSuperReactionToggled = { burst = it }
@@ -64,6 +67,15 @@ class WidgetEmojiPickerSheet : AppBottomSheet() {
             WidgetEmojiPickerSheet().apply {
                 this.listener = listener
                 this.forReaction = forReaction
+            }
+                .show(manager, WidgetEmojiPickerSheet::class.java.simpleName)
+        }
+
+        /** The picker for typing an emoji into a message; [listener] gets the emoji itself. */
+        fun showForText(manager: FragmentManager, listener: (Emoji) -> Unit) {
+            WidgetEmojiPickerSheet().apply {
+                textListener = listener
+                forReaction = false
             }
                 .show(manager, WidgetEmojiPickerSheet::class.java.simpleName)
         }

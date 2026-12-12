@@ -104,7 +104,8 @@ class WidgetGlobalSearchViewModel : AppViewModel<WidgetGlobalSearchModel>() {
             }
             ChannelContext(visible, guilds, channelIdsByGuild, mentionCounts, unreadChannelIds)
         }
-        .leadingEdgeThrottle(CONTEXT_THROTTLE_SECONDS, TimeUnit.SECONDS)
+        // Not throttled: nothing here churns like presence does, and a throttle held guild
+        // channels back for seconds after the permission store filled in at startup.
 
     private fun userContext(): Observable<UsersContext> = Observable
         .combineLatest(
@@ -112,7 +113,7 @@ class WidgetGlobalSearchViewModel : AppViewModel<WidgetGlobalSearchModel>() {
             StoreStream.getPresences().observeAllPresences(),
             StoreStream.getUserRelationships().observe(),
         ) { users, presences, relationships -> UsersContext(users, presences, relationships) }
-        .leadingEdgeThrottle(CONTEXT_THROTTLE_SECONDS, TimeUnit.SECONDS)
+        .throttleOnceLoaded { it.users.isNotEmpty() }
 
     private fun guildsRail(): Observable<WidgetGlobalSearchGuildsModel> = Observable
         .combineLatest(
@@ -134,7 +135,20 @@ class WidgetGlobalSearchViewModel : AppViewModel<WidgetGlobalSearchModel>() {
                 channelIdsByGuild = channelIds,
             )
         }
-        .leadingEdgeThrottle(CONTEXT_THROTTLE_SECONDS, TimeUnit.SECONDS)
+        .throttleOnceLoaded { it.items.isNotEmpty() }
+
+    /**
+     * Presence churn would rebuild the list constantly, so updates are throttled — but only once
+     * the stores have loaded. Throttling the empty cold-start state held the first real list back
+     * for the whole window (measured ~3.6 s when sharing into a cold app).
+     */
+    private fun <T> Observable<T>.throttleOnceLoaded(isLoaded: (T) -> Boolean): Observable<T> =
+        publish { shared ->
+            Observable.merge(
+                shared.takeWhile { !isLoaded(it) },
+                shared.skipWhile { !isLoaded(it) }.leadingEdgeThrottle(CONTEXT_THROTTLE_SECONDS, TimeUnit.SECONDS),
+            )
+        }
 
     // endregion
 

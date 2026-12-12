@@ -3,7 +3,6 @@ package com.discord.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
-import androidx.fragment.app.commit
 import com.discord.utilities.ShareUtils
 import com.discord.utilities.intent.AppIntentContract
 import com.discord.utilities.intent.AppIntentParser
@@ -13,11 +12,10 @@ class AppActionActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         when (AppIntentParser.parse(intent)) {
-            is AppIntentContract.Share -> ShareUtils.getSharedContent(intent)?.let { content ->
-                if (savedInstanceState == null) supportFragmentManager.commit {
-                    replace(android.R.id.content, WidgetIncomingShare.newInstance(content))
-                }
-            } ?: finish()
+            is AppIntentContract.Share -> {
+                if (savedInstanceState == null) ShareUtils.getSharedContent(intent)?.let { WidgetIncomingShare.launch(this, it) }
+                finish()
+            }
             is AppIntentContract.SdkAction -> startActivity(
                 Intent(intent)
                     .setClass(this, AppActivity.Main::class.java)

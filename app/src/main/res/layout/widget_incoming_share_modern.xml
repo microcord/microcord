@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The modern share/forward screen: same ids as widget_incoming_share, so one binding serves both. -->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/UiKit.ViewGroup.Page">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+        <com.google.android.material.appbar.AppBarLayout style="@style/AppTheme.AppBarLayout.Flat">
+            <androidx.appcompat.widget.Toolbar android:id="@+id/action_bar_toolbar" app:navigationIcon="?attr/ic_action_bar_close" style="@style/AppTheme.Toolbar.Transparent">
+                <TextView android:id="@+id/external_share_title" android:textSize="18sp" android:textColor="?attr/colorHeaderPrimary" android:layout_gravity="center" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/share_to" android:textAppearance="@style/UiKit.TextAppearance.Semibold" style="@style/UiKit.TextView.SingleLine"/>
+            </androidx.appcompat.widget.Toolbar>
+        </com.google.android.material.appbar.AppBarLayout>
+        <com.discord.app.AppViewFlipper android:id="@+id/search_flipper" android:paddingStart="16dp" android:paddingTop="4dp" android:paddingEnd="16dp" android:paddingBottom="8dp" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/external_share_search" android:layout_width="match_parent" android:layout_margin="0dp" android:background="@drawable/members_search_bg" app:boxBackgroundMode="none" app:endIconMode="clear_text" style="@style/UiKit.TextInputLayout.Search">
+                <com.google.android.material.textfield.TextInputEditText android:hint="@string/search" android:background="@null" style="@style/UiKit.TextInputLayout.EditText.SingleLine.Search"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/members_search_bg" android:paddingStart="4dp" style="@style/UiKit.ViewGroup.LinearLayout.Horizontal">
+                <com.discord.widgets.user.search.ViewGlobalSearchItem android:id="@+id/widget_channel_search_item" android:paddingTop="6dp" android:paddingBottom="6dp" android:clipChildren="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+                <ImageView android:id="@+id/widget_channel_search_item_remove" android:padding="8dp" android:src="?attr/ic_close_24dp" android:contentDescription="@string/remove" android:layout_marginEnd="4dp" style="@style/UiKit.ImageView.Clickable"/>
+            </LinearLayout>
+        </com.discord.app.AppViewFlipper>
+        <androidx.core.widget.NestedScrollView android:id="@+id/scroll_view" android:fillViewport="true" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <com.discord.app.AppViewFlipper android:id="@+id/incoming_share_results_flipper" android:inAnimation="@anim/anim_fade_in" android:outAnimation="@anim/anim_fade_out" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <FrameLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="16dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/external_share_search_results" android:background="@drawable/incoming_share_destinations_bg" android:clipToOutline="true" android:nestedScrollingEnabled="false" app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                </FrameLayout>
+                <LinearLayout android:gravity="center_horizontal" android:orientation="vertical" android:paddingTop="48dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <ImageView android:id="@+id/incoming_share_no_results_img" android:layout_width="96dp" android:layout_height="96dp" android:src="?attr/img_empty_search" android:importantForAccessibility="no" style="@style/UiKit.ImageView"/>
+                    <TextView android:layout_marginTop="16dp" android:text="@string/search_no_results" android:layout_width="wrap_content" android:layout_height="wrap_content" app:drawableTopCompat="@null" style="@style/UiKit.TextView.NoResults"/>
+                </LinearLayout>
+            </com.discord.app.AppViewFlipper>
+        </androidx.core.widget.NestedScrollView>
+        <View android:background="?attr/colorBackgroundModifierAccent" android:layout_width="match_parent" android:layout_height="1dp"/>
+        <LinearLayout android:orientation="vertical" android:paddingTop="12dp" android:paddingBottom="12dp" android:animateLayoutChanges="true" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <androidx.cardview.widget.CardView android:id="@+id/external_share_list_wrap" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" app:cardBackgroundColor="@android:color/transparent" app:cardCornerRadius="0dp" app:cardElevation="0dp">
+                <androidx.recyclerview.widget.RecyclerView android:orientation="horizontal" android:id="@+id/external_share_list" android:paddingTop="8dp" android:paddingBottom="8dp" android:clipToPadding="false" app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" style="@style/UiKit.ViewGroup.RecyclerView"/>
+            </androidx.cardview.widget.CardView>
+            <com.discord.widgets.chat.list.ViewEmbedGameInvite android:id="@+id/external_share_activity_action_preview" android:visibility="gone" android:layout_marginStart="12dp" android:layout_marginEnd="12dp" style="@style/UiKit.ViewGroup.LinearLayout"/>
+            <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/external_share_comment" android:layout_width="0dp" android:layout_weight="1" android:layout_margin="0dp" android:background="@drawable/members_search_bg" app:boxBackgroundMode="none" app:hintEnabled="false" app:endIconMode="custom" app:endIconDrawable="@drawable/ic_emoji_24dp" app:endIconTint="?attr/colorInteractiveNormal" app:endIconContentDescription="@string/emoji" style="@style/UiKit.TextInputLayout">
+                    <com.google.android.material.textfield.TextInputEditText android:background="@null" android:maxLines="5" android:minHeight="48dp" android:paddingStart="16dp" android:paddingTop="12dp" android:paddingEnd="16dp" android:paddingBottom="12dp" style="@style/UiKit.TextInputLayout.EditText.MultiLine"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.button.MaterialButton android:id="@+id/external_share_send" android:layout_height="48dp" android:layout_marginStart="12dp" android:text="@string/send" android:insetTop="0dp" android:insetBottom="0dp" app:cornerRadius="8dp" style="@style/UiKit.Material.Button.Fit"/>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <com.discord.utilities.dimmer.DimmerView android:id="@+id/dimmer_view" style="@style/UiKit.DimmerView"/>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
