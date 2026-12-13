@@ -103,6 +103,11 @@ class WidgetSettingsAccountUsernameEdit : AppFragment(R.layout.widget_settings_a
      * field's "must not be 0000" rule would refuse every save.
      */
     private fun configureDiscriminatorField(hasUniqueUsername: Boolean) {
+        // A legacy `name#0000` username may contain spaces; a unique one cannot.
+        binding.editAccountUsernameWrap.editText?.let { field ->
+            val others = field.filters.filterNot { it === AuthUtils.usernameInputFilter }
+            field.filters = (if (hasUniqueUsername) others + AuthUtils.usernameInputFilter else others).toTypedArray()
+        }
         binding.editAccountTagLayoutContainer.visibility =
             if (hasUniqueUsername) View.GONE else View.VISIBLE
         (binding.editAccountUsernameWrap.layoutParams as? RelativeLayout.LayoutParams)?.apply {

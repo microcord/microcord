@@ -1,5 +1,6 @@
 package com.discord.utilities.auth
 
+import android.text.InputFilter
 import android.util.Patterns
 import androidx.annotation.StringRes
 import com.discord.R
@@ -12,6 +13,15 @@ import com.discord.utilities.view.validators.ValidationManager
 import com.google.android.material.textfield.TextInputLayout
 
 object AuthUtils {
+    /**
+     * Drops whitespace as it is typed or pasted into a unique username, which cannot contain any,
+     * so the field shows exactly what will be sent.
+     */
+    val usernameInputFilter = InputFilter { source, start, end, _, _, _ ->
+        val typed = source.subSequence(start, end)
+        if (typed.none(Char::isWhitespace)) null else typed.filterNot(Char::isWhitespace)
+    }
+
     fun createDiscriminatorInputValidator(
         @StringRes invalidFormatResId: Int,
         @StringRes invalidValueResId: Int,

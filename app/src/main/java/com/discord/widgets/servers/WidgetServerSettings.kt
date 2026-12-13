@@ -2,6 +2,7 @@ package com.discord.widgets.servers
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -10,12 +11,22 @@ import androidx.core.view.descendants
 import androidx.core.view.isVisible
 import com.discord.R
 import com.discord.app.AppFragment
+import com.discord.app.AppToast
 import com.discord.app.appViewModels
 import com.discord.databinding.WidgetServerSettingsBinding
+import com.discord.databinding.WidgetServerSettingsModernBinding
+import com.discord.dialogs.ImageUploadDialog
+import com.discord.media_picker.MediaPicker
+import com.discord.nullserializable.NullSerializable
+import com.discord.restapi.RestAPIParams
 import com.discord.models.guild.Guild
 import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.icon.IconUtils
+import com.discord.utilities.images.MGImages
 import com.discord.utilities.permissions.ManageGuildContext
+import com.discord.utilities.rest.RestAPI
+import com.discord.utilities.rx.appSubscribe
+import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.ui
 import com.discord.widgets.servers.auditlog.WidgetServerSettingsAuditLog
 import com.discord.widgets.servers.automod.WidgetServerSettingsAutoMod
@@ -62,6 +73,9 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
     private var _binding: WidgetServerSettingsBinding? = null
     private val binding get() = requireNotNull(_binding)
 
+    /** The guild whose icon is being changed from the header. */
+    private var iconGuildId = 0L
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(
             if (modern) R.layout.widget_server_settings_modern else R.layout.widget_server_settings,
@@ -79,6 +93,39 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()
+    }
+
+    override fun onImageChosen(uri: Uri, mimeType: String) {
+        super.onImageChosen(uri, mimeType)
+        ImageUploadDialog.show(
+            parentFragmentManager,
+            uri,
+            object : MediaPicker.Provider {
+                override fun requireContext() = this@WidgetServerSettings.requireContext()
+                override fun getImageFile() = imageFile
+                @Suppress("DEPRECATION")
+                override fun startActivityForResult(intent: Intent, requestCode: Int) =
+                    this@WidgetServerSettings.startActivityForResult(intent, requestCode)
+            },
+            mimeType,
+            ::saveIcon,
+            ImageUploadDialog.PreviewType.GUILD_AVATAR,
+        )
+    }
+
+    override fun onImageCropped(uri: Uri, mimeType: String) {
+        super.onImageCropped(uri, mimeType)
+        MGImages.requestDataUrl(context, uri, mimeType, ::saveIcon)
+    }
+
+    private fun saveIcon(dataUrl: String) {
+        val guildId = iconGuildId.takeIf { it != 0L } ?: return
+        RestAPI.api.updateGuild(guildId, RestAPIParams.UpdateGuild(icon = NullSerializable.Value(dataUrl)))
+            .restSubscribeOn()
+            .ui(this)
+            .appSubscribe(WidgetServerSettings::class.java, context) {
+                AppToast.show(this, R.string.server_settings_updated)
+            }
     }
 
     override fun onViewBoundOrOnResume() {
@@ -108,14 +155,23 @@ class WidgetServerSettings : AppFragment(R.layout.widget_server_settings) {
         // The lettered fallback is a sibling of the image, not a placeholder inside it.
         binding.serverSettingsServerIconText.visibility = if (iconUrl == null) View.VISIBLE else View.GONE
         binding.serverSettingsServerIconText.text = model.guild.shortName
-        // The modern header's icon opens Overview, where the icon is changed, as React Native's does.
+        // The modern header's icon changes the icon in place, as React Native's does: pick, crop,
+        // and it is saved straight away, without going through Overview.
+        val canEditIcon = modern && model.manageGuildContext.canManageServer
         binding.serverSettingsServerIcon.setOnClickListener(
-            if (modern && model.manageGuildContext.canManageServer) {
-                View.OnClickListener { WidgetServerSettingsOverview.launch(it.context, model.guild.id) }
+            if (canEditIcon) {
+                View.OnClickListener {
+                    iconGuildId = model.guild.id
+                    openMediaChooser()
+                }
             } else {
                 null
             },
         )
+        if (modern) {
+            WidgetServerSettingsModernBinding.bind(binding.root).serverSettingsServerIconEditBadge.visibility =
+                if (canEditIcon) View.VISIBLE else View.GONE
+        }
 
         setActionBarOptionsMenu(
             if (model.canDeleteGuild) R.menu.menu_server_settings else R.menu.menu_empty,

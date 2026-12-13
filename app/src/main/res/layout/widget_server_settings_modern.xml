@@ -7,10 +7,13 @@
     <androidx.core.widget.NestedScrollView style="@style/UiKit.ViewGroup.NestedScrollView.AppBarScrollingViewBehavior">
         <LinearLayout android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp" style="@style/UiKit.ViewGroup.LinearLayout">
             <LinearLayout android:gravity="center_horizontal" android:paddingTop="8dp" android:paddingBottom="8dp" style="@style/UiKit.ViewGroup.LinearLayout">
-                <RelativeLayout android:id="@+id/server_settings_server_icon_container" android:layout_width="80dp" android:layout_height="80dp" style="@style/UiKit.ViewGroup.RelativeLayout">
-                    <com.discord.views.VitoImageView android:id="@+id/server_settings_server_icon" android:layout_width="match_parent" android:layout_height="match_parent" app:placeholderImage="?attr/color_brand_500" app:roundAsCircle="true" app:roundWithOverlayColor="?attr/colorBackgroundPrimary"/>
-                    <TextView android:textSize="28sp" android:textColor="@color/primary_100" android:ellipsize="none" android:gravity="center" android:id="@+id/server_settings_server_icon_text" android:layout_width="match_parent" android:layout_centerInParent="true" style="@style/UiKit.TextView.Large.SingleLine"/>
-                </RelativeLayout>
+                <FrameLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+                    <RelativeLayout android:id="@+id/server_settings_server_icon_container" android:background="@drawable/server_settings_icon_bg" android:layout_width="80dp" android:layout_height="80dp" android:layout_marginStart="8dp" android:layout_marginTop="8dp" android:layout_marginEnd="8dp" style="@style/UiKit.ViewGroup.RelativeLayout">
+                        <com.discord.views.VitoImageView android:id="@+id/server_settings_server_icon" android:layout_width="match_parent" android:layout_height="match_parent" app:roundedCornerRadius="24dp"/>
+                        <TextView android:textSize="20sp" android:textColor="@color/white" android:ellipsize="none" android:gravity="center" android:id="@+id/server_settings_server_icon_text" android:layout_width="match_parent" android:layout_centerInParent="true" android:textAppearance="@style/UiKit.TextAppearance.Semibold" style="@style/UiKit.TextView.SingleLine"/>
+                    </RelativeLayout>
+                    <ImageView android:id="@+id/server_settings_server_icon_edit_badge" android:visibility="gone" android:layout_gravity="top|end" android:layout_width="32dp" android:layout_height="32dp" android:padding="7dp" android:background="@drawable/drawable_circle_black" android:backgroundTint="@color/white" android:src="@drawable/ic_image_add_badge" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                </FrameLayout>
                 <TextView android:id="@+id/server_settings_server_name" android:layout_marginTop="12dp" android:singleLine="true" android:ellipsize="end" android:textSize="20sp" android:textColor="?attr/colorHeaderPrimary" android:fontFamily="?attr/font_display_bold" style="@style/UiKit.TextView"/>
             </LinearLayout>
 

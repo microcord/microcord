@@ -73,7 +73,8 @@ class LoadingButton(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                     if (progressColor != Int.MAX_VALUE) {
                         progress.indeterminateDrawable?.setColorFilter(progressColor, PorterDuff.Mode.SRC_IN)
                     }
-                    setText(getText(R.styleable.LoadingButton_lb_text))
+                    // Recovered layouts label some buttons with plain `android:text` rather than `lb_text`.
+                    setText(getText(R.styleable.LoadingButton_lb_text) ?: androidText(context, attrs))
                     getColorStateList(R.styleable.LoadingButton_lb_text_color)?.let(button::setTextColor)
                     val textSize = getDimension(R.styleable.LoadingButton_lb_text_size, -1f)
                     if (textSize > 0f) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
@@ -118,6 +119,15 @@ class LoadingButton(context: Context, attrs: AttributeSet?) : FrameLayout(contex
     override fun setBackgroundColor(color: Int) {
         if (::button.isInitialized) button.backgroundTintList = ColorStateList.valueOf(color)
     }
+
+    private fun androidText(context: Context, attrs: AttributeSet): CharSequence? =
+        context.obtainStyledAttributes(attrs, intArrayOf(android.R.attr.text)).run {
+            try {
+                getText(0)
+            } finally {
+                recycle()
+            }
+        }
 }
 
 private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"

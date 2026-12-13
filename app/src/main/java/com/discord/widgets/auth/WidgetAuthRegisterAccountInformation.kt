@@ -3,6 +3,7 @@ package com.discord.widgets.auth
 import android.view.View
 import android.widget.CheckBox
 import com.discord.R
+import com.discord.utilities.auth.AuthUtils
 import com.discord.views.LoadingButton
 import com.google.android.material.textfield.TextInputLayout
 
@@ -38,7 +39,10 @@ class WidgetAuthRegisterAccountInformation :
             submit(state.registerAction(password))
         }
         displayName.editText?.setText(model.state.globalName)
-        username.editText?.setText(model.state.username)
+        username.editText?.apply {
+            filters += AuthUtils.usernameInputFilter
+            setText(model.state.username)
+        }
         consent.visibility = if (model.state.consentRequired) View.VISIBLE else View.GONE
         view.findViewById<LoadingButton>(R.id.auth_register_account_information_button).setOnClickListener { next() }
         password.onDone(::next)
