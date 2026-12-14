@@ -6,11 +6,11 @@ import rx.Completable
 /**
  * The plugin API this Microcord build implements; a manifest's `manticordVersionMinimum` is checked
  * against it. 1: the initial API. 2: message delete/update interceptors, message decorators and
- * async slash commands. 3: activities (`PluginScope.activities`).
+ * async slash commands. 3: activities (`PluginScope.activities`). 4: embed transformers.
  * The manifest maximum is ignored: a plugin built for an older API still loads, and one that calls
  * something removed fails its own start without affecting the app.
  */
-const val PLUGIN_API_LEVEL = 3
+const val PLUGIN_API_LEVEL = 4
 
 interface PluginRequirement {
     val pluginId: String

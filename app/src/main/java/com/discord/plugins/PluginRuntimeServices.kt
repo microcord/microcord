@@ -12,6 +12,9 @@ import dev.mantikafasi.manticord.plugins.api.PluginContextMenuItem
 import dev.mantikafasi.manticord.plugins.api.PluginMessageContribution
 import dev.mantikafasi.manticord.plugins.api.PluginMessageInterceptionType
 import dev.mantikafasi.manticord.plugins.api.PluginMessageDecorator
+import com.discord.api.message.embed.MessageEmbed
+import dev.mantikafasi.manticord.plugins.api.HostEmbedTransformer
+import dev.mantikafasi.manticord.plugins.api.PluginEmbedTransformer
 import dev.mantikafasi.manticord.plugins.api.PluginMessageInterceptor
 import dev.mantikafasi.manticord.plugins.api.HostMessageDeleteInterceptor
 import dev.mantikafasi.manticord.plugins.api.HostMessageInterceptor
@@ -141,6 +144,7 @@ internal object PluginUiRegistry {
     private val messages = ContributionRegistry<PluginMessageContribution>("message")
     private val messageInterceptors = ContributionRegistry<PluginMessageInterceptor>("message interceptor")
     private val messageDecorators = ContributionRegistry<PluginMessageDecorator>("message decorator")
+    private val embedTransformers = ContributionRegistry<PluginEmbedTransformer>("embed transformer")
 
     fun headers() = headers.snapshot()
     fun composers() = composers.snapshot()
@@ -152,6 +156,16 @@ internal object PluginUiRegistry {
     fun messages() = messages.snapshot()
     fun messageInterceptors() = messageInterceptors.snapshot()
     fun messageDecorators() = messageDecorators.snapshot()
+    fun embedTransformers() = embedTransformers.snapshot()
+
+    fun transformEmbed(message: Message, embed: MessageEmbed, embedIndex: Int): MessageEmbed {
+        val transformers = embedTransformers.snapshot()
+        if (transformers.isEmpty()) return embed
+        return transformers.fold(embed) { current, owned ->
+            val transformer = owned.contribution as? HostEmbedTransformer ?: return@fold current
+            runCatching { transformer.transform(message, current, embedIndex) }.getOrDefault(current)
+        }
+    }
 
     fun hasMessageDeleteInterceptors(): Boolean =
         messageInterceptors.snapshot().any { it.contribution is HostMessageDeleteInterceptor }
@@ -230,6 +244,9 @@ internal object PluginUiRegistry {
         messageDecorators().filter { it.owner == owner }.forEach {
             add(PluginContentInfo("Message decorator", it.contribution.id))
         }
+        embedTransformers().filter { it.owner == owner }.forEach {
+            add(PluginContentInfo("Embed transformer", it.contribution.id))
+        }
     }
 
     fun addHeaderListener(listener: () -> Unit) = headers.addListener(listener)
@@ -242,7 +259,8 @@ internal object PluginUiRegistry {
     fun addMessageListener(listener: () -> Unit): PluginRegistration {
         val contributions = messages.addListener(listener)
         val decorators = messageDecorators.addListener(listener)
-        return registration { contributions.unregister(); decorators.unregister() }
+        val embeds = embedTransformers.addListener(listener)
+        return registration { contributions.unregister(); decorators.unregister(); embeds.unregister() }
     }
 
     fun notifyHeaderChanged() = headers.notifyChanged()
@@ -265,6 +283,8 @@ internal object PluginUiRegistry {
         messageInterceptors.register(owner, interceptor)
     fun registerMessageDecorator(owner: String, decorator: PluginMessageDecorator) =
         messageDecorators.register(owner, decorator)
+    fun registerEmbedTransformer(owner: String, transformer: PluginEmbedTransformer) =
+        embedTransformers.register(owner, transformer)
 
     fun removeOwner(owner: String) {
         headers.removeOwner(owner)
@@ -277,6 +297,7 @@ internal object PluginUiRegistry {
         messages.removeOwner(owner)
         messageInterceptors.removeOwner(owner)
         messageDecorators.removeOwner(owner)
+        embedTransformers.removeOwner(owner)
     }
 }
 
@@ -383,6 +404,11 @@ internal class PluginScopeImpl(
         override fun registerMessageDecorator(decorator: PluginMessageDecorator): PluginRegistration {
             check(!closed.get()) { "plugin scope is closed" }
             return track(PluginUiRegistry.registerMessageDecorator(pluginId, decorator))
+        }
+
+        override fun registerEmbedTransformer(transformer: PluginEmbedTransformer): PluginRegistration {
+            check(!closed.get()) { "plugin scope is closed" }
+            return track(PluginUiRegistry.registerEmbedTransformer(pluginId, transformer))
         }
 
         override fun refreshMessages() {

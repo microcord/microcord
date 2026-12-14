@@ -2,6 +2,8 @@ package com.discord.widgets.chat.list.actions
 
 import com.discord.utilities.rest.ClientBackend
 import com.discord.api.message.MessageTypes
+import com.discord.api.message.embed.EmbedType
+import com.discord.api.message.embed.MessageEmbed
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -281,12 +283,14 @@ class WidgetChatListActions : AppBottomSheet() {
         bind(binding.dialogChatActionsRemoveAttachment, attachment != null && message.author?.id == model.me.id && keepsSomething) {
             removeAttachment(message, attachment!!.id)
         }
-        bind(
-            binding.dialogChatActionsCopy,
-            !model.messageContent.isNullOrEmpty() && !message.isLocalApplicationCommand(),
-        ) {
-            val edited = EditedMessageNode.getEditedString(requireContext())
-            copy(model.messageContent.toString().replace(edited, ""), R.string.copy_text)
+        // Rich embeds are the message's text for embed-only bot posts; link previews are not.
+        val edited = EditedMessageNode.getEditedString(requireContext())
+        val copyText = (
+            listOf(model.messageContent?.toString()?.replace(edited, "").orEmpty()) +
+                message.embeds.orEmpty().filter { it.type == EmbedType.RICH }.map { it.copyText() }
+            ).filter { it.isNotBlank() }.joinToString("\n\n")
+        bind(binding.dialogChatActionsCopy, copyText.isNotEmpty() && !message.isLocalApplicationCommand()) {
+            copy(copyText, R.string.copy_text)
             dismiss()
         }
         // Same shape the in-app router consumes (UriHandler.handleUriSpecialCase), so a pasted
@@ -783,3 +787,10 @@ class WidgetChatListActions : AppBottomSheet() {
         private val CUSTOM_EMOJI = Regex("<(a)?:([A-Za-z0-9_]+):(\\d+)>")
     }
 }
+
+/** An embed's readable text, top to bottom as it renders: author, title, description, fields, footer. */
+internal fun MessageEmbed.copyText(): String = (
+    listOf(author?.name, title, description) +
+        fields.orEmpty().map { "${it.name}\n${it.value}" } +
+        footer?.text
+    ).filterNot { it.isNullOrBlank() }.joinToString("\n")

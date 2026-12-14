@@ -711,6 +711,17 @@ fun pluginMessageDecorator(
     return PluginMessageDecoratorValue(id, builder.priority, decorate)
 }
 
+/**
+ * Transforms an embed model before the chat list parses and renders it. Construct with
+ * `pluginEmbedTransformer` in the host API so you receive the real `Message` and `MessageEmbed`
+ * and return an updated `MessageEmbed` (or the original instance as a no-op).
+ */
+interface PluginEmbedTransformer : PluginContribution
+
+class PluginEmbedTransformerBuilder {
+    var priority: Int = 0
+}
+
 class PluginContextMenuItemBuilder internal constructor() {
     var priority: Int = 0
     var destructive: Boolean = false
@@ -771,6 +782,7 @@ interface PluginUi {
     fun registerMessage(contribution: PluginMessageContribution): PluginRegistration
     fun registerMessageInterceptor(interceptor: PluginMessageInterceptor): PluginRegistration
     fun registerMessageDecorator(decorator: PluginMessageDecorator): PluginRegistration
+    fun registerEmbedTransformer(transformer: PluginEmbedTransformer): PluginRegistration
 
     /** Rebinds the visible message rows, after plugin state their contributions or decorators read changed. */
     fun refreshMessages()

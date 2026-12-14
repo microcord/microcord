@@ -10,7 +10,11 @@ import dev.mantikafasi.manticord.plugins.api.pluginMessageContribution
 import dev.mantikafasi.manticord.plugins.api.pluginMessageDeleteInterceptor
 import dev.mantikafasi.manticord.plugins.api.pluginMessageInterceptor
 import dev.mantikafasi.manticord.plugins.api.pluginMessageUpdateInterceptor
+import com.discord.api.message.embed.EmbedType
+import com.discord.api.message.embed.MessageEmbed
 import com.discord.models.message.Message
+import dev.mantikafasi.manticord.plugins.api.pluginEmbedTransformer
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -97,5 +101,53 @@ class PluginUiRegistryTest {
             message.unregister()
             interceptor.unregister()
         }
+    }
+
+    @Test
+    fun embedTransformersTransformModelsInPriorityOrderAndIsolateFailures() {
+        val embed = MessageEmbed(
+            title = "hello",
+            type = EmbedType.RICH,
+            description = "body",
+            url = null,
+            timestamp = null,
+            color = null,
+            footer = null,
+            image = null,
+            thumbnail = null,
+            video = null,
+            provider = null,
+            author = null,
+            fields = null,
+        )
+        val message = Message(1L, channelId = 2L, embeds = listOf(embed))
+        assertSame(embed, PluginUiRegistry.transformEmbed(message, embed, 0))
+
+        val second = PluginUiRegistry.registerEmbedTransformer(
+            "embed-test",
+            pluginEmbedTransformer("suffix", transform = { _, current, index ->
+                current.copy(title = "${current.title}:$index")
+            }) { priority = 1 },
+        )
+        val broken = PluginUiRegistry.registerEmbedTransformer(
+            "embed-test",
+            pluginEmbedTransformer("boom", transform = { _, _, _ -> error("boom") }) { priority = 2 },
+        )
+        val first = PluginUiRegistry.registerEmbedTransformer(
+            "embed-test",
+            pluginEmbedTransformer("upper", transform = { _, current, _ ->
+                current.copy(title = current.title?.uppercase())
+            }) { priority = 3 },
+        )
+        try {
+            val result = PluginUiRegistry.transformEmbed(message, embed, 0)
+            assertEquals("HELLO:0", result.title)
+            assertEquals("body", result.description)
+        } finally {
+            first.unregister()
+            broken.unregister()
+            second.unregister()
+        }
+        assertSame(embed, PluginUiRegistry.transformEmbed(message, embed, 0))
     }
 }

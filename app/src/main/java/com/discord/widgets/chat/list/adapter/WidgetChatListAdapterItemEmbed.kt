@@ -27,6 +27,7 @@ import com.discord.api.role.GuildRole
 import com.discord.api.utcdatetime.UtcDateTime
 import com.discord.databinding.WidgetChatListAdapterItemEmbedBinding
 import com.discord.databinding.WidgetChatListAdapterItemEmbedFieldBinding
+import com.discord.plugins.PluginUiRegistry
 import com.discord.databinding.WidgetChatListEmbedImageBinding
 import com.discord.models.member.GuildMember
 import com.discord.models.gifpicker.dto.ModelGif
@@ -120,7 +121,12 @@ class WidgetChatListAdapterItemEmbed(
 
     override fun onConfigure(position: Int, data: ChatListEntry) {
         super.onConfigure(position, data)
-        val entry = data as EmbedEntry
+        val rawEntry = data as EmbedEntry
+        // The row's own index runs on from attachments; plugins get the embed's place in `embeds`.
+        val embedIndex = rawEntry.message.embeds.orEmpty().indexOfFirst { it === rawEntry.embed }
+            .takeIf { it >= 0 } ?: rawEntry.message.embeds.orEmpty().indexOf(rawEntry.embed)
+        val transformedEmbed = PluginUiRegistry.transformEmbed(rawEntry.message, rawEntry.embed, embedIndex)
+        val entry = if (transformedEmbed === rawEntry.embed) rawEntry else rawEntry.copy(embed = transformedEmbed)
 
         itemView.setOnLongClickListenerConsumeClick {
             adapter.eventHandler.onMessageLongClicked(

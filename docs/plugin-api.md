@@ -81,7 +81,8 @@ snippet consumes those placeholders; plugin Kotlin code does not declare a dupli
 `usesResources` defaults to `false`.
 
 `manticordVersionMinimum` is checked against `PLUGIN_API_LEVEL`, the plugin API this Microcord build
-implements (2 since message delete/update interceptors, decorators and async slash commands). The maximum is ignored: a
+implements (2 since message delete/update interceptors, decorators and async slash commands, 3 since
+activities, 4 since embed transformers). The maximum is ignored: a
 plugin built for an older API still loads, and if it calls something since removed, only its own
 start fails.
 
@@ -454,6 +455,25 @@ Call `scope.ui.refreshMessages()` to rebind visible rows after other plugin stat
 On a forwarded text card, decorators receive the snapshot text in `message.content` and
 the card's text view in `views.content`. The message and channel IDs identify the forwarded
 copy, matching the IDs from its message menu. The source message may be inaccessible.
+
+### Embed Transformers
+
+`registerEmbedTransformer(...)` (API 4) transforms a `MessageEmbed` before the chat list parses and
+renders it, matching `pluginMessageInterceptor`'s real-model approach. Construct one with
+`pluginEmbedTransformer(id, transform)` to receive `(message, embed, embedIndex)` and return an
+updated `MessageEmbed` via `embed.copy(...)` (or the original `embed` as a no-op). Native markdown,
+mentions, spoilers, clickable links, colors, fields, and footer timestamps all run on the returned
+embed automatically. It runs on the main thread on every bind, so keep it cheap and call
+`scope.ui.refreshMessages()` when backing plugin state changes. An embed inside a forwarded message
+carries the forwarded message in `message`.
+
+```kotlin
+scope.ui.registerEmbedTransformer(
+    pluginEmbedTransformer("shout", transform = { _, embed, _ ->
+        embed.copy(title = embed.title?.uppercase())
+    }),
+)
+```
 
 ### Slash Commands
 
