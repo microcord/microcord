@@ -197,9 +197,14 @@ object ThemeRuntime {
         store.unconfirmedLaunches = store.unconfirmedLaunches + 1
     }
 
-    /** Layers the enabled themes' attributes over [theme]. A no-op when no theme is enabled. */
+    /**
+     * Layers the enabled themes' attributes over [theme]. A no-op when no theme is enabled. Under a
+     * see-through theme, popup menus get a solid background of their own.
+     */
     fun applyOverlay(theme: Resources.Theme) {
-        if (overlayActive) theme.applyStyle(R.style.ThemeOverlay_Microcord_Runtime, true)
+        if (!overlayActive) return
+        theme.applyStyle(R.style.ThemeOverlay_Microcord_Runtime, true)
+        if (ThemeWallpaper.mode == ThemeDefinition.Transparency.FULL) theme.applyStyle(R.style.ThemeOverlay_Microcord_OpaquePopups, true)
     }
 
     /** [applyOverlay] for a dialog; under a see-through theme its surfaces are made solid as well. */

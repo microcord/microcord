@@ -2,7 +2,7 @@
 <!-- The modern server sheet's actions, following the RN GuildActionSheet groups: unread, primary
      (create), secondary (identity, privacy, moderation), developer mode, emoji. Rows carry no
      icons, as in RN (hasIcons: false). -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:paddingBottom="16dp" android:paddingStart="16dp" android:paddingEnd="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/guild_profile_sheet_bottom_container" android:paddingBottom="16dp" android:paddingStart="16dp" android:paddingEnd="16dp" style="@style/UiKit.ViewGroup.LinearLayout">
     <LinearLayout android:id="@+id/guild_profile_sheet_actions" style="@style/UiKit.ViewGroup.LinearLayout">
         <com.discord.widgets.chat.list.actions.MessageMenuGroup android:id="@+id/guild_profile_sheet_unread_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp">
             <TextView android:id="@+id/guild_profile_sheet_mark_as_read" android:text="@string/mark_as_read" style="@style/MessageMenu.Row"/>

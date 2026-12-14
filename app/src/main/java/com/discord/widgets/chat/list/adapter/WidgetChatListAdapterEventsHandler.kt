@@ -492,6 +492,8 @@ class WidgetChatListAdapterEventsHandler(
                     .take(QUICK_REACTION_COUNT)
                     .forEach { emoji -> addQuickReaction(binding.quickMessageReactions, message, emoji) }
                 if (!anchor.isAttachedToWindow) return@appSubscribe
+                // The popup takes focus; a keyboard left up would come back to the composer when it closes.
+                host.hideKeyboard()
                 quickActionsPopup = PopupWindow(
                     binding.root,
                     ViewGroup.LayoutParams.WRAP_CONTENT,

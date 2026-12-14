@@ -616,6 +616,19 @@ open class AppActivity : AppTransitionActivity(), AppComponent, AuthUiActions {
 
     fun hideKeyboard(view: View? = null) = setKeyboardOpen(false, view)
 
+    /**
+     * Moves focus off any [android.widget.EditText] in this activity onto the non-editor root.
+     *
+     * Calling `editText.clearFocus()` alone bounces focus straight back onto the only
+     * focusable-in-touch-mode editor on screen, which lets Android reopen or transfer the IME
+     * whenever an overlay window closes and this activity regains focus.
+     */
+    fun clearFocusedInput() {
+        if (::binding.isInitialized && currentFocus is android.widget.EditText) {
+            binding.appRoot.requestFocus()
+        }
+    }
+
     private fun setKeyboardOpen(open: Boolean, view: View?) {
         val inputMethodManager = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         if (open) {
@@ -630,6 +643,9 @@ open class AppActivity : AppTransitionActivity(), AppComponent, AuthUiActions {
                 }
             }, SHOW_KEYBOARD_DELAY_MILLIS)
             return
+        }
+        if (view == null || view.rootView === window.decorView) {
+            clearFocusedInput()
         }
         val windowToken = view?.windowToken
             ?: findViewById<View>(android.R.id.content)?.let { (it as? android.view.ViewGroup)?.getChildAt(0) }?.applicationWindowToken

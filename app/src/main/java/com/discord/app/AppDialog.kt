@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.View
 import android.util.TypedValue
 import android.view.Window
+import android.widget.EditText
+import androidx.activity.ComponentDialog
 import androidx.annotation.CallSuper
 import androidx.annotation.LayoutRes
 import androidx.fragment.app.DialogFragment
@@ -49,7 +51,12 @@ abstract class AppDialog : DialogFragment, AppComponent {
     // region lifecycle
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
-        super.onCreateDialog(savedInstanceState).apply {
+        object : ComponentDialog(requireContext(), theme) {
+            override fun dismiss() {
+                if (currentFocus is EditText) hideKeyboard(window?.decorView)
+                super.dismiss()
+            }
+        }.apply {
             // The dialog theme redefines surface colors, so the custom theme goes on top of it too.
             ThemeRuntime.applyDialogOverlay(context.theme)
             requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -72,6 +79,7 @@ abstract class AppDialog : DialogFragment, AppComponent {
 
     override fun onStart() {
         try {
+            if (dialog?.isShowing != true) appActivity?.hideKeyboard()
             super.onStart()
         } catch (e: Exception) {
             AppLog.e("Failed to start AppDialog: ${javaClass.name}", e)
@@ -168,7 +176,8 @@ abstract class AppDialog : DialogFragment, AppComponent {
     }
 
     fun hideKeyboard(view: View? = null) {
-        appActivity?.hideKeyboard(view)
+        val target = view ?: if (dialog?.isShowing == true) this.view ?: dialog?.window?.decorView else null
+        appActivity?.hideKeyboard(target)
     }
 
     // endregion

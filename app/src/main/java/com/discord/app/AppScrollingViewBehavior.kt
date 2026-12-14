@@ -14,26 +14,9 @@ class AppScrollingViewBehavior(
     context: Context,
     attrs: AttributeSet,
 ) : AppBarLayout.ScrollingViewBehavior(context, attrs) {
-    private val onApplyWindowInsetsListener = object : OnApplyWindowInsetsListener {
-        private var initialPadding: Rect? = null
-
-        override fun onApplyWindowInsets(view: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-            val padding = initialPadding ?: Rect(
-                view.paddingLeft,
-                view.paddingTop,
-                view.paddingRight,
-                view.paddingBottom,
-            ).also { initialPadding = it }
-
-            view.setPadding(
-                padding.left + insets.systemWindowInsetLeft,
-                padding.top,
-                padding.right + insets.systemWindowInsetRight,
-                padding.bottom + insets.systemWindowInsetBottom + insets.systemWindowInsetTop,
-            )
-            return insets
-        }
-    }
+    private var initialPadding: Rect? = null
+    private var topInset: Int = 0
+    private var imeBottomInset: Int = 0
 
     override fun onApplyWindowInsets(
         coordinatorLayout: CoordinatorLayout,
@@ -41,11 +24,75 @@ class AppScrollingViewBehavior(
         insets: WindowInsetsCompat,
     ): WindowInsetsCompat {
         ViewCompat.setOnApplyWindowInsetsListener(child, NO_OP_WINDOW_INSETS_LISTENER)
-        onApplyWindowInsetsListener.onApplyWindowInsets(child, insets)
+        val padding = initialPadding ?: Rect(
+            child.paddingLeft,
+            child.paddingTop,
+            child.paddingRight,
+            child.paddingBottom,
+        ).also { initialPadding = it }
+
+        val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val newTopInset = systemBars.top
+        val newImeBottom = ime.bottom
+        val remainingNavBottom = resolveRemainingNavBottom(systemBars.bottom, newImeBottom)
+
+        val measureInsetsChanged = topInset != newTopInset || imeBottomInset != newImeBottom
+        topInset = newTopInset
+        imeBottomInset = newImeBottom
+
+        child.setPadding(
+            padding.left + systemBars.left,
+            padding.top,
+            padding.right + systemBars.right,
+            padding.bottom + remainingNavBottom,
+        )
+        if (measureInsetsChanged) child.requestLayout()
         return insets
     }
 
-    private companion object {
+    override fun onMeasureChild(
+        parent: CoordinatorLayout,
+        child: View,
+        parentWidthMeasureSpec: Int,
+        widthUsed: Int,
+        parentHeightMeasureSpec: Int,
+        heightUsed: Int,
+    ): Boolean {
+        // When a scrolling child opts into fitsSystemWindows, CoordinatorLayout gives it the full
+        // window height. Shrinking its measured height by the unconsumed top bar offset and the
+        // IME inset (instead of applying the IME as bottom padding alone) lets NestedScrollView
+        // detect the size change and auto-scroll focused inputs above the keyboard.
+        val extraHeightUsed = if (child.fitsSystemWindows) {
+            val header = parent.getDependencies(child).firstOrNull { it is AppBarLayout }
+            resolveExtraHeightUsed(
+                topInset = topInset,
+                imeBottomInset = imeBottomInset,
+                hasUninsetHeader = header != null && !header.fitsSystemWindows,
+            )
+        } else {
+            0
+        }
+        return super.onMeasureChild(
+            parent,
+            child,
+            parentWidthMeasureSpec,
+            widthUsed,
+            parentHeightMeasureSpec,
+            heightUsed + extraHeightUsed,
+        )
+    }
+
+    internal companion object {
         val NO_OP_WINDOW_INSETS_LISTENER = OnApplyWindowInsetsListener { _, insets -> insets }
+
+        fun resolveRemainingNavBottom(systemBarBottom: Int, imeBottom: Int): Int =
+            (systemBarBottom - imeBottom).coerceAtLeast(0)
+
+        fun resolveExtraHeightUsed(
+            topInset: Int,
+            imeBottomInset: Int,
+            hasUninsetHeader: Boolean,
+        ): Int = (if (hasUninsetHeader) topInset else 0) + imeBottomInset
     }
 }

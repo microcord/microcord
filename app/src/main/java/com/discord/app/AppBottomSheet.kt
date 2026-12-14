@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.EditText
 import androidx.annotation.CallSuper
 import androidx.annotation.LayoutRes
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -79,8 +80,21 @@ abstract class AppBottomSheet(
         if (shouldAvoidKeyboard) setStyle(STYLE_NORMAL, R.style.UiKit_Sheet_KeyboardAvoiding)
     }
 
+    override fun onStart() {
+        // Close the host keyboard and clear any focused editor before the sheet takes window focus.
+        if (dialog?.isShowing != true) appActivity?.hideKeyboard()
+        super.onStart()
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog = super.onCreateDialog(savedInstanceState)
+        val dialog = object : BottomSheetDialog(requireContext(), theme) {
+            override fun dismiss() {
+                // Close any keyboard opened inside this sheet before detaching its window, so the
+                // IME cannot transfer to the host activity as focus returns.
+                if (currentFocus is EditText) hideKeyboard(window?.decorView)
+                super.dismiss()
+            }
+        }
         // The sheet theme redefines surface colors, so the custom theme goes on top of it too.
         ThemeRuntime.applyOverlay(dialog.context.theme)
         dialog.setCanceledOnTouchOutside(true)
@@ -324,7 +338,8 @@ abstract class AppBottomSheet(
     }
 
     fun hideKeyboard(view: View? = null) {
-        appActivity?.hideKeyboard(view)
+        val target = view ?: if (dialog?.isShowing == true) this.view ?: dialog?.window?.decorView else null
+        appActivity?.hideKeyboard(target)
     }
 
     // endregion

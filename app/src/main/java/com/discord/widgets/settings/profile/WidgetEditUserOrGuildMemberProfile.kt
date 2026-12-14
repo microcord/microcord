@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,7 +76,6 @@ class WidgetEditUserOrGuildMemberProfile : AppFragment(R.layout.widget_settings_
     private var bannerSelection: SelectedImage? = null
     private var avatarColorHex = DEFAULT_BANNER_COLOR
 
-    private lateinit var root: TouchInterceptingCoordinatorLayout
     private lateinit var header: UserProfileHeaderView
     private lateinit var guildExplainer: View
     private lateinit var guildHelp: TextView
@@ -152,7 +150,6 @@ class WidgetEditUserOrGuildMemberProfile : AppFragment(R.layout.widget_settings_
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
-        root = view as TouchInterceptingCoordinatorLayout
         header = view.findViewById(R.id.user_settings_profile_header_view)
         profileEffect = view.findViewById(R.id.user_settings_profile_effect)
         guildExplainer = view.findViewById(R.id.guild_profile_explainer_container)
@@ -217,12 +214,16 @@ class WidgetEditUserOrGuildMemberProfile : AppFragment(R.layout.widget_settings_
         }
         pronouns.setEndIconOnClickListener { viewModel.updatePronouns("") }
         bioEditor.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        // Always editable, like the other fields: no tap-to-edit preview in between.
+        bioEditor.doAfterTextChanged {
+            if (!bindingText) viewModel.updateBio(it?.toString().orEmpty())
+        }
         save.setOnClickListener {
-            setCurrentBioFromEditor()
+            bioEditor.clearFocus()
+            hideKeyboard(bioEditorWrap)
             dimmer.setDimmed(true)
             viewModel.saveChanges(view.context)
         }
-        root.onInterceptTouchEvent = ::finishBioEditOutside
         header.setOnAvatarRepresentativeColorUpdated { color -> avatarColorHex = colorHex(color) }
         header.setOnBadgeClick(Badge.onBadgeClick(parentFragmentManager, requireContext()))
         parentFragmentManager.setFragmentResultListener(
@@ -609,18 +610,17 @@ class WidgetEditUserOrGuildMemberProfile : AppFragment(R.layout.widget_settings_
         )
         bioHeader.visibility = View.VISIBLE
         bioHelp.visibility = visible(loaded.guild != null)
-        bioEditorCard.visibility = visible(canEditBio && loaded.showBioEditor)
-        bioPreviewCard.visibility = visible(!canEditBio || !loaded.showBioEditor)
-        bioPreviewCard.setOnClickListener {
-            if (canEditBio) viewModel.updateIsEditingBio(true) else showPremiumRequired()
-        }
+        bioEditorCard.visibility = visible(canEditBio)
+        bioPreviewCard.visibility = visible(!canEditBio)
+        bioPreviewCard.setOnClickListener { showPremiumRequired() }
         bioEditorWrap.placeholderText = loaded.defaultBio.takeIf { loaded.guild != null }
-        if (loaded.isEditingBio && bioEditor.text?.toString() != loaded.currentBio.orEmpty()) {
-            bioEditor.setText(loaded.currentBio.orEmpty())
+        val currentBio = loaded.currentBio.orEmpty()
+        if (canEditBio && bioEditor.text?.toString() != currentBio) {
+            bindingText = true
+            bioEditor.setText(currentBio)
             bioEditor.setSelection(bioEditor.length())
-            bioEditor.requestFocus()
-            showKeyboard(bioEditorWrap)
-        } else if (!loaded.showBioEditor) {
+            bindingText = false
+        } else if (!canEditBio) {
             loaded.bioAst?.let { ast ->
                 bioPreview.text = AstRenderer.render(
                     ast,
@@ -698,30 +698,7 @@ class WidgetEditUserOrGuildMemberProfile : AppFragment(R.layout.widget_settings_
         )
     }
 
-    private fun setCurrentBioFromEditor() {
-        val state = viewModel.viewState as? SettingsUserProfileViewModel.ViewState.Loaded ?: return
-        if (!state.isEditingBio) return
-        viewModel.updateBio(bioEditor.text?.toString().orEmpty())
-        viewModel.updateIsEditingBio(false)
-        bioEditor.clearFocus()
-        hideKeyboard(bioEditorWrap)
-    }
-
-    private fun finishBioEditOutside(event: MotionEvent?): Boolean {
-        if (event?.actionMasked != MotionEvent.ACTION_UP && event?.actionMasked != MotionEvent.ACTION_CANCEL) return false
-        val position = IntArray(2)
-        bioEditorWrap.getLocationOnScreen(position)
-        val outside = event.rawX !in position[0].toFloat()..(position[0] + bioEditorWrap.width).toFloat() ||
-            event.rawY !in position[1].toFloat()..(position[1] + bioEditorWrap.height).toFloat()
-        if (outside && bioEditorCard.visibility == View.VISIBLE) setCurrentBioFromEditor()
-        return false
-    }
-
     private fun handleBackPressed(state: SettingsUserProfileViewModel.ViewState.Loaded): Boolean {
-        if (state.isEditingBio) {
-            setCurrentBioFromEditor()
-            return true
-        }
         if (!state.isDirty || discardConfirmed.get()) return false
         ProfileDiscardChangesDialog.show(childFragmentManager)
         return true

@@ -227,6 +227,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     private var windowFocusListener: ViewTreeObserver.OnWindowFocusChangeListener? = null
     private var smoothKeyboard: SmoothKeyboardReactionHelper? = null
     private var previousSoftInputMode = 0
+    private var imeVisible = false
     private val bottomSpace get() = (parentFragment as? WidgetHome)?.chatBottomSpace
     private var panelSyncToken = 0
     private var pendingKeyboardSwap = false
@@ -384,6 +385,16 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
             }
         }
         ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            val nowImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (view.hasWindowFocus()) {
+                // Closing the soft keyboard leaves FlexEditText focused; moving focus onto the
+                // non-editor root prevents Android from reopening or transferring the IME when an
+                // overlay window later closes and returns focus to this activity.
+                if (imeVisible && !nowImeVisible && input?.isFocused == true) {
+                    appActivity?.clearFocusedInput()
+                }
+                imeVisible = nowImeVisible
+            }
             if (smoothKeyboard == null) {
                 applyBottomInset(composerBottomInset(
                     insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
@@ -395,7 +406,11 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
         ViewCompat.requestApplyInsets(view)
         windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
             smoothKeyboard?.onWindowFocusChanged(hasFocus)
-            if (hasFocus) ViewCompat.requestApplyInsets(view)
+            if (hasFocus) {
+                imeVisible = ViewCompat.getRootWindowInsets(view)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                ViewCompat.requestApplyInsets(view)
+            }
         }.also(view.viewTreeObserver::addOnWindowFocusChangeListener)
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
             // Below Android 11 this edge-to-edge window is not resized for the keyboard, the IME
@@ -457,6 +472,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
                         }
 
                         AppFlexInputViewModel.Event.HideKeyboard -> {
+                            appActivity?.clearFocusedInput()
                             val token = activity?.currentFocus?.windowToken ?: view?.windowToken
                             if (token != null) inputMethodManager().hideSoftInputFromWindow(token, 0)
                         }
@@ -558,6 +574,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     override fun onDestroyView() {
         windowFocusListener?.let { view?.viewTreeObserver?.removeOnWindowFocusChangeListener(it) }
         windowFocusListener = null
+        imeVisible = false
         panelAnimator?.cancel()
         panelAnimator = null
         panelSyncToken++
@@ -599,6 +616,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
             }
 
             override fun requestHide() {
+                appActivity?.clearFocusedInput()
                 val token = activity?.currentFocus?.windowToken ?: view?.windowToken ?: return
                 inputMethodManager().hideSoftInputFromWindow(token, 0)
             }
