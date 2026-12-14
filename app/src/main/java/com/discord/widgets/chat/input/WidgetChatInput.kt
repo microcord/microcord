@@ -112,6 +112,9 @@ import com.discord.widgets.chat.input.expression.WidgetExpressionTray
 import com.discord.widgets.chat.list.VoiceWaveformView
 import com.discord.widgets.forums.ForumPostCreateManager
 import com.discord.widgets.debugging.WidgetDebugging
+import com.discord.widgets.debugging.buildDebugReport
+import com.discord.widgets.debugging.shareDebugReportUri
+import com.discord.widgets.debugging.writeDebugReportFile
 import com.discord.widgets.user.usersheet.WidgetUserSheet
 import com.discord.widgets.message_requests.setMessageRequestAccepted
 import com.discord.api.guildjoinrequest.ApplicationStatus
@@ -127,7 +130,9 @@ import com.lytefast.flexinput.model.Attachment
 import com.lytefast.flexinput.widget.FlexEditText
 import java.io.File
 import java.util.UUID
+import rx.Observable
 import rx.Subscription
+import rx.schedulers.Schedulers
 import rx.subjects.PublishSubject
 import com.discord.utilities.user.UserUtils.getDisplayName
 import com.discord.i18n.i18nRender
@@ -1639,6 +1644,18 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
                 .restSubscribeOn()
                 .ui(this)
                 .appSubscribe(WidgetChatInput::class.java, context) { }
+        }
+        BuiltInCommandAction.DEBUG_REPORT -> {
+            val appContext = requireContext().applicationContext
+            Observable.fromCallable {
+                writeDebugReportFile(appContext, buildDebugReport(appContext))
+            }
+                .subscribeOn(Schedulers.io())
+                .ui(this)
+                .appSubscribe(WidgetChatInput::class.java, appContext) { uri ->
+                    val host = activity ?: return@appSubscribe
+                    shareDebugReportUri(host, uri)
+                }
         }
     }
 

@@ -13,7 +13,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.ColorInt
-import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -30,8 +29,6 @@ import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.ui
-import com.discord.utilities.systemlog.SystemLogUtils
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -187,31 +184,18 @@ class WidgetDebugging : AppFragment(R.layout.widget_debugging) {
         saveLogs(data?.data ?: return)
     }
 
-    private fun exportText(): String {
-        val header = debugHeader(requireContext()).joinToString(System.lineSeparator() + System.lineSeparator())
-        return debugLogExport(AppLog.getLogs(), SystemLogUtils.fetchPreviousSessionLogs(), header)
-    }
-
     /** Writes the export into the provider-shared cache folder and opens the share sheet on it. */
     private fun shareLogs() {
         val context = requireContext().applicationContext
-        val output = exportText()
         Observable.fromCallable {
-            val directory = File(context.cacheDir, "debug_logs").apply { mkdirs() }
-            // Only the latest export is kept; older ones are already shared or abandoned.
-            directory.listFiles()?.forEach { it.delete() }
-            File(directory, "microcord-debug-${System.currentTimeMillis()}.txt").apply { writeText(output) }
+            writeDebugReportFile(context, buildDebugReport(context))
         }
             .subscribeOn(Schedulers.io())
             .ui(this)
             .subscribe(
-                { file ->
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    val send = Intent(Intent.ACTION_SEND)
-                        .setType("text/plain")
-                        .putExtra(Intent.EXTRA_STREAM, uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    startActivity(Intent.createChooser(send, getString(R.string.share)))
+                { uri ->
+                    val host = activity ?: return@subscribe
+                    shareDebugReportUri(host, uri)
                 },
                 { AppToast.show(this, R.string.default_failure_to_perform_action_message) },
             )
@@ -219,8 +203,9 @@ class WidgetDebugging : AppFragment(R.layout.widget_debugging) {
 
     private fun saveLogs(uri: Uri) {
         val resolver = requireContext().contentResolver
-        val output = exportText()
+        val context = requireContext().applicationContext
         Observable.fromCallable {
+            val output = buildDebugReport(context)
             resolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(output) }
                 ?: error("Unable to open debug log destination")
         }
@@ -348,12 +333,12 @@ internal fun deviceInfo(context: Context): String {
     ).joinToString(separator = System.lineSeparator())
 }
 
-/** Device info and the X-Super-Properties sent with every request: required context for any bug report. */
+/** Device info, X-Super-Properties and runtime diagnostics: required context for any bug report. */
 internal fun debugHeader(context: Context): List<String> = listOf(
     deviceInfo(context),
     "X-Super-Properties: ${AnalyticSuperProperties.superPropertiesString}",
     recentProcessExits(context),
-)
+) + debugDiagnostics(context)
 
 /**
  * Why the last few processes ended. A low-memory kill leaves no line in the app's own logcat, so

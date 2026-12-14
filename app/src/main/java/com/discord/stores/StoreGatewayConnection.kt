@@ -130,6 +130,8 @@ class StoreGatewayConnection(
     // Connection state
     private val connected = behavior(false)
     private val connectionReady = behavior(false)
+    @Volatile private var connectedSnapshot = false
+    @Volatile private var connectionReadySnapshot = false
     private val freshSession = behavior<Unit>()
 
     // Session
@@ -271,8 +273,10 @@ class StoreGatewayConnection(
     fun getCoroutineDispatcher(): ExecutorCoroutineDispatcher = coroutineDispatcher
 
     fun getConnected(): Observable<Boolean> = connected.distinctUntilChanged()
+    fun isConnected(): Boolean = connectedSnapshot
 
     fun getConnectionReady(): Observable<Boolean> = connectionReady.distinctUntilChanged()
+    fun isConnectionReady(): Boolean = connectionReadySnapshot
     fun getFreshSession(): Observable<Unit> = freshSession
 
     /**
@@ -506,10 +510,12 @@ class StoreGatewayConnection(
     // region Incoming
 
     override fun handleConnected(connected: Boolean) {
+        connectedSnapshot = connected
         this.connected.onNext(connected)
     }
 
     override fun handleConnectionReady(connectionReady: Boolean) {
+        connectionReadySnapshot = connectionReady
         this.connectionReady.onNext(connectionReady)
     }
 

@@ -1,6 +1,7 @@
 package com.discord.stores
 
 import com.discord.api.botuikit.SelectItem
+import com.discord.api.channel.Channel
 import com.discord.api.commands.ApplicationCommandAutocompleteChoice
 import com.discord.api.commands.ApplicationCommandAutocompleteResult
 import com.discord.api.commands.ApplicationCommandIndex
@@ -10,6 +11,8 @@ import com.discord.api.commands.ApplicationIntegrationType
 import com.discord.api.commands.ApplicationCommandType
 import com.discord.models.commands.ApplicationCommand
 import com.discord.models.commands.ApplicationCommandLocalSendData
+import com.discord.models.commands.BuiltInCommand
+import com.discord.models.commands.BuiltInCommandAction
 import com.discord.models.commands.ApplicationCommandOption
 import com.discord.api.permission.Permission
 import com.discord.models.commands.CommandPermissionContext
@@ -320,9 +323,16 @@ class ApplicationCommandStoresTest {
 
         assertTrue(fixture.store.getDiscoverCommands().loadState is LoadState.Failed)
         assertEquals(
-            listOf("shrug", "tableflip", "unflip", "me", "spoiler"),
+            listOf("shrug", "tableflip", "unflip", "me", "spoiler", "debug"),
             fixture.store.getDiscoverCommands().commands.map(ApplicationCommand::name),
         )
+    }
+
+    @Test
+    fun builtInDebugCommandOpensTheDiagnosticExport() {
+        val command = BuiltInCommands().getBuiltInCommands(Channel.DM).single { it.name == "debug" }
+        assertTrue(command.builtIn)
+        assertEquals(BuiltInCommandAction.DEBUG_REPORT, (command as BuiltInCommand).action)
     }
 
     @Test

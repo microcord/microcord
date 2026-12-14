@@ -110,7 +110,7 @@ class RemoteApplicationCommand(
 )
 
 /** What a built-in command does to the client instead of producing message text. */
-enum class BuiltInCommandAction { LEAVE_GROUP_DM }
+enum class BuiltInCommandAction { LEAVE_GROUP_DM, DEBUG_REPORT }
 
 /** A command implemented locally by the client; it renders from resources and never hits the API. */
 class BuiltInCommand(

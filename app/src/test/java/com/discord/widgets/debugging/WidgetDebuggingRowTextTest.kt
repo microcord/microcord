@@ -1,6 +1,9 @@
 package com.discord.widgets.debugging
 
 import com.discord.app.AppLog
+import com.discord.utilities.cache.SharedPreferencesProvider
+import com.discord.utilities.feature.ClientPreferenceSnapshotTest.MemoryPreferences
+import com.discord.utilities.feature.FeatureFlags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,6 +90,42 @@ class WidgetDebuggingRowTextTest {
         assertTrue(filterDebugLogs(listOf(system), isFiltered = true).isEmpty())
         assertEquals(listOf(system), filterDebugLogs(listOf(system), isFiltered = true, showSystemLogs = true))
         assertTrue(debugLogExport(listOf(system)).contains("OpenGLRenderer warning"))
+    }
+
+    @Test
+    fun `diagnostics include feature flags and layouts but omit private settings`() {
+        val preferences = MemoryPreferences().apply {
+            values["feature_disable_server_profiles"] = true
+            values["feature_chatbox_customizations_layout"] = "PROFILE:LEFT,SEND:RIGHT"
+            values["client_proxy_host"] = "secret-proxy.example"
+            values["MUTED_USERS_V2"] = setOf("123")
+        }
+        SharedPreferencesProvider.setInstanceForTesting(preferences)
+        try {
+            val flags = debugFeatureFlagValues().toMap()
+            assertEquals(true, flags["disableServerProfiles"])
+            assertTrue(flags.containsKey("voiceMessages"))
+            val settings = debugClientSettings()
+            assertTrue(settings.any { it.startsWith("feature_chatbox_customizations_layout=") })
+            assertFalse(settings.any { it.startsWith("client_proxy_") })
+            assertFalse(settings.any { it.startsWith("MUTED_USERS_V2") })
+        } finally {
+            SharedPreferencesProvider.setInstanceForTesting(null)
+        }
+    }
+
+    @Test
+    fun `feature flag diagnostics cover every public flag`() {
+        val getters = FeatureFlags::class.java.declaredMethods.filter { method ->
+            method.parameterCount == 0 && method.returnType == Boolean::class.javaPrimitiveType &&
+                java.lang.reflect.Modifier.isPublic(method.modifiers)
+        }
+        val values = debugFeatureFlagValues().toMap()
+        assertEquals(getters.map { it.name.removeSuffix("Enabled") }.toSet(), values.keys)
+        getters.forEach { getter ->
+            val name = getter.name.removeSuffix("Enabled")
+            assertEquals(getter.invoke(FeatureFlags) as Boolean, values.getValue(name))
+        }
     }
 
     @Test

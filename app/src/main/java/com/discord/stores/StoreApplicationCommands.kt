@@ -1013,7 +1013,7 @@ interface BuiltInCommandsProvider {
 }
 
 /**
- * The five commands the client executes itself.
+ * The built-in commands the client executes itself.
  *
  * They carry negative ids so nothing can confuse them with a real application command — the
  * frecency decoder relies on exactly that to tell the two apart.
@@ -1026,6 +1026,14 @@ class BuiltInCommands : BuiltInCommandsProvider {
         appendToEndCommand(-3L, "unflip", R.string.command_tableunflip_description, R.string.command_tableunflip_message_description, "┬─┬ ノ( ゜-゜ノ)"),
         wrappedCommand(-5L, "me", R.string.command_me_description, R.string.command_me_message_description, "_"),
         wrappedCommand(-6L, "spoiler", R.string.command_spoiler_description, R.string.command_spoiler_message_description, "||"),
+        BuiltInCommand(
+            id = "-8",
+            applicationId = BUILT_IN_APP_ID,
+            name = "debug",
+            descriptionRes = R.string.command_debug_description,
+            options = emptyList(),
+            action = BuiltInCommandAction.DEBUG_REPORT,
+        ),
     )
 
     private val groupDmCommands: List<ApplicationCommand> = listOf(
