@@ -101,11 +101,27 @@ class StoreUserRelationships(
         markChanged()
     }
 
-    @StoreThread fun handleRelationshipAdd(relationship: ModelUserRelationship) = update(
+    /**
+     * `RELATIONSHIP_ADD` only carries a nickname when one was set; an omitted nickname must not
+     * erase an existing one. Only [handleRelationshipUpdate] treats a null nickname as a clear,
+     * matching React Native's relationship store.
+     */
+    @StoreThread fun handleRelationshipAdd(relationship: ModelUserRelationship) =
+        applyRelationship(relationship, clearMissingNickname = false)
+
+    /** `RELATIONSHIP_UPDATE` replaces the nickname and clears it when the payload has none. */
+    @StoreThread fun handleRelationshipUpdate(relationship: ModelUserRelationship) =
+        applyRelationship(relationship, clearMissingNickname = true)
+
+    @StoreThread
+    private fun applyRelationship(relationship: ModelUserRelationship, clearMissingNickname: Boolean) = update(
         types = { it[relationship.id] = relationship.type },
         nicks = { nicks ->
             val nickname = relationship.nickname?.takeUnless(String::isBlank)
-            if (nickname == null) nicks.remove(relationship.id) else nicks[relationship.id] = nickname
+            when {
+                nickname != null -> nicks[relationship.id] = nickname
+                clearMissingNickname -> nicks.remove(relationship.id)
+            }
         },
         ignores = { if (relationship.userIgnored) it.add(relationship.id) else it.remove(relationship.id) },
         sinces = { sinces ->

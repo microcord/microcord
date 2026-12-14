@@ -384,13 +384,14 @@ abstract class ChatListEntry : MGRecyclerDataPayload {
             guildRoles: Map<Long, GuildRole>?,
             animateEmojis: Boolean,
             renderEmbeds: Boolean,
+            friendNicknames: Map<Long, String>? = null,
         ): Collection<ChatListEntry> {
             if (!renderEmbeds) return emptyList()
             val mostRecentMessage = threadEmbedMetadata?.mostRecentMessage
             val roleMentions = guildRoles
                 .takeIf { RoleUtils.containsRoleMentions(mostRecentMessage?.content) }
             val nickOrUsernames = mostRecentMessage
-                ?.let { nickOrUsernames(it, channel, channelMembers) }
+                ?.let { nickOrUsernames(it, channel, channelMembers, friendNicknames) }
                 ?: emptyMap()
             return listOf(
                 ThreadEmbedEntry(
@@ -510,22 +511,26 @@ abstract class ChatListEntry : MGRecyclerDataPayload {
         }
 
         /**
-         * The display name each user mentioned by this message should render as: the guild nickname
-         * when there is one, otherwise the account username, with group-DM nicknames winning over
-         * both.
+         * The display name each user named by this message should render as.
+         *
+         * Matches React Native: the guild nickname wins in a guild, the friend nickname wins in a
+         * private channel, and both fall back to the account display name then username.
          */
         internal fun nickOrUsernames(
             message: Message,
             channel: Channel,
             guildMembers: Map<Long, GuildMember>,
+            friendNicknames: Map<Long, String>? = null,
         ): Map<Long, String> {
             val names = HashMap<Long, String>()
-            // The two kinds of nickname do not compete: outside a guild the friend nickname is the
-            // name, inside one only the member nick is.
             val isPrivate = channel.isPrivate()
             fun put(user: com.discord.api.user.User) {
                 val nick = if (isPrivate) {
-                    NicknameUtils.getFriendNickname(user.id)
+                    if (friendNicknames != null) {
+                        friendNicknames[user.id]?.takeUnless(String::isBlank)
+                    } else {
+                        NicknameUtils.getFriendNickname(user.id)
+                    }
                 } else {
                     guildMembers[user.id]?.identityNick()
                         ?: user.member?.nick?.takeUnless { FeatureFlags.disableServerProfilesEnabled() }
@@ -533,8 +538,8 @@ abstract class ChatListEntry : MGRecyclerDataPayload {
                 names[user.id] = user.getDisplayName(nick)
             }
             message.author?.let(::put)
+            message.interaction?.user?.let(::put)
             message.mentions.orEmpty().forEach(::put)
-            channel.nicks.orEmpty().forEach { names[it.id] = it.nick }
             return names
         }
 

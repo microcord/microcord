@@ -132,6 +132,15 @@ class ChannelUtilsTest {
         }
     }
 
+    @Test fun `display name accepts an observed friend nickname map`() {
+        val recipients = listOf(user(1, "ada"), user(2, "grace", globalName = "Grace Display"))
+        val group = channel(type = Channel.GROUP_DM, name = null, recipients = recipients)
+
+        assertEquals("Countess, Grace Display", group.getDisplayName(mapOf(1L to "Countess", 2L to "  ")))
+        assertEquals("squad", channel(type = Channel.GROUP_DM, name = "squad", recipients = recipients)
+            .getDisplayName(mapOf(1L to "Countess")))
+    }
+
     @Test fun `pinned reads the channel flag`() {
         assertFalse(channel(type = Channel.PUBLIC_THREAD).isPinned())
         assertFalse(channel(type = Channel.PUBLIC_THREAD, flags = Channel.FLAGS_NONE).isPinned())

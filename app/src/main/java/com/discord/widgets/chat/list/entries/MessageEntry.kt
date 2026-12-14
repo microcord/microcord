@@ -38,6 +38,8 @@ data class MessageEntry(
     val ctaData: CtaData? = null,
     val permissionsForChannel: Long?,
     override val isPendingReply: Boolean = false,
+    /** True for DM/group-DM rows, where `nickOrUsernames` carries the friend nickname. */
+    val isPrivateChannel: Boolean = false,
 ) : ChatListEntry() {
 
     override val highlightMessage: Message get() = message

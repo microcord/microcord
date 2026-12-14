@@ -168,9 +168,23 @@ var friendNicknameResolver: (Long) -> String? = { null }
  * comma-separated recipient names, each of which a friend nickname overrides. Everything else falls
  * back to the empty string rather than `null` so callers never render "null".
  */
-fun Channel.getDisplayName(): String {
+fun Channel.getDisplayName(): String = privateDisplayName(friendNicknameResolver)
+
+/**
+ * [getDisplayName] against an observed friend-nickname map.
+ *
+ * Use this from models that already observe `StoreUserRelationships.observeNicknames()` so a
+ * nickname edit or late READY payload rebuilds the title immediately instead of reading whichever
+ * snapshot the global resolver happened to hold when the model was last built.
+ */
+fun Channel.getDisplayName(friendNicknames: Map<Long, String>): String =
+    privateDisplayName { friendNicknames[it] }
+
+private inline fun Channel.privateDisplayName(crossinline friendNickname: (Long) -> String?): String {
     if (isPrivate() && name.isNullOrEmpty()) {
-        return recipients?.joinToString { friendNicknameResolver(it.id) ?: it.displayName } ?: ""
+        return recipients?.joinToString { recipient ->
+            friendNickname(recipient.id)?.takeUnless(String::isBlank) ?: recipient.displayName
+        } ?: ""
     }
     return name ?: ""
 }

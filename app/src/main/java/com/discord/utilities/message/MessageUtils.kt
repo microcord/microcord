@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.discord.R
 import com.discord.api.channel.Channel
-import com.discord.api.channel.ChannelRecipientNick
+import com.discord.api.channel.isPrivate
 import com.discord.api.message.role_subscription.RoleSubscriptionData
 import com.discord.api.sticker.StickerFormatType
 import com.discord.api.sticker.StickerPartial
@@ -13,6 +13,7 @@ import com.discord.i18n.I18nHooks
 import com.discord.i18n.i18nRender
 import com.discord.models.member.GuildMember
 import com.discord.models.message.Message
+import com.discord.stores.StoreStream
 import com.discord.utilities.locale.LocaleManager
 import com.discord.utilities.time.TimeUtils
 import java.util.Locale
@@ -55,10 +56,11 @@ object MessageUtils {
      * The name to show for every user this message can name: its mentions, its author, and the
      * invoking user of a slash command.
      *
-     * Resolution is per *channel*, not global — a group DM carries its own `nicks` list which wins
-     * over the guild nickname, which in turn wins over the username. Building the whole map once
-     * per message is what stops the renderer doing a store lookup per mention while it walks the
-     * text.
+     * Resolution matches React Native's `NicknameUtils.getNickname` + `getName`: inside a guild the
+     * guild nickname wins; inside a private channel the friend nickname wins; both fall back to the
+     * account display name and then the username. Group-DM `channel.nicks` are not part of modern
+     * React Native's name resolution. Building the whole map once per message is what stops the
+     * renderer doing a store lookup per mention while it walks the text.
      */
     @JvmStatic
     @JvmOverloads
@@ -66,14 +68,14 @@ object MessageUtils {
         message: Message,
         channel: Channel?,
         guildMembers: Map<Long, GuildMember>,
-        nicks: List<ChannelRecipientNick>? = null,
+        friendNicknames: Map<Long, String>? = null,
     ): Map<Long, String> = getNickOrUsernames(
         mentions = message.mentions,
         author = message.author,
         interactionUser = message.interaction?.user,
         channel = channel,
         guildMembers = guildMembers,
-        nicks = nicks,
+        friendNicknames = friendNicknames,
     )
 
     /**
@@ -88,41 +90,33 @@ object MessageUtils {
         interactionUser: User?,
         channel: Channel?,
         guildMembers: Map<Long, GuildMember>,
-        nicks: List<ChannelRecipientNick>? = null,
+        friendNicknames: Map<Long, String>? = null,
     ): Map<Long, String> {
         val result = HashMap<Long, String>((mentions?.size ?: 0) + 1)
-        val effectiveNicks = nicks ?: channel?.nicks
+        val isPrivate = channel?.isPrivate() == true
+        val guildId = channel?.guildId?.takeIf { it != 0L }
         fun put(user: User) {
-            result[user.id] = nickOrUsername(
-                user,
-                guildMembers[user.id],
-                effectiveNicks,
-                NicknameUtils.getNickname(channel?.guildId, channel?.id, user.id),
-            )
+            val guildMember = guildMembers[user.id]
+            val nickname = when {
+                channel == null -> null
+                isPrivate -> if (friendNicknames != null) {
+                    friendNicknames[user.id]?.takeUnless(String::isBlank)
+                } else {
+                    NicknameUtils.getFriendNickname(user.id)
+                }
+                else -> if (guildMember != null) {
+                    guildMember.identityNick()
+                } else {
+                    guildId?.let { StoreStream.getGuilds().getMember(it, user.id)?.identityNick() }
+                }
+            }
+            result[user.id] = user.getDisplayName(nickname)
         }
         mentions?.forEach(::put)
         author?.let(::put)
         interactionUser?.let(::put)
         return result
     }
-
-    /**
-     * Channel nick, then guild nick, then the account display name.
-     *
-     * The reference reaches this through `GuildMember.Companion.getNickOrUsername(user, member,
-     * channel, nicks)`; the target's model only exposes the two-argument form, so the channel-nick
-     * step lives here until that overload lands.
-     */
-    private fun nickOrUsername(
-        user: User,
-        guildMember: GuildMember?,
-        nicks: List<ChannelRecipientNick>?,
-        contextNickname: String?,
-    ): String = user.getDisplayName(
-        contextNickname ?: nicks?.firstOrNull { it.id == user.id }?.nick
-            ?.takeUnless { com.discord.utilities.feature.FeatureFlags.disableServerProfilesEnabled() }
-            ?: guildMember?.identityNick(),
-    )
 
     /**
      * Which of the thirteen "user joined" greetings a join message shows.

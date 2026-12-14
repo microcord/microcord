@@ -278,7 +278,7 @@ class MobileReportsViewModel @JvmOverloads constructor(
         val myId = StoreStream.getUsers().getMe().id
         val members = StoreStream.getGuilds().getMembers()[channel.guildId].orEmpty()
         val roles = StoreStream.getGuilds().getRoles()[channel.guildId].orEmpty()
-        val names = MessageUtils.getNickOrUsernames(message, channel, members, channel.nicks)
+        val names = MessageUtils.getNickOrUsernames(message, channel, members)
         val rendered = DiscordParser.parseChannelMessage(
             context,
             message.content?.replace("\n", " "),

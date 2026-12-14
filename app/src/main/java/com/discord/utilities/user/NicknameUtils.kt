@@ -5,17 +5,20 @@ import com.discord.models.user.User
 import com.discord.stores.StoreStream
 import com.discord.utilities.user.UserUtils.getDisplayName
 import com.discord.api.user.User as ApiUser
-import com.discord.utilities.feature.FeatureFlags
 
 /**
- * Resolves the name to show for a user in a given context.
+ * Resolves the name to show for a user in a given context, matching React Native:
  *
- * The two kinds of nickname never compete: a guild nickname applies inside that guild, a friend
- * nickname only outside guilds and only in a DM or group DM. So a friend you have renamed still
- * shows their server nickname in a server.
+ * - Guild context: guild nickname, then account display name (`global_name`), then username.
+ *   Friend nicknames never apply inside a guild, even when the member has no guild nickname.
+ * - Private channel (DM or GROUP_DM): friend nickname, then account display name, then username.
+ * - Guildless/global surfaces: friend nickname, then account display name, then username.
  *
- * Callers that already hold the relevant nickname should use [UserUtils.getDisplayName] directly;
- * this is for the ones that only have ids.
+ * "Disable Server Profiles" strips the guild nickname through `GuildMember.identityNick()`; friend
+ * nicknames are not server profiles and stay visible in private and guildless contexts.
+ *
+ * Callers that already hold the relevant nickname or an observed nickname map should use
+ * [UserUtils.getDisplayName] directly; this is for the ones that only have ids.
  */
 object NicknameUtils {
 

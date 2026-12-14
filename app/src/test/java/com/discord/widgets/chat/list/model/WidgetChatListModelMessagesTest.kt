@@ -146,6 +146,28 @@ class WidgetChatListModelMessagesTest {
         assertEquals(1, model.items.count { it is TimestampEntry })
     }
 
+    @Test fun privateChatRowsUseFriendNicknamesEvenWithServerProfilesDisabled() {
+        val dm = channel().copy(
+            type = Channel.DM,
+            guildId = 0,
+            name = null,
+            recipients = listOf(User(7, "diemos12", globalName = "Diemos12")),
+        )
+        FeatureFlags.setDisableServerProfilesEnabled(true)
+        try {
+            val model = WidgetChatListModelMessages.build(
+                dm, metadata(listOf(message(1L, 1_000L))),
+                inviteResolver = InviteEmbedResolver.UNRESOLVED,
+                friendNicknames = mapOf(7L to "Sarah"),
+            )
+            val row = model.items.filterIsInstance<MessageEntry>().single()
+            assertEquals("Sarah", row.nickOrUsernames[7L])
+            assertTrue(row.isPrivateChannel)
+        } finally {
+            FeatureFlags.setDisableServerProfilesEnabled(false)
+        }
+    }
+
     @Test fun fetchedMentionNamesAndPendingStateChangeTheRowNameMap() {
         val names = mutableMapOf<Long, String>()
 

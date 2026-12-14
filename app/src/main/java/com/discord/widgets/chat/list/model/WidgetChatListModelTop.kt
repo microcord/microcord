@@ -42,6 +42,7 @@ data class WidgetChatListModelTop(val item: ChatListEntry) {
         val channelOwnerUser: User?,
         val mutualGuilds: List<Guild>,
         val parentChannel: Channel?,
+        val friendNicknames: Map<Long, String> = emptyMap(),
     )
 
     companion object {
@@ -92,7 +93,7 @@ data class WidgetChatListModelTop(val item: ChatListEntry) {
             if (channel.isPrivate()) {
                 return StartOfPrivateChatEntry(
                     channelId = channel.id,
-                    channelName = channel.getDisplayName(),
+                    channelName = channel.getDisplayName(inputs.friendNicknames),
                     channelType = channel.type,
                     channelIcon = IconUtils.getForChannel(channel),
                     isSystemDM = channel.isSystemDM(),
@@ -134,12 +135,18 @@ data class WidgetChatListModelTop(val item: ChatListEntry) {
                 stores.getGuildsSorted().observeOrderedGuilds(),
                 stores.getGuilds().observeComputed(),
             ) { guilds, members -> guilds.values.filter { members[it.id]?.containsKey(recipientId) == true } }
+            val friendNicknames = if (channel.isPrivate()) {
+                stores.getUserRelationships().observeNicknames()
+            } else {
+                Observable.just(emptyMap())
+            }
             val secondary = Observable.combineLatest(
                 stores.getGuilds().observeGuildMember(channel.guildId, channel.ownerId)
                     .leadingEdgeThrottle(1, TimeUnit.SECONDS),
                 stores.getUsers().observeUser(channel.ownerId),
                 mutualGuilds,
                 stores.getChannels().observeChannel(channel.parentId),
+                friendNicknames,
                 ::SecondaryInputs,
             )
             return Observable.combineLatest(primary, secondary) { first, second ->
@@ -154,6 +161,7 @@ data class WidgetChatListModelTop(val item: ChatListEntry) {
                         second.ownerUser,
                         second.mutualGuilds,
                         second.parentChannel,
+                        second.friendNicknames,
                     ),
                 )
             }
@@ -171,6 +179,7 @@ data class WidgetChatListModelTop(val item: ChatListEntry) {
             val ownerUser: User?,
             val mutualGuilds: List<Guild>,
             val parentChannel: Channel?,
+            val friendNicknames: Map<Long, String>,
         )
     }
 }

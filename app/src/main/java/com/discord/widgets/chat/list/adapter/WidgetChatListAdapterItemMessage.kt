@@ -1095,9 +1095,9 @@ class WidgetChatListAdapterItemMessage(
     ) {
         val guildIdentityEnabled = !FeatureFlags.disableServerProfilesEnabled()
         configureReplyAvatar(replyAuthor, (replyGuildMember ?: messageEntry.author).takeIf { guildIdentityEnabled })
-        val name = if (guildIdentityEnabled) {
-            messageEntry.nickOrUsernames[replyAuthor.id] ?: replyAuthor.displayName
-        } else replyAuthor.displayName
+        // The map already stripped guild nicknames when server profiles are disabled, while still
+        // carrying the friend nickname in a DM/group DM.
+        val name = messageEntry.nickOrUsernames[replyAuthor.id] ?: replyAuthor.displayName
         configureReplyName(name, authorTextColor(replyGuildMember), didMention)
     }
 
@@ -1351,13 +1351,17 @@ class WidgetChatListAdapterItemMessage(
 
 /**
  * The name this message's author renders as — the guild nickname where there is one, otherwise the
- * account username. The mapping is resolved once, when the row's entry is built, so every row that
- * mentions the same person agrees on what to call them.
+ * friend nickname in a private channel, otherwise the account display name. The mapping is
+ * resolved once, when the row's entry is built, so every row that mentions the same person agrees
+ * on what to call them.
  */
 internal fun MessageEntry.authorDisplayName(
     guildIdentityEnabled: Boolean = !FeatureFlags.disableServerProfilesEnabled(),
 ): String? = message.author?.let { author ->
-    if (guildIdentityEnabled) nickOrUsernames[author.id]
+    // Server-profile disabling strips guild nicknames only; the name map already reflects that,
+    // and in private channels it carries the friend nickname regardless of the flag.
+    val name = nickOrUsernames[author.id]
+    if (guildIdentityEnabled || isPrivateChannel) name ?: author.displayName
     else author.globalName?.takeIf(String::isNotBlank) ?: author.username
 }
 

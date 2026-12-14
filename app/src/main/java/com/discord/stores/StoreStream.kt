@@ -2396,7 +2396,7 @@ class StoreStream private constructor(
         // An update is an upsert of the same shape; it is what carries a friend nickname change.
         dispatchSubscribe(events.relationshipUpdate, "streamRelationshipUpdate") { relationship ->
             users.handleUserRelationshipAdd(relationship)
-            userRelationships.handleRelationshipAdd(relationship)
+            userRelationships.handleRelationshipUpdate(relationship)
         }
         dispatchSubscribe(events.relationshipRemove, "streamRelationshipRemove", userRelationships::handleRelationshipRemove)
         dispatchSubscribe(events.friendSuggestionCreate, "friendSuggestionCreate", friendSuggestions::handleFriendSuggestionCreate)

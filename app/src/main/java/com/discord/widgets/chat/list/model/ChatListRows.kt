@@ -81,6 +81,8 @@ object ChatListRows {
         val autoPlayGifs: Boolean = true,
         val renderEmbeds: Boolean = true,
         val inviteResolver: InviteEmbedResolver = InviteEmbedResolver.UNRESOLVED,
+        /** Observed friend nicknames, used by private-channel rows instead of a store snapshot. */
+        val friendNicknames: Map<Long, String> = emptyMap(),
     )
 
     /** The whole channel, newest row first. */
@@ -142,7 +144,10 @@ object ChatListRows {
         val author = state.guildMembers[message.author?.id]
         val messageState = state.messageStates[message.id]
         val roles = state.guildRoles.takeIf { RoleUtils.containsRoleMentions(message.content) }
-        val nickOrUsernames = ChatListEntry.nickOrUsernames(message, channel, state.guildMembers)
+        val nickOrUsernames = ChatListEntry.nickOrUsernames(
+            message, channel, state.guildMembers,
+            friendNicknames = state.friendNicknames.takeIf { channel.isPrivate() && it.isNotEmpty() },
+        )
 
         val rows = ArrayList<ChatListEntry>()
         rows += MessageEntry(
@@ -155,6 +160,7 @@ object ChatListRows {
             isExpandedBlocked = false,
             animateEmojis = state.animateEmojis,
             permissionsForChannel = state.permissions,
+            isPrivateChannel = channel.isPrivate(),
         )
         rows += forwardedRows(state, message, forwardDepth)
         rows += ChatListEntry.createEmbedEntries(
@@ -291,9 +297,15 @@ object ChatListRows {
      * One message rendered for a context list (pinned messages, recent mentions), preceded by the
      * header naming the guild and channel it came from.
      */
-    fun contextMessageRows(state: State, message: Message): List<ChatListEntry> =
-        listOf(MessageHeaderEntry(message, state.guild?.name, state.channel.getDisplayName())) +
+    fun contextMessageRows(state: State, message: Message): List<ChatListEntry> {
+        val channelName = channelDisplayName(state.channel, state.friendNicknames)
+        return listOf(MessageHeaderEntry(message, state.guild?.name, channelName)) +
             messageRows(state, message)
+    }
+
+    private fun channelDisplayName(channel: Channel, friendNicknames: Map<Long, String>): String =
+        if (channel.isPrivate() && friendNicknames.isNotEmpty()) channel.getDisplayName(friendNicknames)
+        else channel.getDisplayName()
 
     /** The "beginning of…" panel that heads a fully-loaded channel. */
     private fun startEntry(state: State): ChatListEntry {
@@ -301,7 +313,7 @@ object ChatListRows {
         if (channel.isPrivate()) {
             return StartOfPrivateChatEntry(
                 channelId = channel.id,
-                channelName = channel.getDisplayName(),
+                channelName = channelDisplayName(channel, state.friendNicknames),
                 channelType = channel.type,
                 channelIcon = IconUtils.getForChannel(channel),
                 isSystemDM = channel.isSystemDM(),
@@ -325,7 +337,7 @@ object ChatListRows {
             threadCreatorMember = creator,
             // Only the guild nickname is reachable here; the account username would need
             // `StoreUser`, which this builder does not take.
-            threadCreatorName = creator?.nick.orEmpty(),
+            threadCreatorName = creator?.identityNick().orEmpty(),
             // Every voice and stage channel carries a chat; the guild feature that used to gate
             // this is inert on current Discord.
             isTextInVoice = channel.isGuildVocalChannel(),

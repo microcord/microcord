@@ -49,10 +49,19 @@ class StoreUserRelationshipNicknamesTest {
     }
 
     @Test
-    fun `clearing a nickname removes it`() {
+    fun `an add without a nickname keeps the existing one`() {
         dispatch { store.handleConnectionOpen(payload(relationship(7L, nickname = "Ada"))) }
 
         dispatch { store.handleRelationshipAdd(relationship(7L, nickname = null)) }
+
+        assertEquals("Ada", store.getNickname(7L))
+    }
+
+    @Test
+    fun `an update clears the nickname when it has none`() {
+        dispatch { store.handleConnectionOpen(payload(relationship(7L, nickname = "Ada"))) }
+
+        dispatch { store.handleRelationshipUpdate(relationship(7L, nickname = null)) }
 
         assertNull(store.getNickname(7L))
     }

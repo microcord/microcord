@@ -28,6 +28,19 @@ class WidgetChatListAdapterEventsHandlerTest {
         assertNull(chatIdentityMember(member, disableServerProfiles = true))
     }
 
+    @Test fun disabledServerProfilesKeepFriendNicknameInPrivateChannel() {
+        val author = User(8L, "diemos12", globalName = "Diemos12")
+        val message = Message(id = 1L, channelId = 5L, author = author, type = 0)
+        val entry = MessageEntry(
+            message, null, null, roles = null,
+            nickOrUsernames = mapOf(8L to "Sarah"), isExpandedBlocked = false,
+            permissionsForChannel = null, isPrivateChannel = true,
+        )
+
+        assertEquals("Sarah", entry.authorDisplayName(guildIdentityEnabled = true))
+        assertEquals("Sarah", entry.authorDisplayName(guildIdentityEnabled = false))
+    }
+
     @Test fun componentInteractionDataMatchesButtonAndSelectPayloads() {
         assertNull(WidgetChatListAdapterEventsHandler.componentInteractionData(null, null, ComponentType.BUTTON))
 

@@ -23,6 +23,7 @@ import com.discord.utilities.guilds.RoleUtils
 import com.discord.utilities.message.MessageUtils
 import com.discord.utilities.permissions.PermissionUtils
 import com.discord.utilities.time.ClockFactory
+import com.discord.utilities.user.UserUtils.getDisplayName
 import com.discord.widgets.botuikit.BotComponentExperiments
 import com.discord.widgets.botuikit.ComponentChatListState
 import com.discord.widgets.botuikit.ComponentStateMapper
@@ -133,12 +134,18 @@ data class WidgetChatListModelMessages(
                 stores.getUserSettings().observeIsAutoPlayGifsEnabled(false),
                 ::SecondInputs,
             )
+            val friendNicknames = if (channel.isPrivate()) {
+                stores.getUserRelationships().observeNicknames()
+            } else {
+                Observable.just(emptyMap())
+            }
             val third = Observable.combineLatest(
                 stores.getUserSettings().observeIsRenderEmbedsEnabled(),
                 stores.getUsers().observeMeId(),
                 ComponentChatListState.observeChatListComponentState(),
                 observeInviteResolver(),
                 observeUncachedUserUpdates(),
+                friendNicknames,
                 ::ThirdInputs,
             )
             return Observable.combineLatest(first, second, third) { a, b, c ->
@@ -160,6 +167,7 @@ data class WidgetChatListModelMessages(
                     componentStoreState = c.components,
                     inviteResolver = c.inviteResolver,
                     userUpdates = c.userUpdates,
+                    friendNicknames = c.friendNicknames,
                 )
             }
         }
@@ -175,12 +183,18 @@ data class WidgetChatListModelMessages(
                 stores.getUserSettings().observeIsAnimatedEmojisEnabled(false),
                 ::SingleFirstInputs,
             )
+            val friendNicknames = if (channel.isPrivate()) {
+                stores.getUserRelationships().observeNicknames()
+            } else {
+                Observable.just(emptyMap())
+            }
             val second = Observable.combineLatest(
                 stores.getUserSettings().observeIsAutoPlayGifsEnabled(false),
                 stores.getUsers().observeMeId(),
                 stores.getUserSettings().observeIsRenderEmbedsEnabled(),
                 observeInviteResolver(),
                 observeUncachedUserUpdates(),
+                friendNicknames,
                 ::SingleSecondInputs,
             )
             return Observable.combineLatest(first, second) { a, b ->
@@ -189,7 +203,7 @@ data class WidgetChatListModelMessages(
                     channel, a.members, a.roles, emptySet(), emptySet(), null, null, message,
                     a.metadata.messageState[messageId], a.metadata.messageReplyState, false, false,
                     null, a.animateEmojis, b.autoPlayGifs, b.renderEmbeds, b.meUserId, false,
-                    emptyMap(), b.inviteResolver, false, b.userUpdates,
+                    emptyMap(), b.inviteResolver, false, b.userUpdates, b.friendNicknames,
                 )
             }
         }
@@ -212,6 +226,7 @@ data class WidgetChatListModelMessages(
             componentStoreState: Map<Long, ComponentChatListState.ComponentStoreState> = emptyMap(),
             inviteResolver: InviteEmbedResolver,
             userUpdates: UserUpdates = UserUpdates(),
+            friendNicknames: Map<Long, String> = emptyMap(),
         ): WidgetChatListModelMessages {
             val items = Items(metadata.messages.size)
             var nextDayTimestamp = 0L
@@ -283,7 +298,7 @@ data class WidgetChatListModelMessages(
                             getThreadStarterMessageItems(
                                 parentChannel, channel, guildMembers, guildRoles, blockedAuthorIds, ignoredAuthorIds,
                                 message, metadata, animateEmojis, autoPlayGifs, renderEmbeds, meUserId,
-                                componentStoreState, inviteResolver, userUpdates,
+                                componentStoreState, inviteResolver, userUpdates, friendNicknames,
                             ),
                         )
                     } else {
@@ -295,7 +310,7 @@ data class WidgetChatListModelMessages(
                                 message, metadata.messageState[message.id], metadata.messageReplyState,
                                 blockedChunkExpanded, concatenate, permissionsForChannel, animateEmojis,
                                 autoPlayGifs, renderEmbeds, meUserId, true, componentStoreState,
-                                inviteResolver, false, userUpdates,
+                                inviteResolver, false, userUpdates, friendNicknames,
                             ),
                         )
                     }
@@ -340,6 +355,7 @@ data class WidgetChatListModelMessages(
             inviteResolver: InviteEmbedResolver,
             isThreadStarterMessage: Boolean = false,
             userUpdates: UserUpdates = UserUpdates(),
+            friendNicknames: Map<Long, String> = emptyMap(),
         ): List<ChatListEntry> {
             val rows = ArrayList<ChatListEntry>()
             val replyState = resolveReplyState(message, repliedMessages)
@@ -350,7 +366,7 @@ data class WidgetChatListModelMessages(
                         threadEmbedMetadata, replied, messageState, repliedMessages, blockedChunkExpanded,
                         false, null, animateEmojis, autoPlayGifs, renderEmbeds, meUserId, false,
                         emptyMap(), inviteResolver, false,
-                        userUpdates,
+                        userUpdates, friendNicknames,
                     ).let(::findMessageEntry)
                 }
                 val repliedAuthorId =
@@ -366,13 +382,21 @@ data class WidgetChatListModelMessages(
             val author = guildMembers[message.author?.id]
             val firstMention = guildMembers[message.mentions?.firstOrNull()?.id]
             val roles = guildRoles.takeIf { RoleUtils.containsRoleMentions(message.content) }
-            val names = MessageUtils.getNickOrUsernames(message, channel, guildMembers, channel.nicks).toMutableMap()
+            val names = MessageUtils.getNickOrUsernames(
+                message,
+                channel,
+                guildMembers,
+                friendNicknames.takeIf { channel.isPrivate() },
+            ).toMutableMap()
             if (FeatureFlags.fetchUncachedUsersEnabled()) {
                 mergeFetchedMentionNames(
                     names,
                     message.content.orEmpty(),
                     userUpdates.users,
                     userUpdates.fetchingUserIds,
+                    friendNicknames = friendNicknames.takeIf { channel.isPrivate() },
+                    guildMembers = guildMembers,
+                    isPrivateChannel = channel.isPrivate(),
                 )
             }
             val interactionAuthor = guildMembers[message.interaction?.user?.id]
@@ -422,6 +446,7 @@ data class WidgetChatListModelMessages(
                         autoPlayGifs = autoPlayGifs,
                         renderEmbeds = renderEmbeds,
                         inviteResolver = inviteResolver,
+                        friendNicknames = friendNicknames,
                     ),
                     message,
                 )
@@ -439,6 +464,7 @@ data class WidgetChatListModelMessages(
                 isThreadStarterMessage, isForumPostFirstMessage, isForumPostAuthor,
                 parseCtaData(message, meUserId, guildMembers, channel, permissionsForChannel),
                 permissionsForChannel,
+                isPrivateChannel = channel.isPrivate(),
             )
             if (customize) rows += hostedAccessories
             val threadSpineStart = rows.size
@@ -470,7 +496,7 @@ data class WidgetChatListModelMessages(
                 for (index in threadSpineStart until rows.size) rows[index].shouldShowThreadSpine = true
                 rows += ChatListEntry.createThreadEmbedEntries(
                     channel, guildMembers, message, thread, threadEmbedMetadata, guildRoles,
-                    animateEmojis, renderEmbeds,
+                    animateEmojis, renderEmbeds, friendNicknames,
                 )
             }
             if (message.isEphemeralMessage() || (message.isInteraction() && message.isFailed())) {
@@ -556,13 +582,14 @@ data class WidgetChatListModelMessages(
             componentStoreState: Map<Long, ComponentChatListState.ComponentStoreState>,
             inviteResolver: InviteEmbedResolver,
             userUpdates: UserUpdates,
+            friendNicknames: Map<Long, String>,
         ): List<ChatListEntry> {
             val (starter, starterChannel) = getThreadStarterMessageAndChannel(parentChannel, channel, message, metadata)
             return getMessageItems(
                 starterChannel, guildMembers, guildRoles, blockedAuthorIds, ignoredAuthorIds, null, null, starter,
                 metadata.messageState[starter.id], metadata.parentChannelMessageReplyState, false, false,
                 null, animateEmojis, autoPlayGifs, renderEmbeds, meUserId, true,
-                componentStoreState, inviteResolver, true, userUpdates,
+                componentStoreState, inviteResolver, true, userUpdates, friendNicknames,
             )
         }
 
@@ -692,6 +719,7 @@ data class WidgetChatListModelMessages(
             val components: Map<Long, ComponentChatListState.ComponentStoreState>,
             val inviteResolver: InviteEmbedResolver,
             val userUpdates: UserUpdates,
+            val friendNicknames: Map<Long, String>,
         )
 
         private data class SingleFirstInputs(
@@ -708,6 +736,7 @@ data class WidgetChatListModelMessages(
             val renderEmbeds: Boolean,
             val inviteResolver: InviteEmbedResolver,
             val userUpdates: UserUpdates,
+            val friendNicknames: Map<Long, String>,
         )
 
         internal data class UserUpdates(
@@ -720,12 +749,21 @@ data class WidgetChatListModelMessages(
             content: String,
             users: Map<Long, com.discord.models.user.User>,
             fetchingUserIds: Set<Long>,
+            friendNicknames: Map<Long, String>? = null,
+            guildMembers: Map<Long, GuildMember> = emptyMap(),
+            isPrivateChannel: Boolean = false,
         ) {
             USER_MENTION.findAll(content).forEach { match ->
                 val userId = match.groupValues[1].toLongOrNull() ?: return@forEach
                 val user = users[userId]
-                if (user != null) names[userId] = user.globalName ?: user.username
-                else if (userId in fetchingUserIds) names[userId] = FETCHING_USER
+                if (user != null) {
+                    val nickname = if (isPrivateChannel) {
+                        friendNicknames?.get(userId)?.takeUnless(String::isBlank)
+                    } else {
+                        guildMembers[userId]?.identityNick()
+                    }
+                    names[userId] = user.getDisplayName(nickname)
+                } else if (userId in fetchingUserIds) names[userId] = FETCHING_USER
             }
         }
 
