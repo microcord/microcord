@@ -222,10 +222,6 @@ class StoreChannelsSelected(
 
     // -- Reads ----------------------------------------------------------------------------------
 
-    @StoreThread
-    internal fun getSelectedChannelIdsInternal(): Map<Long, Long> =
-        userChannelSelections.mapValues { it.value.id }
-
     fun getId(): Long = selectedChannelSnapshot.id
 
     fun getSelectedChannel(): Channel? = selectedChannelSnapshot.maybeChannel

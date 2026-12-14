@@ -324,6 +324,13 @@ class StoreGifPicker(
         }
     }
 
+    /** Reads the history again after the signed-in account's saved state came back. */
+    @StoreThread
+    internal fun restore() {
+        restored = false
+        ensureRestored()
+    }
+
     @StoreThread
     fun handlePreLogout() {
         restored = true

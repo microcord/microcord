@@ -25,6 +25,13 @@ class StoreExpressionPickerNavigation(
         markChanged()
     }
 
+    /** Reads the tab again after the signed-in account's saved state came back. */
+    @StoreThread
+    fun restore() {
+        selectedTab = null
+        markChanged()
+    }
+
     @StoreThread
     override fun snapshotData() {
         selectedTab?.let { selectedTabPersister.set(it, persist = true) }

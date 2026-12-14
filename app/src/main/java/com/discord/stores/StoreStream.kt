@@ -3344,13 +3344,14 @@ class StoreStream private constructor(
             if (authentication.isSwitchingAccount()) {
                 Persister.reset(includeDeviceScoped = false)
                 SharedPreferencesProvider.clearUserScoped()
-                if (ClientBackend.hasPendingSwitch() && ::applicationContext.isInitialized) {
+                reloadAccountPreferences()
+                val crossBackendTarget = ClientBackend.peekPendingSwitch()
+                if (crossBackendTarget != null && ::applicationContext.isInitialized) {
+                    // The next process reads everything at startup, so the whole stash goes back now,
+                    // server caches included: they and the client data state came out together.
+                    Persister.unstash(multiAccount.stashDir(crossBackendTarget))
+                    SharedPreferencesProvider.unstashUserScoped(crossBackendTarget)
                     ClientBackend.restartProcess(applicationContext)
-                }
-                multiAccountSwitch.getPending()?.let { multiAccount.getNavigation(it.targetUserId) }?.let {
-                    it.selectedGuildIds?.let(guildSelected::restore)
-                    expandedGuildFolders.restore(it.openFolderIds)
-                    channelsSelected.restore(it.selectedChannelIds)
                 }
             } else {
                 Persister.reset()
@@ -3422,6 +3423,38 @@ class StoreStream private constructor(
         authentication.switchAccountToken(token)
     }
 
+    /**
+     * Gives an account back what it kept locally when another account took over
+     * ([handlePreLogoutInternal]): navigation, collapsed categories, recent GIFs, stickers and
+     * commands, the tray tab, seen notices and its own settings. Runs first thing on READY, so
+     * the stores below prune against the session as usual. Server caches stay out: the stores
+     * already hold this session's data, and the client data state must describe what they hold.
+     */
+    @StoreThread
+    private fun restoreAccountStash(userId: Long) {
+        val dir = multiAccount.stashDir(userId)
+        if (!dir.exists()) return
+        Persister.unstash(dir, ACCOUNT_LOCAL_KEYS)
+        if (SharedPreferencesProvider.unstashUserScoped(userId)) reloadAccountPreferences()
+        guildSelected.restore()
+        expandedGuildFolders.restore()
+        channelsSelected.restore()
+        collapsedChannelCategories.restore()
+        collapsedVoiceChannels.restore()
+        unreadSettingNotice.restore()
+        gifPicker.restore()
+        stickers.restore()
+        applicationCommandFrecency.restore()
+        expressionPickerNavigation.restore()
+    }
+
+    /** Stores that read the account's settings once, read them again after a switch changed them. */
+    @StoreThread
+    private fun reloadAccountPreferences() {
+        mediaSettings.init()
+        maskedLinks.reload()
+    }
+
     @StoreThread
     private fun handlePreLogoutInternal() {
         // Read before the user store is reset, and only for a real logout: a switch is expected to
@@ -3431,14 +3464,10 @@ class StoreStream private constructor(
         if (!switching) {
             userId?.let(multiAccount::removeAccountInternal)
         } else if (userId != null) {
-            multiAccount.saveNavigation(
-                userId,
-                StoreMultiAccount.Navigation(
-                    expandedGuildFolders.getOpenFolderIds(),
-                    channelsSelected.getSelectedChannelIdsInternal(),
-                    guildSelected.getSelectedGuildIdsInternal(),
-                ),
-            )
+            // Everything this account keeps locally waits aside until it signs in again
+            // ([restoreAccountStash]); the resets below then start the next account clean.
+            Persister.stash(multiAccount.stashDir(userId))
+            SharedPreferencesProvider.stashUserScoped(userId)
         }
         authGeneration++
         savedMessages.handlePreLogout()
@@ -3647,6 +3676,7 @@ class StoreStream private constructor(
             (payload.users.orEmpty() + listOfNotNull(payload.me)).associateBy { it.id }
         authentication.handleConnectionOpen(payload)
         users.handleConnectionOpen(payload)
+        restoreAccountStash(users.getMeInternal().id)
         val savedMessagesUserId = users.getMeInternal().id
         // READY may queue a refreshed auth token above; activate after that token's account reset.
         dispatcher.schedule {
@@ -4130,6 +4160,26 @@ class StoreStream private constructor(
          */
         private const val RTC_LATENCY_URL = "https://latency.discord.media/rtc?v=2"
         private const val GATEWAY_INIT_TIMEOUT_MS = 10_000L
+
+        /** What [restoreAccountStash] puts back in a running process: local state no server sends. */
+        private val ACCOUNT_LOCAL_KEYS = setOf(
+            StoreGuildSelected.CACHE_KEY,
+            StoreExpandedGuildFolders.CACHE_KEY_OPEN_FOLDERS,
+            StoreChannelsSelected.CACHE_KEY_SELECTED_CHANNEL_IDS,
+            StoreCollapsedChannelCategories.CACHE_KEY,
+            StoreCollapsedVoiceChannels.CACHE_KEY,
+            StoreUnreadSettingNotice.CACHE_KEY,
+            StoreGifPicker.GIF_FRECENCY_CACHE_KEY,
+            StoreGifPicker.GIF_HISTORY_CACHE_KEY,
+            StoreStickers.STICKER_FRECENCY_CACHE_KEY,
+            StoreApplicationCommandFrecency.CACHE_KEY_APPLICATION_COMMANDS,
+            StoreApplicationCommandFrecency.CACHE_KEY_LAST_USED_COMMAND,
+            StoreExpressionPickerNavigation.CACHE_KEY_SELECTED_EXPRESSION_TRAY_TAB,
+            StoreNotices.NOTICES_SEEN_CACHE_KEY,
+            StoreDirectories.DISCORD_HUB_VERIFICATION_CLICKED_KEY,
+            StoreDirectories.GUILD_SCHEDULED_EVENTS_HEADER_DISMISSED,
+            StoreDirectories.HUB_NAME_PROMPT,
+        )
         private const val GATEWAY_TAG = "ManticordGateway"
         /** Longer than [Backgrounded]'s own debounce, so a real exit is always seen. */
         private const val TASK_REMOVAL_BACKGROUND_TIMEOUT_S = 5L

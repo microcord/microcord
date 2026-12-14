@@ -41,7 +41,6 @@ class StoreGuildSelected(
     fun getSelectedGuildId(): Long = selectedGuildIdsSnapshot.firstOrNull() ?: UNSELECTED
     fun getRecentlySelectedGuildIds(): List<Long> = selectedGuildIdsSnapshot
     internal fun getSelectedGuildIdInternal(): Long = selectedGuildIds.lastOrNull() ?: UNSELECTED
-    internal fun getSelectedGuildIdsInternal(): List<Long> = selectedGuildIds.toList()
 
     fun observeSelectedGuildId(): Observable<Long> =
         observationDeck.connectRx(this, generator = ::getSelectedGuildId).distinctUntilChanged()
@@ -151,6 +150,6 @@ class StoreGuildSelected(
     companion object {
         const val UNSELECTED = 0L
         private const val MAX_SAVED_GUILD_IDS = 5
-        private const val CACHE_KEY = "STORE_GUILD_SELECTED_V5"
+        const val CACHE_KEY = "STORE_GUILD_SELECTED_V5"
     }
 }

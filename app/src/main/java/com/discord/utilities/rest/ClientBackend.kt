@@ -106,6 +106,10 @@ object ClientBackend {
 
     fun hasPendingSwitch(): Boolean = SharedPreferencesProvider.getPrefsSessionDurable().contains(CACHE_KEY_PENDING_SWITCH)
 
+    /** The account a cross-backend switch is heading for, left in place for [takePendingSwitch]. */
+    fun peekPendingSwitch(): Long? = SharedPreferencesProvider.getPrefsSessionDurable()
+        .takeIf { it.contains(CACHE_KEY_PENDING_SWITCH) }?.getLong(CACHE_KEY_PENDING_SWITCH, 0L)
+
     /** The account a cross-backend switch was heading for, consumed on read. */
     fun takePendingSwitch(): Long? {
         val prefs = SharedPreferencesProvider.getPrefsSessionDurable()

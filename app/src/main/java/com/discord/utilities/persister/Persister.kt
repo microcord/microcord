@@ -74,10 +74,26 @@ class Persister<T : Any>(
     fun getAndSet(persist: Boolean = false, setter: (T) -> T): T = set(setter(get()), persist)
 
     @JvmOverloads
-    fun clear(persist: Boolean = false): T = set(defaultValue, persist)
+    fun clear(persist: Boolean = false): T = set(freshDefault(), persist)
+
+    /**
+     * A copy of the default, since stores mutate the value they read in place: handing out the one
+     * instance would let a cleared value carry what one account recorded over to the next.
+     */
+    private fun freshDefault(): T = runCatching { requireNotNull(kryo.get()).copy(defaultValue) }.getOrDefault(defaultValue)
 
     /** Flush this owner only, so a cold restore never flushes an obsolete handle for the same key. */
     fun persistNow(): Boolean = persist()
+
+    /** Drops the value in memory so the next read takes the file again, after [unstash] replaced it. */
+    private fun reload() {
+        synchronized(this) {
+            value = freshDefault()
+            valueUnset = true
+            valueDirty = false
+        }
+        valueSubject?.onNext(get())
+    }
 
     @Synchronized
     fun getObservable(): Observable<T> {
@@ -267,6 +283,41 @@ class Persister<T : Any>(
                 } ?: true
             }
             return success
+        }
+
+        /**
+         * Moves every account-owned value (all but [deviceScoped]) into [dir], written out first so
+         * the files hold what is in memory. The live values stay until [reset] clears them.
+         */
+        fun stash(dir: File) {
+            persistAll()
+            dir.deleteRecursively()
+            dir.mkdirs()
+            live().filterNot { it.deviceScoped }.map { it.key }.toSet().forEach { key ->
+                File(filesDir, key).takeIf(File::exists)?.let { move(it, File(dir, key)) }
+            }
+        }
+
+        /**
+         * Puts back what [stash] moved to [dir], only [keys] when given, and drops the rest along with
+         * [dir]. Live values of the restored keys are read again from their files.
+         */
+        fun unstash(dir: File, keys: Set<String>? = null) {
+            val restored = dir.listFiles().orEmpty().filter { keys == null || it.name in keys }
+            restored.forEach { move(it, File(filesDir, it.name)) }
+            dir.deleteRecursively()
+            val names = restored.mapTo(HashSet()) { it.name }
+            live().filter { it.key in names }.forEach { it.reload() }
+        }
+
+        private fun live(): List<Persister<*>> = preferences.mapNotNull { it.get() }
+
+        private fun move(from: File, to: File) {
+            to.delete()
+            if (!from.renameTo(to)) {
+                from.copyTo(to, overwrite = true)
+                from.delete()
+            }
         }
 
         @JvmStatic

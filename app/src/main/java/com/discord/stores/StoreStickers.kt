@@ -46,7 +46,9 @@ class StoreStickers(
     ),
 ) : StoreV2(), StickerStore {
 
-    private val frecency: MediaFrecencyTracker by lazy { frecencyCache.get() }
+    private var frecencyState: MediaFrecencyTracker? = null
+    private val frecency: MediaFrecencyTracker
+        get() = frecencyState ?: frecencyCache.get().also { frecencyState = it }
 
     /** Sticker frecency is the account's, but is only serialised when a write is already going out. */
     val beforeSend = object : UserSettingsProtoWriter.BeforeSend<FrecencyUserSettings.Builder>() {
@@ -178,6 +180,14 @@ class StoreStickers(
     @StoreThread
     fun handlePreLogout() {
         frecencyCache.clear()
+        frecencyState = null
+    }
+
+    /** Reads the frecency again after the signed-in account's saved state came back. */
+    @StoreThread
+    internal fun restore() {
+        frecencyState = null
+        markChanged()
     }
 
     // endregion

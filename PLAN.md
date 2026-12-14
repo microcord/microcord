@@ -51,6 +51,12 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   values and Kotlin value semantics. Secret-bearing string output is redacted.
 - SharedPreferences and Kryo-backed `Persister` retain settings and store data.
   Account-specific state must not leak across logout or account switching.
+  A switch moves the leaving account's Persister files and account-owned preferences
+  to `filesDir/accounts/<id>` and `account_<id>` prefs. Its READY restores the local-only
+  keys (`StoreStream.ACCOUNT_LOCAL_KEYS`) and their stores' `restore()`. A cross-backend
+  switch restores everything before the restart. Removing the account deletes both.
+  `ClientSettings` default-scope keys (layouts, customisations) are device-wide, apart from
+  muted users, per-user volumes, trusted domains and forum choices.
 
 ### Networking and startup
 

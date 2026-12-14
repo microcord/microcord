@@ -29,7 +29,9 @@ class StoreApplicationCommandFrecency(
         Persister(CACHE_KEY_LAST_USED_COMMAND, "", preload = false),
 ) : StoreV2() {
 
-    private val frecency: ApplicationCommandFrecencyTracker by lazy { frecencyCache.get() }
+    private var frecencyState: ApplicationCommandFrecencyTracker? = null
+    private val frecency: ApplicationCommandFrecencyTracker
+        get() = frecencyState ?: frecencyCache.get().also { frecencyState = it }
     @Volatile private var restored = false
 
     private var sortedKeys: List<String> = emptyList()
@@ -130,6 +132,15 @@ class StoreApplicationCommandFrecency(
         lastUsedCommandIdSnapshot = null
         frecencyCache.clear()
         lastUsedCommandCache.clear()
+        frecencyState = null
+    }
+
+    /** Reads the ranking again after the signed-in account's saved state came back. */
+    @StoreThread
+    internal fun restore() {
+        frecencyState = null
+        populateStore()
+        markChanged(this)
     }
 
     /** Reads the ranking out of the restored tracker. */

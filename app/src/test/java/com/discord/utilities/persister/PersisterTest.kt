@@ -42,6 +42,38 @@ class PersisterTest {
     }
 
     @Test
+    fun stashKeepsAnAccountsValuesAsideAndGivesBackOnlyTheAskedKeys() {
+        Persister.init(directory, Observable.never())
+        val local = Persister("local", arrayListOf<String>())
+        val server = Persister("server", 0)
+        val device = Persister("device", 0, deviceScoped = true)
+        local.set(arrayListOf("first account"))
+        server.set(1)
+        device.set(7)
+
+        val stash = directory.resolve("accounts/1")
+        Persister.stash(stash)
+        Persister.reset(includeDeviceScoped = false)
+        assertEquals(emptyList<String>(), local.get())
+        assertEquals(0, server.get())
+        assertEquals(7, device.get())
+        assertFalse(stash.resolve("device").exists())
+
+        Persister.unstash(stash, setOf("local"))
+        assertEquals(listOf("first account"), local.get())
+        assertEquals(0, server.get())
+        assertFalse(stash.exists())
+    }
+
+    @Test
+    fun clearNeverHandsOutTheSharedDefault() {
+        Persister.init(directory, Observable.never())
+        val persister = Persister("history", arrayListOf<String>())
+        persister.clear().add("first account")
+        assertEquals(emptyList<String>(), persister.clear())
+    }
+
+    @Test
     fun rejectsKeysOutsidePrivateFilesDirectory() {
         Persister.init(directory, Observable.never())
         assertThrows(IllegalArgumentException::class.java) { Persister("../secret", false) }

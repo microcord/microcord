@@ -32,9 +32,15 @@ class StoreMaskedLinks(
     @StoreThread
     override fun init(context: Context) {
         super.init(context)
-        userTrustedDomains = HashSet(prefs.getStringSet(USER_TRUSTED_DOMAINS_CACHE_KEY, emptySet()).orEmpty())
+        reload()
         UriHandler.trustedDomainResolver = ::isTrustedDomain
         UriHandler.trustDomainHandler = ::trustDomain
+    }
+
+    /** Reads the trusted domains again, after an account switch replaced the account's settings. */
+    @StoreThread
+    fun reload() {
+        userTrustedDomains = HashSet(prefs.getStringSet(USER_TRUSTED_DOMAINS_CACHE_KEY, emptySet()).orEmpty())
         markChanged()
     }
 

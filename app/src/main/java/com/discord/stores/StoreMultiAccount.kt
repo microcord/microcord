@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.discord.models.user.MeUser
 import com.discord.stores.authentication.AccountTokens
+import com.discord.utilities.cache.SharedPreferencesProvider
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.io.File
 import rx.Observable
 import rx.subjects.BehaviorSubject
 import rx.subjects.SerializedSubject
@@ -51,29 +53,18 @@ class StoreMultiAccount(
 
     enum class TokenStatus { VALID, VALIDATING, INVALID }
 
-    /**
-     * The selected guild with its recent history (oldest first), open guild folders and each guild's
-     * last channel, put back when switching to the account again. [selectedGuildIds] is null in
-     * entries saved before it existed.
-     */
-    data class Navigation(
-        val openFolderIds: Set<Long>,
-        val selectedChannelIds: Map<Long, Long>,
-        val selectedGuildIds: List<Long>?,
-    )
-
     private var accounts: List<Account> = emptyList()
     private var accountsSnapshot: List<Account> = emptyList()
     private val accountsSubject =
         SerializedSubject<List<Account>, List<Account>>(BehaviorSubject.create(emptyList()))
 
-    private val navigation = HashMap<Long, Navigation>()
+    private var stashRoot = File("")
 
     override fun init(context: Context) {
+        stashRoot = File(context.filesDir, STASH_DIR)
         accounts = read()
-        sessionDurablePreferences.getString(CACHE_KEY_NAVIGATION, null)
-            ?.let { runCatching { gson.fromJson<Map<Long, Navigation>>(it, NAVIGATION_TYPE) }.getOrNull() }
-            ?.let(navigation::putAll)
+        // Superseded by the per-account stash.
+        sessionDurablePreferences.edit().remove(LEGACY_CACHE_KEY_NAVIGATION).apply()
         accountsSnapshot = accounts
         accountsSubject.onNext(accounts)
     }
@@ -118,7 +109,10 @@ class StoreMultiAccount(
                 if (it.size <= MAX_ACCOUNTS) it else it.takeLast(MAX_ACCOUNTS)
             }
         }
-        (accounts.map(Account::id) - next.map(Account::id).toSet()).forEach(tokens::remove)
+        (accounts.map(Account::id) - next.map(Account::id).toSet()).forEach {
+            tokens.remove(it)
+            dropStash(it)
+        }
         publish(next)
     }
 
@@ -148,7 +142,7 @@ class StoreMultiAccount(
     @StoreThread
     fun removeAccountInternal(userId: Long) {
         tokens.remove(userId)
-        if (navigation.remove(userId) != null) persistNavigation()
+        dropStash(userId)
         publish(accounts.filterNot { it.id == userId })
     }
 
@@ -192,17 +186,16 @@ class StoreMultiAccount(
         if (next != accounts) publish(next)
     }
 
-    @StoreThread
-    fun saveNavigation(userId: Long, state: Navigation) {
-        navigation[userId] = state
-        persistNavigation()
+    /**
+     * Where an account's local state waits while another account is signed in: its saved values
+     * (`Persister.stash`) and its own settings (`SharedPreferencesProvider.stashUserScoped`).
+     */
+    fun stashDir(userId: Long): File = File(stashRoot, userId.toString())
+
+    private fun dropStash(userId: Long) {
+        stashDir(userId).deleteRecursively()
+        SharedPreferencesProvider.dropUserScoped(userId)
     }
-
-    @StoreThread
-    fun getNavigation(userId: Long): Navigation? = navigation[userId]
-
-    private fun persistNavigation() =
-        sessionDurablePreferences.edit().putString(CACHE_KEY_NAVIGATION, gson.toJson(navigation)).apply()
 
     @StoreThread
     private fun getAccountInternal(userId: Long): Account? = accounts.firstOrNull { it.id == userId }
@@ -226,9 +219,9 @@ class StoreMultiAccount(
 
     companion object {
         const val CACHE_KEY_ACCOUNTS = "STORE_MULTI_ACCOUNT_ACCOUNTS_V1"
-        const val CACHE_KEY_NAVIGATION = "STORE_MULTI_ACCOUNT_NAVIGATION_V1"
+        private const val LEGACY_CACHE_KEY_NAVIGATION = "STORE_MULTI_ACCOUNT_NAVIGATION_V1"
+        private const val STASH_DIR = "accounts"
         const val MAX_ACCOUNTS = 5
         private val TYPE = object : TypeToken<List<Account>>() {}.type
-        private val NAVIGATION_TYPE = object : TypeToken<Map<Long, Navigation>>() {}.type
     }
 }

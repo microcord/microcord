@@ -178,7 +178,7 @@ class StoreDirectories(
         directoryGuildScheduledEventsMapSnapshot = HashMap(directoryGuildScheduledEventsMap)
     }
 
-    private companion object {
+    companion object {
         const val DISCORD_HUB_VERIFICATION_CLICKED_KEY = "hub_verification_clicked_key"
         const val GUILD_SCHEDULED_EVENTS_HEADER_DISMISSED = "guild_scheduled_events_header_dismissed"
         const val HUB_NAME_PROMPT = "hub_name_prompt"
