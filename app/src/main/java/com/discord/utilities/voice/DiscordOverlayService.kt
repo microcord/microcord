@@ -204,10 +204,19 @@ class DiscordOverlayService : OverlayService() {
         overlayManager.onOverlayBubbleRemoved = { view ->
             if (view is OverlayVoiceBubble) {
                 StoreStream.getAnalytics().onOverlayVoiceEvent(false)
-                dismissedThisCall = true
+                // Teardown removes the bubble too; only a removal while running is the user's.
+                if (!destroying) dismissedThisCall = true
             }
             if (overlayManager.activeBubbles.isEmpty()) launchForClose(this)
         }
+    }
+
+    /** Set before teardown so the bubbles it removes are not mistaken for a user dismissal. */
+    private var destroying = false
+
+    override fun onDestroy() {
+        destroying = true
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

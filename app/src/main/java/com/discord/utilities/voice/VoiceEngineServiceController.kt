@@ -118,8 +118,13 @@ class VoiceEngineServiceController(
             subscriptionHandler = { serviceSubscription = it },
         ) { data ->
             if (endsService(data)) {
-                DiscordOverlayService.resetDismissal()
-                DiscordOverlayService.launchForClose(appContext)
+                // A channel switch ends the old connection with the new channel already selected.
+                // Keep the overlay up through it: once its window is gone, Android 15+ refuses the
+                // background foreground-service start that would bring it back.
+                if (voiceChannelSelectedStore.getSelectedVoiceChannelId() <= 0L) {
+                    DiscordOverlayService.resetDismissal()
+                    DiscordOverlayService.launchForClose(appContext)
+                }
                 VoiceEngineForegroundService.stopForegroundAndUnbind(binding)
             } else {
                 val canRecord = canRecordAudio()
