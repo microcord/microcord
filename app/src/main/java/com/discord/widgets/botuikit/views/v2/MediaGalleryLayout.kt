@@ -27,7 +27,7 @@ object MediaGalleryLayout {
     const val GAP_DP = 4
 
     /** A single item never grows taller than this, however tall the source is. */
-    const val SINGLE_MAX_HEIGHT_DP = 330
+    const val SINGLE_MAX_HEIGHT_DP = 350
 
     /** Rows never hold more than this many items. */
     const val MAX_PER_ROW = 3

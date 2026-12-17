@@ -40,6 +40,7 @@ import com.discord.stores.StoreStream
 import com.discord.utilities.dimen.dpToPixels
 import com.discord.utilities.images.MediaProxyUrl
 import com.discord.utilities.textprocessing.DiscordParser
+import com.discord.utilities.theme.ThemeRuntime
 import com.discord.utilities.textprocessing.MessageTextRenderer
 import com.discord.utilities.textprocessing.node.ZeroSpaceWidthNode
 import com.discord.utilities.textprocessing.spans.VerticalPaddingSpan
@@ -145,7 +146,7 @@ class SectionComponentView @JvmOverloads constructor(
                 ) as? View,
             ),
         )
-        // Thumbnails align with the first text line; buttons remain vertically centered.
+        // Every accessory, button or thumbnail, aligns with the first text line.
         binding.accessory.layoutParams = if (component.accessory is ButtonMessageComponent) {
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -155,7 +156,7 @@ class SectionComponentView @JvmOverloads constructor(
             LinearLayout.LayoutParams(dpToPixels(ACCESSORY_SIZE_DP), dpToPixels(ACCESSORY_SIZE_DP))
         }.apply {
             marginStart = dpToPixels(ACCESSORY_GAP_DP)
-            gravity = if (component.accessory is ButtonMessageComponent) Gravity.CENTER_VERTICAL else Gravity.TOP
+            gravity = Gravity.TOP
         }
 
         // A section carries the same failure banner an action row does: its accessory can be a
@@ -169,7 +170,7 @@ class SectionComponentView @JvmOverloads constructor(
     }
 
     companion object {
-        private const val ACCESSORY_SIZE_DP = 80
+        private const val ACCESSORY_SIZE_DP = 85
         private const val ACCESSORY_GAP_DP = 12
 
         fun inflate(context: Context, root: ViewGroup) = LayoutInflater.from(context).inflate(
@@ -442,18 +443,16 @@ class SeparatorComponentView @JvmOverloads constructor(
         componentActionListener: ComponentActionListener,
     ) {
         val binding = WidgetBotUiSeparatorComponentBinding.bind(this)
-        // `spacing` names the total gap the separator introduces. Stacked components already sit
-        // one small step apart, so only the difference is added here — and a separator with no
-        // divider becomes exactly that much blank space, which is what `divider: false` is for.
-        val gap = if (component.spacing == SeparatorComponent.SPACING_LARGE) LARGE_GAP_DP else SMALL_GAP_DP
-        val vertical = dpToPixels(gap - SMALL_GAP_DP) / 2
+        // Stacked components already sit one small step apart on either side; a large separator
+        // adds one more step above and below. Without a divider that is plain blank space, which
+        // is what `divider: false` is for.
+        val vertical = if (component.spacing == SeparatorComponent.SPACING_LARGE) dpToPixels(LARGE_EXTRA_DP) else 0
         setPadding(0, vertical, 0, vertical)
         binding.divider.visibility = if (component.divider) View.VISIBLE else View.GONE
     }
 
     companion object {
-        private const val SMALL_GAP_DP = 8
-        private const val LARGE_GAP_DP = 16
+        private const val LARGE_EXTRA_DP = 8
 
         fun inflate(context: Context, root: ViewGroup) = LayoutInflater.from(context).inflate(
             R.layout.widget_bot_ui_separator_component,
@@ -477,6 +476,9 @@ class ContainerComponentView @JvmOverloads constructor(
     ) {
         val entry = componentActionListener.componentEntry ?: return
         val binding = WidgetBotUiContainerComponentBinding.bind(this)
+        if (ThemeRuntime.activeBase != null) {
+            setBackgroundResource(R.drawable.drawable_component_v2_container_custom_theme)
+        }
         binding.accent.visibility = if (component.accentColor == null) View.GONE else View.VISIBLE
         binding.accent.setBackgroundColor(component.accentColor?.let { ColorUtils.setAlphaComponent(it, 255) } ?: Color.TRANSPARENT)
         binding.components.replaceViews(component.children.mapIndexedNotNull { index, child ->

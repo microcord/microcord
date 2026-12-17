@@ -105,8 +105,8 @@ class BotUiKitContractsTest {
     @Test
     fun matchesButtonContentPaddingRules() {
         assertEquals(8 to 8, buttonLabelPaddingDp(true, true, true))
-        assertEquals(16 to 16, buttonLabelPaddingDp(true, false, false))
+        assertEquals(12 to 12, buttonLabelPaddingDp(true, false, false))
         assertEquals(0 to 8, buttonLabelPaddingDp(false, true, true))
-        assertEquals(0 to 16, buttonLabelPaddingDp(false, true, false))
+        assertEquals(0 to 12, buttonLabelPaddingDp(false, true, false))
     }
 }

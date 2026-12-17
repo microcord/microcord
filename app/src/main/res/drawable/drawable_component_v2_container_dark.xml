@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A container shares the embed's surface colour; only its corner radius is its own. -->
+<!-- Discord's raised message surface: one step lighter than the chat, with a hairline border. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/primary_630" />
-    <stroke android:width="0.25dp" android:color="@color/primary_700_alpha_60" />
+    <solid android:color="@color/neutral_64" />
+    <stroke android:width="1dp" android:color="#1f97979f" />
     <corners android:radius="8dp" />
 </shape>

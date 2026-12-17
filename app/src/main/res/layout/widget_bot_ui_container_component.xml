@@ -6,25 +6,21 @@
     android:clipToOutline="true">
 
     <LinearLayout
+        android:id="@+id/components"
+        android:divider="@drawable/bot_ui_component_v2_gap_drawable"
+        android:showDividers="middle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:padding="16dp" />
 
-        <View
-            android:id="@+id/accent"
-            android:layout_width="4dp"
-            android:layout_height="match_parent" />
-
-        <LinearLayout
-            android:id="@+id/components"
-            android:divider="@drawable/bot_ui_component_v2_gap_drawable"
-            android:showDividers="middle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:padding="12dp" />
-    </LinearLayout>
+    <!-- Drawn over the start padding rather than beside it, so content keeps the same inset
+         whether or not the container has an accent colour. -->
+    <View
+        android:id="@+id/accent"
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start" />
 
     <FrameLayout
         android:id="@+id/container_spoiler"

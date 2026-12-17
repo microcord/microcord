@@ -8,5 +8,5 @@
         android:id="@+id/divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorBackgroundModifierAccent" />
+        android:background="#3397979f" />
 </com.discord.widgets.botuikit.views.v2.SeparatorComponentView>
