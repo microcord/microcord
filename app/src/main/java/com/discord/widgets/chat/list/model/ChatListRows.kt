@@ -177,7 +177,7 @@ object ChatListRows {
             nickOrUsernames = nickOrUsernames,
         )
         rows += ChatListEntry.createStickerEntries(message)
-        if (forwardDepth > 0 && !message.components.isNullOrEmpty()) {
+        if (!message.components.isNullOrEmpty()) {
             rows += ChatListEntry.createBotComponentEntries(
                 message,
                 channel.guildId,

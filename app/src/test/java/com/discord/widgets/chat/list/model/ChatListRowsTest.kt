@@ -187,6 +187,21 @@ class ChatListRowsTest {
         assertTrue(systemEntry.rows.none { it is MessageEntry })
     }
 
+    /** Search, pins and mentions render a top-level message; its components must not be dropped. */
+    @Test fun contextRowsKeepTopLevelComponents() {
+        val gson = GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .registerDiscordApiTypeAdapters()
+            .create()
+        val api = requireNotNull(javaClass.getResourceAsStream("/fixtures/forwarded_message_live.json"))
+            .reader().use { gson.fromJson(it, ApiMessage::class.java) }
+        val withComponents = Message(api.messageSnapshots!!.single().message.copy(id = api.id, channelId = api.channelId))
+
+        val rows = ChatListRows.contextMessageRows(ChatListRows.State(channel()), withComponents)
+
+        assertTrue(rows.any { it is BotUiComponentEntry })
+    }
+
     /** The list is rendered by a reversed layout manager, so row 0 is the bottom of the screen. */
     @Test fun spacerIsTheFirstRowSoTheNewestMessageClearsTheChatInput() {
         assertTrue(rows(listOf(message(1, 1_000))).first() is SpacerEntry)
