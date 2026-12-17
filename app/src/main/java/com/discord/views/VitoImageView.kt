@@ -274,6 +274,8 @@ open class VitoImageView : AppCompatImageView {
         imageOptions = inflateOptions(context, attrs).build()
     }
 
+    fun setCornerRadiusPx(radius: Float) = updateOptions { round(RoundingOptions.forCornerRadiusPx(radius)) }
+
     private fun updateOptions(block: ImageOptions.Builder.() -> Unit) {
         imageOptions = imageOptions.extend().apply(block).build()
         lastSource?.let { show(it, imageOptions) }

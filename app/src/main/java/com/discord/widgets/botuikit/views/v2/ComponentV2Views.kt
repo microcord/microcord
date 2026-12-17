@@ -3,6 +3,8 @@ package com.discord.widgets.botuikit.views.v2
 import com.discord.widgets.media.toMediaViewerContext
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.text.method.LinkMovementMethod
 import android.text.format.Formatter
@@ -11,8 +13,10 @@ import android.view.LayoutInflater
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.discord.R
 import com.discord.api.botuikit.ComponentType
@@ -218,6 +222,11 @@ class ThumbnailComponentView @JvmOverloads constructor(
         onMediaLongClick: (String) -> Unit = {},
     ) {
         val binding = WidgetBotUiThumbnailComponentBinding.bind(this)
+        // A gallery rounds only its outer corners, so its cells are square and the gallery clips.
+        val radius = if (key == null) dpToPixels(MEDIA_RADIUS_DP).toFloat() else 0f
+        binding.image.setCornerRadiusPx(radius)
+        background = if (key == null) ContextCompat.getDrawable(context, R.drawable.bg_component_v2_media)
+        else ColorDrawable(ContextCompat.getColor(context, R.color.primary_dark_600))
         val id = component.id ?: component.index
         val revealed = if (key == null) state?.visibleSpoilerEmbedMap?.containsKey(id) == true
         else key in state?.visibleSpoilerEmbedMap?.get(id).orEmpty()
@@ -291,6 +300,16 @@ class MediaGalleryComponentView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr), ComponentView<MediaGalleryMessageComponent> {
     override fun type() = ComponentType.MEDIA_GALLERY
+
+    init {
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dpToPixels(MEDIA_RADIUS_DP).toFloat())
+            }
+        }
+        clipToOutline = true
+    }
+
     private var boundComponent: MediaGalleryMessageComponent? = null
     private var boundEntry: BotUiComponentEntry? = null
     private var boundListener: ComponentActionListener? = null
@@ -503,6 +522,8 @@ class ContainerComponentView @JvmOverloads constructor(
 }
 
 private const val SPOILER_KEY_PREFIX = "comp:"
+
+private const val MEDIA_RADIUS_DP = 8
 
 /** Distinguishes the cells of one gallery, which all share the gallery component's spoiler id. */
 private const val GALLERY_KEY_PREFIX = "gallery:"

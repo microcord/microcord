@@ -52,7 +52,7 @@ class SelectComponentView @JvmOverloads constructor(
                 text.setTextColor(
                     ColorCompat.getThemedColor(
                         context,
-                        if (enabled) R.attr.colorInteractiveMuted else R.attr.colorInteractiveNormal,
+                        if (enabled) R.attr.colorTextNormal else R.attr.colorInteractiveMuted,
                     ),
                 )
                 text.text = placeholder

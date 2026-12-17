@@ -6,7 +6,6 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
@@ -71,15 +70,18 @@ class ButtonComponentView @JvmOverloads constructor(
         button.isClickable = !loading
     }
 
-    fun configureStyle(button: Button, style: ButtonStyle) {
-        val color = when (style) {
-            ButtonStyle.PRIMARY -> R.color.brand_500
-            ButtonStyle.SUCCESS -> R.color.status_green_600
-            ButtonStyle.DANGER -> R.color.status_red_500
+    /** Filled styles carry a faint white edge; secondary is a translucent tint with its own edge. */
+    fun configureStyle(button: MaterialButton, style: ButtonStyle) {
+        val (fill, stroke) = when (style) {
+            ButtonStyle.PRIMARY -> R.color.bot_ui_button_primary to R.color.bot_ui_button_filled_border
+            ButtonStyle.SUCCESS -> R.color.bot_ui_button_success to R.color.bot_ui_button_filled_border
+            ButtonStyle.DANGER -> R.color.bot_ui_button_danger to R.color.bot_ui_button_filled_border
             ButtonStyle.UNKNOWN, ButtonStyle.SECONDARY, ButtonStyle.LINK, ButtonStyle.PREMIUM ->
-                R.color.primary_dark_500
+                R.color.bot_ui_button_secondary to R.color.bot_ui_button_secondary_border
         }
-        ViewCompat.setBackgroundTintList(button, ColorStateList.valueOf(ContextCompat.getColor(context, color)))
+        ViewCompat.setBackgroundTintList(button, ColorStateList.valueOf(ContextCompat.getColor(context, fill)))
+        button.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(context, stroke))
+        button.strokeWidth = dpToPixels(1)
     }
 
     override fun type() = ComponentType.BUTTON
