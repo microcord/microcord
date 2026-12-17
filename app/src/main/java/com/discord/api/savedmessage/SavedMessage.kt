@@ -23,6 +23,7 @@ data class SaveData(
             "guildId=$guildId, authorId=$authorId, dueAt=$dueAt, summaries=<redacted>, notes=<redacted>)"
 }
 
-data class SavedMessagesResponse(val results: List<SavedMessage>)
+/** [results] is nullable because Gson leaves it null when a backend (e.g. Spacebar) omits it. */
+data class SavedMessagesResponse(val results: List<SavedMessage>?)
 
 data class SavedMessageDelete(val channelId: Long, val messageId: Long)

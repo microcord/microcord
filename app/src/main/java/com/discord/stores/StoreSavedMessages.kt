@@ -260,7 +260,7 @@ class StoreSavedMessages(
                     if (invalidationRevision != expectedInvalidation) {
                         invalidate()
                     } else {
-                        val replaced = response.results.associateByTo(LinkedHashMap()) {
+                        val replaced = response.results.orEmpty().associateByTo(LinkedHashMap()) {
                             key(it.saveData.channelId, it.saveData.messageId)
                         }
                         pending.forEach { (id, change) ->

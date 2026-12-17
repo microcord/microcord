@@ -39,7 +39,7 @@ class SavedMessagesTransportTest {
         server.enqueue(MockResponse().setResponseCode(204))
         RestAPI.install(RestAPIBuilder(server.url("/api/").toString(), EmptyCookieJar), emptyList())
 
-        val saved = RestAPI.api.getSavedMessages().toBlocking().single().results.single()
+        val saved = RestAPI.api.getSavedMessages().toBlocking().single().results!!.single()
         RestAPI.api.deleteSavedMessage(10, 20).toBlocking().subscribe()
         assertEquals(20L, saved.message!!.id)
         assertEquals(10L, saved.saveData.channelId)
