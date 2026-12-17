@@ -6,6 +6,8 @@ import android.text.format.DateUtils
 import android.view.View
 import android.widget.TextView
 import com.discord.R
+import com.discord.api.requiredaction.UserRequiredActionUpdate
+import com.discord.app.AppActivity
 import com.discord.app.AppFragment
 import com.discord.app.AppLog
 import com.discord.app.AppScreenRouter
@@ -127,11 +129,31 @@ class WidgetTos : AppFragment(R.layout.widget_tos) {
             AppLog.w("Cannot submit user agreements before the REST client is published.")
             return
         }
+        val host = activity
+        if (host is AppActivity.Main) {
+            // Hosted as the required-action route inside the main activity: finishing would close
+            // the app. Wait for the server, then clear the gate through the same event the gateway
+            // would send so routing moves on even if that event never arrives.
+            continueButton.isEnabled = false
+            api.userAgreements(body)
+                .restSubscribeOn()
+                .ui(this)
+                .appSubscribe(
+                    WidgetTos::class.java,
+                    context,
+                    errorHandler = { continueButton.isEnabled = true },
+                    onCompleted = {
+                        StoreStream.getGatewayConnection().userRequiredActionUpdate
+                            .onNext(UserRequiredActionUpdate(requiredAction = null))
+                    },
+                ) { }
+            return
+        }
         api.userAgreements(body)
             .restSubscribeOn()
             .ui(this)
             .appSubscribe(WidgetTos::class.java, context) { }
-        activity?.finish()
+        host?.finish()
     }
 
     companion object {
