@@ -232,6 +232,10 @@ coverage and passing builds do not establish complete behavioral parity.
   `StoreEmbeddedActivities`, and call surfaces render running activities immediately
   before application metadata arrives. Mock HTTP and store/VM tests cover successful,
   denied, replaced and already-running sessions. Verified on A065.
+- `OverlayVoiceBubble` uses `OverlayVoiceBubbleBinding` and primes
+  `asset_default_avatar_64dp` on creation so the floating voice bubble is visible
+  immediately before anyone speaks while keeping `overlay_voice_bubble.xml`'s oval
+  background for elevation and transparent avatars. Verified on A065.
 - Withdrawing an application before joining uses DELETE and clears the request on success.
   Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
   and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`

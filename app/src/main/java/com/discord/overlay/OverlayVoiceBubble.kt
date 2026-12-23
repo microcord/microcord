@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.view.LayoutInflater
 import com.discord.R
 import com.discord.app.AppComponent
+import com.discord.databinding.OverlayVoiceBubbleBinding
 import com.discord.overlay.views.OverlayBubbleWrap
 import com.discord.stores.StoreStream
 import com.discord.stores.StoreVoiceParticipants
@@ -18,13 +19,17 @@ import rx.subjects.PublishSubject
 import rx.subjects.Subject
 
 class OverlayVoiceBubble(context: Context) : OverlayBubbleWrap(context), AppComponent {
-    val imageView: VitoImageView = LayoutInflater.from(context)
-        .inflate(R.layout.overlay_voice_bubble, this, false) as VitoImageView
+    private val binding: OverlayVoiceBubbleBinding =
+        OverlayVoiceBubbleBinding.inflate(LayoutInflater.from(context), this, true)
+
+    val imageView: VitoImageView get() = binding.overlayBubbleIv
 
     override val unsubscribeSignal: Subject<Void, Void> = PublishSubject.create()
 
     init {
-        addView(imageView)
+        // SimpleDraweeView drew @style/Avatar.Large's placeholder on inflation; VitoImageView
+        // waits for the first image request, which only happens once someone speaks.
+        imageView.setActualImageResource(DEFAULT_AVATAR_RES)
     }
 
     override fun onAttachedToWindow() {
@@ -90,8 +95,9 @@ class OverlayVoiceBubble(context: Context) : OverlayBubbleWrap(context), AppComp
         imageView.animate().setDuration(INACTIVE_FADE_MS).alpha(0.5f).start()
     }
 
-    private companion object {
-        const val ACTIVE_FADE_MS = 100L
-        const val INACTIVE_FADE_MS = 200L
+    internal companion object {
+        val DEFAULT_AVATAR_RES: Int = R.drawable.asset_default_avatar_64dp
+        private const val ACTIVE_FADE_MS = 100L
+        private const val INACTIVE_FADE_MS = 200L
     }
 }

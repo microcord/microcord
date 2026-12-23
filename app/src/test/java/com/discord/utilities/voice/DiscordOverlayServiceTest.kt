@@ -1,5 +1,7 @@
 package com.discord.utilities.voice
 
+import com.discord.R
+import com.discord.overlay.OverlayVoiceBubble
 import com.discord.rtcconnection.RtcConnection
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -22,6 +24,15 @@ class DiscordOverlayServiceTest {
             DiscordOverlayService.ACTION_OPEN,
             DiscordOverlayService.actionForConnectionState(change(RtcConnection.State.RtcConnected)),
         )
+    }
+
+    @Test
+    fun `bubble keeps oval transparent background and primes local default avatar`() {
+        val bubble = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(File("src/main/res/layout/overlay_voice_bubble.xml")).documentElement
+        assertEquals("@drawable/drawable_circle_transparent", bubble.getAttributeNS(ANDROID_NS, "background"))
+        assertEquals("@style/Avatar.Large", bubble.getAttribute("style"))
+        assertEquals(R.drawable.asset_default_avatar_64dp, OverlayVoiceBubble.DEFAULT_AVATAR_RES)
     }
 
     @Test
