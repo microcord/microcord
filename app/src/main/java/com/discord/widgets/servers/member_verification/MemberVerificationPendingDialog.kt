@@ -3,14 +3,13 @@ package com.discord.widgets.servers.member_verification
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentManager
 import com.discord.R
 import com.discord.app.AppDialog
 import com.discord.app.AppToast
 import com.discord.app.appViewModels
+import com.discord.databinding.WidgetMemberVerificationPendingDialogBinding
 import com.discord.stores.StoreNotices
 import com.discord.stores.StoreStream
 import com.discord.utilities.color.ColorCompat
@@ -18,7 +17,6 @@ import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.ui
 import com.discord.utilities.uri.UriHandler
 import com.discord.widgets.home.WidgetHome
-import com.google.android.material.button.MaterialButton
 
 class MemberVerificationPendingDialog : AppDialog(R.layout.widget_member_verification_pending_dialog) {
 
@@ -30,28 +28,30 @@ class MemberVerificationPendingDialog : AppDialog(R.layout.widget_member_verific
         MemberVerificationPendingViewModel(guildId, requestedState)
     }
 
-    private lateinit var image: ImageView
-    private lateinit var title: TextView
-    private lateinit var description: TextView
-    private lateinit var primary: MaterialButton
-    private lateinit var secondary: MaterialButton
-    private lateinit var tertiary: TextView
+    private var _binding: WidgetMemberVerificationPendingDialogBinding? = null
+    private val binding get() = checkNotNull(_binding)
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
-        image = view.findViewById(R.id.member_verification_pending_img)
-        title = view.findViewById(R.id.pending_dialog_title)
-        description = view.findViewById(R.id.pending_dialog_desc)
-        primary = view.findViewById(R.id.member_verification_primary_btn)
-        secondary = view.findViewById(R.id.member_verification_secondary_btn)
-        tertiary = view.findViewById(R.id.member_verification_tertiary_btn)
+        _binding = WidgetMemberVerificationPendingDialogBinding.bind(view)
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     override fun onViewBoundOrOnResume() {
         super.onViewBoundOrOnResume()
         viewModel.observeViewState().distinctUntilChanged().ui(this)
             .appSubscribe(MemberVerificationPendingDialog::class.java, context) { state ->
-                if (state is MemberVerificationPendingViewModel.ViewState.Loaded) configure(state)
+                when (state) {
+                    is MemberVerificationPendingViewModel.ViewState.Loaded -> configure(state)
+                    is MemberVerificationPendingViewModel.ViewState.Completed -> {
+                        if (state.reapply) WidgetMemberVerification.create(requireContext(), guildId, "Membership Gating")
+                        dismiss()
+                    }
+                }
             }
         viewModel.observeEvents().ui(this)
             .appSubscribe(MemberVerificationPendingDialog::class.java, context) { event ->
@@ -62,10 +62,14 @@ class MemberVerificationPendingDialog : AppDialog(R.layout.widget_member_verific
     }
 
     private fun configure(state: MemberVerificationPendingViewModel.ViewState.Loaded) {
-        image.visibility = if (state.showPendingImage) View.VISIBLE else View.GONE
-        tertiary.visibility = if (state.showTertiaryButton) View.VISIBLE else View.GONE
-        secondary.visibility = View.VISIBLE
-        primary.backgroundTintList = ColorStateList.valueOf(
+        isCancelable = !state.submitting
+        binding.memberVerificationPrimaryBtn.isEnabled = !state.submitting
+        binding.memberVerificationSecondaryBtn.isEnabled = !state.submitting
+        binding.memberVerificationTertiaryBtn.isEnabled = !state.submitting
+        binding.memberVerificationPendingImg.visibility = if (state.showPendingImage) View.VISIBLE else View.GONE
+        binding.memberVerificationTertiaryBtn.visibility = if (state.showTertiaryButton) View.VISIBLE else View.GONE
+        binding.memberVerificationSecondaryBtn.visibility = View.VISIBLE
+        binding.memberVerificationPrimaryBtn.backgroundTintList = ColorStateList.valueOf(
             if (state.dialogState in setOf(
                     MemberVerificationPendingViewModel.DialogState.CANCEL,
                     MemberVerificationPendingViewModel.DialogState.LEAVE,
@@ -81,78 +85,66 @@ class MemberVerificationPendingDialog : AppDialog(R.layout.widget_member_verific
             MemberVerificationPendingViewModel.DialogState.PENDING -> configurePending(state)
             MemberVerificationPendingViewModel.DialogState.CANCEL -> configureCancel()
             MemberVerificationPendingViewModel.DialogState.REJECTED -> configureRejected(state.rejectionReason)
-            MemberVerificationPendingViewModel.DialogState.LEAVE -> configureLeave(state.isMember)
+            MemberVerificationPendingViewModel.DialogState.LEAVE -> configureLeave()
         }
     }
 
     private fun configureUpgrade() {
-        image.setImageResource(R.drawable.ic_community_update)
-        title.setText(R.string.member_verification_warning_update_modal_title)
-        description.setText(R.string.member_verification_warning_update_modal_desc)
-        primary.setText(R.string.member_verification_warning_update)
-        secondary.setText(R.string.cancel)
-        primary.setOnClickListener { UriHandler.directToPlayStore(requireContext()) }
-        secondary.setOnClickListener { dismiss() }
+        binding.memberVerificationPendingImg.setImageResource(R.drawable.ic_community_update)
+        binding.pendingDialogTitle.setText(R.string.member_verification_warning_update_modal_title)
+        binding.pendingDialogDesc.setText(R.string.member_verification_warning_update_modal_desc)
+        binding.memberVerificationPrimaryBtn.setText(R.string.member_verification_warning_update)
+        binding.memberVerificationSecondaryBtn.setText(R.string.cancel)
+        binding.memberVerificationPrimaryBtn.setOnClickListener { UriHandler.directToPlayStore(requireContext()) }
+        binding.memberVerificationSecondaryBtn.setOnClickListener { dismiss() }
     }
 
     private fun configurePending(state: MemberVerificationPendingViewModel.ViewState.Loaded) {
-        image.setImageResource(R.drawable.ic_member_verification_pending)
-        title.setText(R.string.member_verification_pending_application_modal_title)
-        description.setText(R.string.member_verification_pending_application_modal_desc)
-        primary.setText(R.string.got_it)
-        primary.setOnClickListener { dismiss() }
-        secondary.setText(R.string.member_verification_cancel_application)
-        secondary.setOnClickListener {
+        binding.memberVerificationPendingImg.setImageResource(R.drawable.ic_member_verification_pending)
+        binding.pendingDialogTitle.setText(R.string.member_verification_pending_application_modal_title)
+        binding.pendingDialogDesc.setText(R.string.member_verification_pending_application_modal_desc)
+        binding.memberVerificationPrimaryBtn.setText(R.string.got_it)
+        binding.memberVerificationPrimaryBtn.setOnClickListener { dismiss() }
+        binding.memberVerificationSecondaryBtn.setText(R.string.member_verification_cancel_application)
+        binding.memberVerificationSecondaryBtn.setOnClickListener {
             viewModel.updateDialogState(MemberVerificationPendingViewModel.DialogState.CANCEL)
         }
         // Leaving is only offered to someone who actually joined; an applicant to a manual-approval
         // guild has nothing to leave, only an application to withdraw.
-        tertiary.visibility = if (state.isMember) View.VISIBLE else View.GONE
-        tertiary.setText(R.string.leave_server)
-        tertiary.setOnClickListener {
+        binding.memberVerificationTertiaryBtn.visibility = if (state.isMember) View.VISIBLE else View.GONE
+        binding.memberVerificationTertiaryBtn.setText(R.string.leave_server)
+        binding.memberVerificationTertiaryBtn.setOnClickListener {
             viewModel.updateDialogState(MemberVerificationPendingViewModel.DialogState.LEAVE)
         }
     }
 
     private fun configureCancel() {
-        title.setText(R.string.member_verification_pending_application_cancel_modal_title)
-        description.setText(R.string.member_verification_cancel_pending_application_modal_desc)
-        primary.setText(R.string.member_verification_pending_application_modal_cancel)
-        secondary.setText(R.string.member_verification_pending_application_modal_dismiss)
-        primary.setOnClickListener {
-            viewModel.resetGuildJoinRequest()
-            dismiss()
-        }
-        secondary.setOnClickListener { dismiss() }
+        binding.pendingDialogTitle.setText(R.string.member_verification_pending_application_cancel_modal_title)
+        binding.pendingDialogDesc.setText(R.string.member_verification_cancel_pending_application_modal_desc)
+        binding.memberVerificationPrimaryBtn.setText(R.string.member_verification_pending_application_modal_cancel)
+        binding.memberVerificationSecondaryBtn.setText(R.string.member_verification_pending_application_modal_dismiss)
+        binding.memberVerificationPrimaryBtn.setOnClickListener { viewModel.confirm() }
+        binding.memberVerificationSecondaryBtn.setOnClickListener { dismiss() }
     }
 
     private fun configureRejected(reason: String?) {
-        title.setText(R.string.member_verification_application_rejected_title)
-        description.text = reason?.takeUnless(String::isBlank)?.let {
+        binding.pendingDialogTitle.setText(R.string.member_verification_application_rejected_title)
+        binding.pendingDialogDesc.text = reason?.takeUnless(String::isBlank)?.let {
             "${getString(R.string.member_verification_application_rejected_reason)} $it"
         }.orEmpty()
-        primary.setText(R.string.okay)
-        secondary.setText(R.string.member_verification_application_reapply)
-        primary.setOnClickListener { dismiss() }
-        secondary.setOnClickListener {
-            viewModel.reapply()
-            // The cleared application leaves nothing to look at, so the form opens straight away
-            // rather than dropping the user back where they came from.
-            WidgetMemberVerification.create(requireContext(), guildId, "Membership Gating")
-            dismiss()
-        }
+        binding.memberVerificationPrimaryBtn.setText(R.string.okay)
+        binding.memberVerificationSecondaryBtn.setText(R.string.member_verification_application_reapply)
+        binding.memberVerificationPrimaryBtn.setOnClickListener { dismiss() }
+        binding.memberVerificationSecondaryBtn.setOnClickListener { viewModel.confirm() }
     }
 
-    private fun configureLeave(isMember: Boolean) {
-        title.setText(R.string.member_verification_pending_application_leave_server_modal_title)
-        description.setText(R.string.member_verification_pending_application_leave_server_modal_desc)
-        primary.setText(R.string.member_verification_pending_application_modal_leave)
-        secondary.setText(R.string.member_verification_pending_application_modal_dismiss)
-        primary.setOnClickListener {
-            if (isMember) viewModel.leaveGuild() else viewModel.deleteGuildJoinRequest()
-            dismiss()
-        }
-        secondary.setOnClickListener { dismiss() }
+    private fun configureLeave() {
+        binding.pendingDialogTitle.setText(R.string.member_verification_pending_application_leave_server_modal_title)
+        binding.pendingDialogDesc.setText(R.string.member_verification_pending_application_leave_server_modal_desc)
+        binding.memberVerificationPrimaryBtn.setText(R.string.member_verification_pending_application_modal_leave)
+        binding.memberVerificationSecondaryBtn.setText(R.string.member_verification_pending_application_modal_dismiss)
+        binding.memberVerificationPrimaryBtn.setOnClickListener { viewModel.confirm() }
+        binding.memberVerificationSecondaryBtn.setOnClickListener { dismiss() }
     }
 
     companion object {

@@ -1,9 +1,9 @@
 package com.discord.widgets.servers.member_verification
 
-import com.discord.api.guild.GuildFeature
 import com.discord.api.guildjoinrequest.ApplicationStatus
 import com.discord.app.AppViewModel
 import com.discord.restapi.RestAPIInterface
+import com.discord.stores.StoreGuildJoinRequest
 import com.discord.stores.StoreStream
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
@@ -18,13 +18,13 @@ class MemberVerificationPendingViewModel(
     private val dialogState: DialogState? = null,
     private val restAPI: RestAPIInterface = RestAPI.api,
     storeObservable: Observable<StoreState> = observeStores(guildId),
+    private val joinRequests: StoreGuildJoinRequest = StoreStream.getGuildJoinRequests(),
 ) : AppViewModel<MemberVerificationPendingViewModel.ViewState>() {
 
     enum class DialogState { UPGRADE, PENDING, CANCEL, REJECTED, LEAVE }
 
     sealed class Event {
         object Error : Event()
-        object Success : Event()
     }
 
     /**
@@ -48,7 +48,10 @@ class MemberVerificationPendingViewModel(
             val isMember: Boolean,
             val isPendingMember: Boolean,
             val rejectionReason: String?,
+            val submitting: Boolean = false,
         ) : ViewState()
+
+        data class Completed(val reapply: Boolean) : ViewState()
     }
 
     private val eventSubject = PublishSubject.create<Event>()
@@ -74,33 +77,37 @@ class MemberVerificationPendingViewModel(
         )
     }
 
-    fun resetGuildJoinRequest() = request(restAPI.resetGuildJoinRequest(guildId))
-
-    fun deleteGuildJoinRequest() = request(restAPI.deleteGuildJoinRequest(guildId))
-
-    /**
-     * Clears a rejected application so a fresh one can be started.
-     *
-     * A pending member's application is *deleted*, because the membership it hangs off still
-     * exists; an applicant who never became a member has theirs *restarted* instead. Sending the
-     * wrong one leaves the old rejection in place and the new form refuses to submit.
-     */
-    fun reapply() {
-        val loaded = viewState as? ViewState.Loaded
-        if (loaded?.isPendingMember == true) deleteGuildJoinRequest() else resetGuildJoinRequest()
-    }
-
-    fun leaveGuild() = request(restAPI.leaveGuild(guildId))
-
-    private fun request(request: Observable<*>) {
-        request.restSubscribeOn().ui(this).appSubscribe(
-            errorClass = MemberVerificationPendingViewModel::class.java,
-            errorHandler = { eventSubject.onNext(Event.Error) },
-            onNext = { eventSubject.onNext(Event.Success) },
-        )
+    fun confirm() {
+        val loaded = viewState as? ViewState.Loaded ?: return
+        if (loaded.submitting) return
+        val request = when (loaded.dialogState) {
+            // A member keeps the membership and restarts screening. An applicant withdraws.
+            DialogState.CANCEL -> if (loaded.isMember) restAPI.resetGuildJoinRequest(guildId)
+                else joinRequests.withdraw(guildId)
+            DialogState.LEAVE -> if (loaded.isMember) restAPI.leaveGuild(guildId)
+                else joinRequests.withdraw(guildId)
+            // Reapplying clears the rejection before the form opens.
+            DialogState.REJECTED -> if (loaded.isPendingMember) restAPI.deleteGuildJoinRequest(guildId)
+                else restAPI.resetGuildJoinRequest(guildId)
+            else -> return
+        }
+        updateViewState(loaded.copy(submitting = true))
+        // Both a 204 and a returned form count as success. Lifecycle cancellation does not.
+        request.toCompletable().andThen(Observable.just(Unit))
+            .restSubscribeOn(false).ui(this).appSubscribe(
+                errorClass = MemberVerificationPendingViewModel::class.java,
+                errorHandler = {
+                    updateViewState(loaded)
+                    eventSubject.onNext(Event.Error)
+                },
+                onNext = { updateViewState(ViewState.Completed(loaded.dialogState == DialogState.REJECTED)) },
+            )
     }
 
     private fun handleStoreState(storeState: StoreState) {
+        // Gateway updates can arrive before the HTTP response, including a delete and reset.
+        val current = viewState
+        if (current is ViewState.Completed || (current is ViewState.Loaded && current.submitting)) return
         reduce(storeState, dialogState)?.let(::updateViewState)
     }
 

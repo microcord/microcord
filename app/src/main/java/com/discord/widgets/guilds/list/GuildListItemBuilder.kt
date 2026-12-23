@@ -4,6 +4,7 @@ import com.discord.api.channel.Channel
 import com.discord.api.channel.getSortByNameAndType
 import com.discord.api.channel.isStageVoiceChannel
 import com.discord.api.guild.GuildFeature
+import com.discord.api.guildjoinrequest.ApplicationStatus
 import com.discord.api.notification.UnreadSetting
 import com.discord.api.permission.Permission
 import com.discord.models.domain.ModelNotificationSettings
@@ -90,8 +91,6 @@ internal object GuildListItemBuilder {
         // applications are known, so waiting for it to be expanded would mean it never appears.
         if (storeState.guildJoinRequests.isNotEmpty()) {
             GuildsListStoreHooks.fetchPendingGuilds()
-        }
-        if (hasReviewablePendingGuilds(storeState)) {
             items.addAll(createPendingGuildsFolder(storeState, mentionCountsByGuild))
         }
 
@@ -279,30 +278,25 @@ internal object GuildListItemBuilder {
         }
     }
 
-    /**
-     * The synthetic folder holding guilds whose membership application is still under review.
-     *
-     * The reference decides whether to show it against a list that R8 proved empty, so in 126.21
-     * this folder never renders. Here the decision is made against the pending guilds themselves,
-     * which is the only reading under which the rest of the reference code — this method,
-     * `isPendingGuild`, the drag guards, the verification gate — has any effect.
-     */
-    private fun hasReviewablePendingGuilds(storeState: StoreState): Boolean {
-        if (storeState.guildJoinRequests.isEmpty()) return false
-        val pendingGuildIds = storeState.pendingGuilds.mapTo(HashSet()) { it.id }
-        return storeState.guildJoinRequests.keys.any { it in pendingGuildIds }
-    }
-
     private fun createPendingGuildsFolder(
         storeState: StoreState,
         mentionCountsByGuild: Map<Long, Int>,
     ): List<GuildListItem> {
+        // The form cache also contains drafts, including applications reset to STARTED.
+        // A rejection stays accessible here so the applicant can read it and reapply.
+        val guilds = storeState.pendingGuilds.filter { guild ->
+            guild.id !in storeState.guildIds && when (storeState.guildJoinRequests[guild.id]?.applicationStatus) {
+                ApplicationStatus.PENDING, ApplicationStatus.REJECTED -> true
+                else -> false
+            }
+        }
+        if (guilds.isEmpty()) return emptyList()
         val folderItem = GuildListItem.FolderItem(
             folderId = GuildListItem.ID_PENDING_GUILDS_FOLDER,
             color = null,
             name = null,
             isOpen = storeState.openFolderIds.contains(GuildListItem.ID_PENDING_GUILDS_FOLDER),
-            guilds = storeState.pendingGuilds,
+            guilds = guilds,
             isAnyGuildSelected = false,
             isAnyGuildConnectedToVoice = false,
             isAnyGuildConnectedToStageChannel = false,
@@ -312,10 +306,10 @@ internal object GuildListItemBuilder {
         )
         if (!folderItem.isOpen) return listOf(folderItem)
 
-        val lastIndex = storeState.pendingGuilds.lastIndex
+        val lastIndex = guilds.lastIndex
         return buildList {
             add(folderItem)
-            storeState.pendingGuilds.forEachIndexed { index, guild ->
+            guilds.forEachIndexed { index, guild ->
                 add(
                     createGuildItem(
                         guild = guild,

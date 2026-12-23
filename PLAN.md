@@ -226,6 +226,11 @@ coverage and passing builds do not establish complete behavioral parity.
   share the overwrite rules. Not ported: Duplicate Channel (the channel-actions caller passes no
   source id), the announcement profile-visibility note, media's help link, the employee-only media
   gate, and RN's stage-moderators step before creation (moderators are still added after it).
+- Withdrawing an application before joining uses DELETE and clears the request on success.
+  Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
+  and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`
+  cover retries, empty responses, late arrivals, reconnects and mixed folder contents.
+  The live withdrawal sequence remains unverified.
 - Oldest-first guild and channel searches advance `min_id` from the last server hit and
   retain the upper date bound. Both search stores stop when the page boundary repeats.
   `SearchPaginationTest` covers both time directions and cross-DM cursor exhaustion.

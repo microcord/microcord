@@ -5,6 +5,7 @@ import com.discord.api.guildjoinrequest.GuildJoinRequest
 import com.discord.models.guild.Guild
 import com.discord.models.guild.merge
 import com.discord.models.domain.ModelInvite
+import com.discord.models.domain.ModelMemberVerificationFormResponse
 import com.discord.models.domain.ModelPayload
 import com.discord.restapi.RestAPIInterface
 import com.discord.stores.updates.ObservationDeck
@@ -94,9 +95,8 @@ class StoreGuildJoinRequest(
         // Callers are render passes, which repeat for reasons of their own while the response is
         // still in flight.
         if (isFetchingPendingGuilds) return@schedule
-        val joined = guildsStore.getGuilds()
-        val missing = guildJoinRequests.keys.filter { it !in joined && it !in pendingGuilds }
-        if (missing.isEmpty()) return@schedule
+        val joined = guildsStore.getGuildsInternal()
+        if (guildJoinRequests.keys.none { it !in joined && it !in pendingGuilds }) return@schedule
         val api = restApi() ?: return@schedule
         isFetchingPendingGuilds = true
         api.getUserJoinRequestGuilds()
@@ -111,8 +111,27 @@ class StoreGuildJoinRequest(
 
     @StoreThread
     internal fun handlePendingGuildsLoaded(results: List<ApiGuild>) {
-        results.forEach { guild -> putPendingGuild(guild) }
-        markChanged()
+        // The list can have been requested before a withdrawal or approval.
+        val joined = guildsStore.getGuildsInternal()
+        for (guild in results) {
+            if (guild.id !in guildJoinRequests || guild.id in joined) continue
+            putPendingGuild(guild)
+            markChanged()
+        }
+    }
+
+    /** A successful withdrawal can return no body and need not wait for a Gateway echo. */
+    fun withdraw(guildId: Long): Observable<ModelMemberVerificationFormResponse> {
+        val request = getGuildJoinRequest(guildId) ?: return Observable.empty()
+        val api = checkNotNull(restApi()) { "REST API is not initialized" }
+        return api.deleteGuildJoinRequest(guildId).doOnCompleted {
+            dispatcher.schedule {
+                // A Gateway delete followed by a new application can beat the HTTP response.
+                if (guildJoinRequests[guildId] == request) {
+                    handleGuildJoinRequestDelete(request.userId, guildId)
+                }
+            }
+        }
     }
 
     /**
@@ -152,18 +171,18 @@ class StoreGuildJoinRequest(
         pendingGuilds[guild.id] = (pendingGuilds[guild.id] ?: Guild()).merge(guild)
     }
 
-    /**
-     * `READY`. Deliberately *merges* rather than replaces, matching the reference: a resumed
-     * session re-sends the same applications, and clearing first would blank the pending rows for
-     * one dispatch. [reset] is the clearing path.
-     */
+    /** An explicit READY list replaces the previous applications. A partial READY can omit it. */
     @StoreThread
     fun handleConnectionOpen(payload: ModelPayload) {
-        payload.guildJoinRequests?.forEach { request ->
-            if (request.isApprovedAndAcked) {
-                guildJoinRequests.remove(request.guildId)
-            } else {
-                guildJoinRequests[request.guildId] = request
+        payload.guildJoinRequests?.let { requests ->
+            val previous = guildJoinRequests.keys.toList()
+            guildJoinRequests.clear()
+            for (request in requests) {
+                if (!request.isApprovedAndAcked) guildJoinRequests[request.guildId] = request
+            }
+            // Keep form-only guilds needed by an application that has not yet been submitted.
+            for (guildId in previous) {
+                if (guildId !in guildJoinRequests) pendingGuilds.remove(guildId)
             }
         }
         // An approval granted while the user was away arrives here rather than as an event, and
@@ -209,12 +228,7 @@ class StoreGuildJoinRequest(
     @StoreThread
     fun handleGuildJoinRequestCreateOrUpdate(guildId: Long, request: GuildJoinRequest) {
         if (request.userId != userStore.getMeInternal().id) return
-        if (request.isApprovedAndAcked) {
-            guildJoinRequests.remove(guildId)
-            pendingGuilds.remove(guildId)
-            markChanged()
-            return
-        }
+        if (request.isApprovedAndAcked) return removeRequest(guildId)
         guildJoinRequests[guildId] = request
         if (guildsStore.getGuild(guildId) != null) handleGuildJoined(guildId)
         markChanged()
@@ -223,15 +237,20 @@ class StoreGuildJoinRequest(
     @StoreThread
     fun handleGuildJoinRequestDelete(userId: Long, guildId: Long) {
         if (userId != userStore.getMeInternal().id) return
-        guildJoinRequests.remove(guildId)
-        pendingGuilds.remove(guildId)
-        markChanged()
+        removeRequest(guildId)
     }
 
     @StoreThread
     fun handleGuildRemove(guildId: Long) {
         announcedApprovals.remove(guildId)
-        if (guildJoinRequests.remove(guildId) != null) markChanged()
+        removeRequest(guildId)
+    }
+
+    @StoreThread
+    private fun removeRequest(guildId: Long) {
+        guildJoinRequests.remove(guildId)
+        pendingGuilds.remove(guildId)
+        markChanged()
     }
 
     @StoreThread

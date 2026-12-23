@@ -2,6 +2,8 @@ package com.discord.widgets.guilds.list
 
 import com.discord.api.channel.Channel
 import com.discord.api.guild.GuildFeature
+import com.discord.api.guildjoinrequest.ApplicationStatus
+import com.discord.api.guildjoinrequest.GuildJoinRequest
 import com.discord.api.notification.AccountNotificationSettings
 import com.discord.api.permission.Permission
 import com.discord.models.domain.ModelNotificationSettings
@@ -17,6 +19,30 @@ import com.discord.api.notification.ChannelNotificationSettingsFlags
 import com.discord.api.notification.GuildNotificationSettingsFlags
 
 class GuildListItemBuilderTest {
+
+    @Test fun pendingFolderExcludesDraftsAndStaleGuildsEvenWithAnotherApplication() {
+        fun request(id: Long, status: ApplicationStatus) =
+            GuildJoinRequest(7, null, id, "2026-01-01", status, null, null, null, null)
+        val draft = request(1, ApplicationStatus.STARTED)
+        val state = storeState().copy(
+            pendingGuilds = (1L..5L).map(::guild),
+            guildJoinRequests = mapOf(
+                1L to draft,
+                2L to request(2, ApplicationStatus.PENDING),
+                3L to request(3, ApplicationStatus.REJECTED),
+                4L to request(4, ApplicationStatus.PENDING),
+            ),
+            guildIds = setOf(4L),
+        )
+        val closed = GuildListItemBuilder.buildItems(state).filterIsInstance<GuildListItem.FolderItem>().single()
+        assertEquals(listOf(2L, 3L), closed.guilds.map { it.id })
+        val open = GuildListItemBuilder.buildItems(state.copy(openFolderIds = setOf(closed.folderId)))
+            .filterIsInstance<GuildListItem.GuildItem>()
+        assertEquals(listOf(2L, 3L), open.map { it.guild.id })
+        assertTrue(open.last().isLastGuildInFolder == true)
+        val reset = state.copy(guildJoinRequests = mapOf(1L to draft))
+        assertTrue(GuildListItemBuilder.buildItems(reset).none { it is GuildListItem.FolderItem })
+    }
 
     @Test fun emitsTheFixedRowsAroundTheGuilds() {
         val items = GuildListItemBuilder.buildItems(storeState(sortedGuilds = listOf(singleton(1))))
