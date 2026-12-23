@@ -126,44 +126,14 @@ class StoreSearchQuery(
         isInitialLoad: Boolean,
         cursor: SearchCursor? = null,
     ) {
-        searchFetcher.makeQuery(searchTarget.toUtility(), oldestMessageId, query, sortMode, cursor).appSubscribe(
+        val target = searchTarget.toUtility()
+        val previous = currentSearchState.takeUnless { isInitialLoad }
+        searchFetcher.makeQuery(target, oldestMessageId, query, sortMode, cursor).appSubscribe(
             errorTag = "makeQuery",
             subscriptionHandler = { querySubscription = it },
             errorHandler = { handleError() },
-            onNext = { handleResponse(query, it, isInitialLoad) },
+            onNext = { updateAndPublish(searchPage(query, it, previous, query.usesCursor(target))) },
         )
-    }
-
-    private fun isFromHiddenAuthor(message: Message): Boolean =
-        message.author?.id?.let(StoreStream.getUserRelationships()::isBlockedOrIgnored) == true
-
-    @Synchronized
-    private fun handleResponse(query: SearchQuery, response: ModelSearchResponse, isInitialLoad: Boolean) {
-        val next = when {
-            response.errorCode == null -> {
-                val total = if (isInitialLoad) response.totalResults else currentSearchState.totalResults
-                val hits = if (isInitialLoad) ArrayList<Message>() else ArrayList(currentSearchState.hits.orEmpty())
-                // Mobile drops results from blocked and ignored authors in the store; the
-                // reveal affordance that desktop offers instead has no mobile component.
-                hits += response.hits.map(::Message).filterNot(::isFromHiddenAuthor)
-                SearchState(
-                    queryFetchState = QueryFetchState.COMPLETED,
-                    searchQuery = query,
-                    threads = response.threads,
-                    threadMembers = response.members,
-                    hits = hits,
-                    // A cursor endpoint is authoritative about whether more exist; the count-based
-                    // test is only meaningful for the offset endpoints, which return no cursor.
-                    hasMore = if (response.cursor != null) true else total > hits.size,
-                    totalResults = total,
-                    cursor = response.cursor,
-                )
-            }
-            response.errorCode == SearchFetcher.ERROR_CODE_INDEXING ->
-                SearchState(QueryFetchState.INDEXING, query)
-            else -> SearchState(QueryFetchState.FAILED, query)
-        }
-        updateAndPublish(next)
     }
 
     private fun handleError() = updateAndPublish(SearchState(QueryFetchState.FAILED))
@@ -189,4 +159,48 @@ class StoreSearchQuery(
         val SEARCH_STATE_NONE = SearchState(QueryFetchState.NONE)
         const val PARSE_TIMEOUT_SECONDS = 1L
     }
+}
+
+/** Both search stores use the same page boundary and end-of-results rules. */
+internal fun searchPage(
+    query: SearchQuery,
+    response: ModelSearchResponse,
+    previous: SearchState?,
+    usesCursor: Boolean,
+): SearchState {
+    when (response.errorCode) {
+        null -> Unit
+        SearchFetcher.ERROR_CODE_INDEXING -> return SearchState(QueryFetchState.INDEXING, query)
+        else -> return SearchState(QueryFetchState.FAILED, query)
+    }
+
+    val page = response.hits
+    val endId = page.lastOrNull()?.id
+    val cursor = response.cursor?.takeUnless(SearchCursor::isEmpty)
+    if (previous != null) {
+        val repeated = if (usesCursor) cursor != null && cursor == previous.cursor else endId == previous.pageEndId
+        if (page.isEmpty() || repeated) {
+            return previous.copy(queryFetchState = QueryFetchState.COMPLETED, hasMore = false, cursor = null)
+        }
+    }
+
+    val total = previous?.totalResults ?: response.totalResults
+    val hits = ArrayList(previous?.hits.orEmpty())
+    for (hit in page) {
+        if (hit.author?.id?.let(StoreStream.getUserRelationships()::isBlockedOrIgnored) != true) {
+            hits += Message(hit)
+        }
+    }
+    val hasMore = if (usesCursor) cursor != null else endId != null && hits.size < total
+    return SearchState(
+        queryFetchState = QueryFetchState.COMPLETED,
+        searchQuery = query,
+        threads = response.threads,
+        threadMembers = response.members,
+        hits = hits,
+        hasMore = hasMore,
+        totalResults = total,
+        cursor = cursor,
+        pageEndId = endId,
+    )
 }

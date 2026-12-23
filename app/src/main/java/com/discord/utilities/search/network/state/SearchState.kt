@@ -23,4 +23,6 @@ data class SearchState(
     val totalResults: Int = 0,
     /** Cursor for the next page on the tabs endpoints; null when paging by message id. */
     val cursor: SearchCursor? = null,
+    /** Last server hit in sort order, including results hidden by relationship filters. */
+    val pageEndId: Long? = null,
 )

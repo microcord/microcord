@@ -226,6 +226,10 @@ coverage and passing builds do not establish complete behavioral parity.
   share the overwrite rules. Not ported: Duplicate Channel (the channel-actions caller passes no
   source id), the announcement profile-visibility note, media's help link, the employee-only media
   gate, and RN's stage-moderators step before creation (moderators are still added after it).
+- Oldest-first guild and channel searches advance `min_id` from the last server hit and
+  retain the upper date bound. Both search stores stop when the page boundary repeats.
+  `SearchPaginationTest` covers both time directions and cross-DM cursor exhaustion.
+  The user confirmed that scrolling through oldest-first results works on A065.
 - Guild Space messages (type 69) render weekly leaderboard starts, lead changes and winners,
   music and whiteboard notices in chat and reply previews. Participant IDs feed the existing
   guild member requester. Leaderboard subjects respect blocks and ignores. All nine English

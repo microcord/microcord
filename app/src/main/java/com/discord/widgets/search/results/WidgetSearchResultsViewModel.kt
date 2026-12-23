@@ -84,8 +84,8 @@ class WidgetSearchResultsViewModel(
             if (settled) {
                 val hits = searchState.hits.orEmpty()
                 if (hits.isNotEmpty()) {
-                    // Pagination walks backwards from the last hit on screen.
-                    oldestMessageId = hits.last().id
+                    // The adapter calls this "oldest" even for ascending searches.
+                    oldestMessageId = searchState.pageEndId ?: hits.last().id
                     rows += SearchResultCountEntry(searchState.totalResults)
                 }
 

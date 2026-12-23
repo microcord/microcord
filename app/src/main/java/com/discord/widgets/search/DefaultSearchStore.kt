@@ -3,9 +3,8 @@ package com.discord.widgets.search
 import com.discord.api.channel.isGuildTextyChannel
 import com.discord.api.search.SearchCursor
 import com.discord.api.user.NsfwAllowance
-import com.discord.models.domain.ModelSearchResponse
-import com.discord.models.message.Message
 import com.discord.stores.StoreStream
+import com.discord.stores.searchPage
 import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.leadingEdgeThrottle
@@ -495,54 +494,13 @@ class DefaultSearchQueryStore(
         isInitialLoad: Boolean,
         cursor: SearchCursor? = null,
     ) {
+        val previous = currentSearchState.takeUnless { isInitialLoad }
         searchFetcher.makeQuery(searchTarget, oldestMessageId, query, sortMode, cursor).appSubscribe(
             errorTag = "makeQuery",
             subscriptionHandler = { querySubscription = it },
-            errorHandler = { _ -> handleError() },
-        ) { response -> handleResponse(query, response, isInitialLoad) }
-    }
-
-    /**
-     * A first page replaces the hit list and adopts the server's total; a later page appends to it
-     * and keeps the original total, because the server recomputes it per request.
-     */
-    @Synchronized
-    private fun handleResponse(
-        searchQuery: SearchQuery,
-        response: ModelSearchResponse,
-        isInitialLoad: Boolean,
-    ) {
-        val errorCode = response.errorCode
-        val next = when {
-            errorCode == null -> {
-                val totalResults =
-                    if (isInitialLoad) response.totalResults else currentSearchState.totalResults
-                val hits = if (isInitialLoad) {
-                    ArrayList<Message>()
-                } else {
-                    ArrayList(currentSearchState.hits.orEmpty())
-                }
-                // Mobile drops results from blocked and ignored authors in the store; the
-                // reveal affordance that desktop offers instead has no mobile component.
-                hits += response.hits.map { Message(it) }
-                    .filterNot { m ->
-                        m.author?.id?.let(StoreStream.getUserRelationships()::isBlockedOrIgnored) == true
-                    }
-                SearchState(
-                    queryFetchState = QueryFetchState.COMPLETED,
-                    searchQuery = searchQuery,
-                    threads = response.threads,
-                    threadMembers = response.members,
-                    hits = hits,
-                    hasMore = totalResults > hits.size,
-                    totalResults = totalResults,
-                )
-            }
-            errorCode == SearchFetcher.ERROR_CODE_INDEXING ->
-                SearchState(QueryFetchState.INDEXING, searchQuery)
-            else -> SearchState(QueryFetchState.FAILED, searchQuery)
-        }
-        updateAndPublish(next)
+            errorHandler = { handleError() },
+            onNext = { updateAndPublish(searchPage(query, it, previous, query.usesCursor(searchTarget))) },
+        )
     }
 
     private fun handleError() {

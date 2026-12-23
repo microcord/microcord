@@ -52,7 +52,7 @@ interface SearchStore {
     /** Parses [queryString], records it in history, and runs the first page. */
     fun loadInitial(queryString: String, searchStringProvider: SearchStringProvider)
 
-    /** Requests the page before [oldestMessageId]. No-op unless a completed page has more. */
+    /** Requests the next page in the current sort order when a completed page has more. */
     fun loadMore(oldestMessageId: Long)
 
     fun clearHistory()

@@ -1,6 +1,7 @@
 package com.discord.stores
 
 import android.content.SharedPreferences
+import com.discord.api.message.Message
 import com.discord.api.search.SearchCursor
 import com.discord.models.domain.ModelSearchResponse
 import com.discord.models.gifpicker.dto.GifCategoryDto
@@ -232,7 +233,10 @@ class SearchGifExpressionStoresTest {
         ): Observable<ModelSearchResponse> {
             oldestMessageIds += oldestMessageId
             return if (oldestMessageId == null) {
-                Observable.just(ModelSearchResponse(totalResults = 1, messages = emptyList()))
+                Observable.just(ModelSearchResponse(
+                    totalResults = 2,
+                    messages = listOf(listOf(Message(id = 99, channelId = 7, hit = true))),
+                ))
             } else {
                 Observable.never()
             }

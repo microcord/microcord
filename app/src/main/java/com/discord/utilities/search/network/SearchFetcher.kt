@@ -56,20 +56,20 @@ open class SearchFetcher {
         cursor: SearchCursor?,
     ): Observable<ModelSearchResponse> {
         val params = searchQuery.params
-        // `scope:all` in a DM search: the same query, sent to the cross-DM endpoint instead.
-        val searchTarget = if (searchQuery.isScopeAll && searchTarget.type == SearchTarget.Type.CHANNEL) {
-            SearchTarget(SearchTarget.Type.DMS, 0L)
-        } else {
-            searchTarget
-        }
+        val targetType = if (searchQuery.usesCursor(searchTarget)) SearchTarget.Type.DMS else searchTarget.type
+        // The adapter supplies the last hit in display order. In ascending order it is the
+        // lower bound of the next page. Keep the date filter on the opposite side intact.
+        val ascending = sortMode == SearchSortMode.OLDEST
+        val minId = oldestMessageId?.takeIf { ascending } ?: params.snowflake(SearchQuery.PARAM_MIN_ID)
+        val maxId = oldestMessageId?.takeUnless { ascending } ?: params.snowflake(SearchQuery.PARAM_MAX_ID)
         return Observable
             .defer {
                 // Read inside `defer` so each retry sends the attempt count as of that attempt.
                 val attempts = indexingRetryCount.get().takeIf { it != 0 }
-                when (searchTarget.type) {
+                when (targetType) {
                     SearchTarget.Type.GUILD -> RestAPI.api.searchGuildMessages(
                         guildId = searchTarget.id,
-                        oldestMessageId = oldestMessageId ?: params.snowflake(SearchQuery.PARAM_MAX_ID),
+                        oldestMessageId = maxId,
                         authorIds = params[SearchQuery.PARAM_AUTHOR_ID],
                         mentionsIds = params[SearchQuery.PARAM_MENTIONS],
                         inChannelIds = params[SearchQuery.PARAM_CHANNEL_ID],
@@ -77,7 +77,7 @@ open class SearchFetcher {
                         content = params[SearchQuery.PARAM_CONTENT],
                         attempts = attempts,
                         includeNsfw = searchQuery.includeNsfw,
-                        newestMessageId = params.snowflake(SearchQuery.PARAM_MIN_ID),
+                        newestMessageId = minId,
                         authorTypes = params[SearchQuery.PARAM_AUTHOR_TYPE],
                         pinned = params.boolean(SearchQuery.PARAM_PINNED),
                         linkHostnames = params[SearchQuery.PARAM_LINK_HOSTNAME],
@@ -88,14 +88,14 @@ open class SearchFetcher {
                     )
                     SearchTarget.Type.CHANNEL -> RestAPI.api.searchChannelMessages(
                         channelId = searchTarget.id,
-                        oldestMessageId = oldestMessageId ?: params.snowflake(SearchQuery.PARAM_MAX_ID),
+                        oldestMessageId = maxId,
                         authorIds = params[SearchQuery.PARAM_AUTHOR_ID],
                         mentionsIds = params[SearchQuery.PARAM_MENTIONS],
                         has = params[SearchQuery.PARAM_HAS],
                         content = params[SearchQuery.PARAM_CONTENT],
                         attempts = attempts,
                         includeNsfw = searchQuery.includeNsfw,
-                        newestMessageId = params.snowflake(SearchQuery.PARAM_MIN_ID),
+                        newestMessageId = minId,
                         authorTypes = params[SearchQuery.PARAM_AUTHOR_TYPE],
                         pinned = params.boolean(SearchQuery.PARAM_PINNED),
                         linkHostnames = params[SearchQuery.PARAM_LINK_HOSTNAME],

@@ -1,5 +1,6 @@
 package com.discord.utilities.search.network
 
+import com.discord.utilities.search.SearchTarget
 import com.discord.utilities.search.query.FilterType
 import com.discord.utilities.search.query.node.QueryNode
 import com.discord.utilities.search.query.node.answer.AnswerNode
@@ -23,6 +24,10 @@ class SearchQuery(val params: Map<String, List<String>>, val includeNsfw: Boolea
 
     /** `scope:all`: a DM search widened to every DM. */
     val isScopeAll: Boolean get() = params[PARAM_SCOPE]?.lastOrNull() == SCOPE_ALL
+
+    /** Only cross-DM searches use the tabs endpoint and its opaque page cursor. */
+    internal fun usesCursor(target: SearchTarget): Boolean =
+        target.type == SearchTarget.Type.DMS || (target.type == SearchTarget.Type.CHANNEL && isScopeAll)
 
     /**
      * Walks a query AST once, in order, remembering the filter most recently seen.
