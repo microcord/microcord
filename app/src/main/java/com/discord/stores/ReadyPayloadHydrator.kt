@@ -143,6 +143,7 @@ internal class ReadyPayloadHydrator(
             stageInstances = sync.stageInstances ?: base.stageInstances,
             guildScheduledEvents = sync.guildScheduledEvents ?: base.guildScheduledEvents,
             embeddedActivities = sync.embeddedActivities ?: base.embeddedActivities,
+            activityInstances = sync.activityInstances ?: base.activityInstances,
         ).also { it.version = sync.version }
     }
 

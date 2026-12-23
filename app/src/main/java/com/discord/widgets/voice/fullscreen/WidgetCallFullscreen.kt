@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.utilities.user.NicknameUtils
 import com.discord.R
+import com.discord.activities.EmbeddedActivityLauncher
 import com.discord.api.channel.getDisplayName
 import com.discord.api.channel.isPrivate
 import com.discord.api.stageinstance.StageInstancePrivacyLevel
@@ -490,10 +491,8 @@ class WidgetCallFullscreen : AppFragment(R.layout.widget_call_fullscreen) {
                 controlsBehavior.state = BottomSheetBehavior.STATE_COLLAPSED
                 StreamNavigator.requestStartStream(this)
             }
-            WidgetCallFullscreenViewModel.Event.ShowActivitiesDesktopOnlyDialog -> showNotice(
-                R.string.embedded_activities_desktop_only_modal_title,
-                R.string.embedded_activities_desktop_only_modal_description,
-            )
+            is WidgetCallFullscreenViewModel.Event.JoinActivity ->
+                EmbeddedActivityLauncher.joinVoiceActivity(requireContext(), event.channelId, event.applicationId)
             is WidgetCallFullscreenViewModel.Event.ShowCameraCapacityDialog ->
                 CameraCapacityDialog.show(parentFragmentManager, event.guildMaxVideoChannelUsers)
             WidgetCallFullscreenViewModel.Event.ShowGuildVideoAtCapacityDialog ->

@@ -6,19 +6,20 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import com.discord.R
+import com.discord.activities.EmbeddedActivityLauncher
 import com.discord.api.channel.Channel
 import com.discord.api.user.NsfwAllowance
 import com.discord.app.AppFragment
+import com.discord.app.AppToast
 import com.discord.app.AppScreenRouter
 import com.discord.app.appViewModels
+import com.discord.databinding.IconTextInVoiceLayoutBinding
 import com.discord.databinding.WidgetCallPreviewFullscreenBinding
 import com.discord.dialogs.GuildVideoAtCapacityDialog
 import com.discord.utilities.color.ColorCompat
@@ -31,7 +32,6 @@ import com.discord.widgets.guildscheduledevent.WidgetGuildScheduledEventDetailsB
 import com.discord.widgets.guildscheduledevent.WidgetPreviewGuildScheduledEvent
 import com.discord.widgets.guildscheduledevent.toModel
 import com.discord.widgets.home.WidgetHomePanelNsfw
-import com.discord.widgets.notice.WidgetNoticeDialog
 import com.discord.widgets.notice.WidgetNoticeNuxOverlay
 import com.discord.widgets.user.usersheet.WidgetUserSheet
 import com.discord.widgets.voice.VoiceUtils
@@ -146,16 +146,15 @@ class WidgetCallPreviewFullscreen : AppFragment(R.layout.widget_call_preview_ful
 
     private fun configureTextInVoiceAction(actionView: View?, mentions: Int) {
         actionView ?: return
-        val count = actionView.findViewById<TextView>(R.id.text_in_voice_count)
-        val icon = actionView.findViewById<ImageView>(R.id.text_in_voice_icon)
-        count.isVisible = mentions > 0
-        icon.setImageResource(
+        val action = IconTextInVoiceLayoutBinding.bind(actionView)
+        action.textInVoiceCount.isVisible = mentions > 0
+        action.textInVoiceIcon.setImageResource(
             if (mentions > 0) R.drawable.ic_text_in_voice_cutout else R.drawable.ic_text_in_voice,
         )
         if (mentions > 0) {
-            count.background = ContextCompat.getDrawable(requireContext(), R.drawable.drawable_circle_red)
-            count.text = minOf(99, mentions).toString()
-            count.setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
+            action.textInVoiceCount.background = ContextCompat.getDrawable(requireContext(), R.drawable.drawable_circle_red)
+            action.textInVoiceCount.text = minOf(99, mentions).toString()
+            action.textInVoiceCount.setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
         }
         actionView.setOnClickListener {
             transitionActivity()
@@ -185,14 +184,6 @@ class WidgetCallPreviewFullscreen : AppFragment(R.layout.widget_call_preview_ful
                 participantsAdapter.onInviteFriendsClicked = {
                     launchChannelInvite(this, channel, ANALYTICS_SOURCE)
                 }
-                participantsAdapter.onEmbeddedActivityClicked = {
-                    WidgetNoticeDialog.show(
-                        parentFragmentManager,
-                        getString(R.string.embedded_activities_desktop_only_modal_title),
-                        getString(R.string.embedded_activities_desktop_only_modal_description),
-                        getString(R.string.okay),
-                    )
-                }
             }
             is WidgetCallPreviewFullscreenViewModel.ParticipantsList.Empty -> {
                 binding.empty.root.visibility = View.VISIBLE
@@ -204,6 +195,15 @@ class WidgetCallPreviewFullscreen : AppFragment(R.layout.widget_call_preview_ful
 
     private fun configureUi(state: WidgetCallPreviewFullscreenViewModel.ViewState) {
         configureActionBar(state)
+        participantsAdapter.onEmbeddedActivityClicked = { activity ->
+            if (!state.isConnectEnabled) {
+                AppToast.show(this, R.string.channel_locked)
+            } else {
+                VoiceUtils.requestMicrophoneForVoiceJoin(this) {
+                    EmbeddedActivityLauncher.joinVoiceActivity(requireContext(), state.voiceChannel.id, activity.applicationId)
+                }
+            }
+        }
         configureParticipants(state.participantsList, state.voiceChannel)
         binding.callPreviewJoinVoice.apply {
             setText(if (state.isConnectEnabled) R.string.join_voice else R.string.channel_locked_short)

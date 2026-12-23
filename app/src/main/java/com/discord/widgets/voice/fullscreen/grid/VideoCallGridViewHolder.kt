@@ -2,10 +2,10 @@ package com.discord.widgets.voice.fullscreen.grid
 
 import android.content.res.Configuration
 import android.view.View
-import android.widget.TextView
 import androidx.core.view.DisplayCutoutCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
+import com.discord.databinding.VideoCallGridItemEmbeddedActivityBinding
 import com.discord.utilities.dimen.dpToPixels
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.images.MGImages
@@ -13,7 +13,6 @@ import com.discord.utilities.view.extensions.setOnLongClickListenerConsumeClick
 import com.discord.views.PileView
 import com.discord.views.calls.VideoCallParticipantView
 import com.discord.widgets.voice.fullscreen.CallParticipant
-import com.discord.views.VitoImageView
 
 /** The two tile kinds the fullscreen call grid can show. */
 sealed class VideoCallGridViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -77,14 +76,7 @@ sealed class VideoCallGridViewHolder(itemView: View) : RecyclerView.ViewHolder(i
     /** An embedded activity running in the channel, shown as a tappable preview card. */
     class EmbeddedActivity(itemView: View) : VideoCallGridViewHolder(itemView) {
 
-        private val backgroundImage: VitoImageView =
-            requireNotNull(itemView.findViewById(R.id.app_background_image))
-        private val backgroundOverlay: View =
-            requireNotNull(itemView.findViewById(R.id.app_background_overlay))
-        private val participantAvatars: PileView =
-            requireNotNull(itemView.findViewById(R.id.activity_participant_avatars))
-        private val title: TextView =
-            requireNotNull(itemView.findViewById(R.id.activity_preview_title))
+        private val binding = VideoCallGridItemEmbeddedActivityBinding.bind(itemView)
 
         // Fresco re-fetches on every bind unless told the URL is unchanged, and this tile rebinds
         // on every participant update.
@@ -101,23 +93,25 @@ sealed class VideoCallGridViewHolder(itemView: View) : RecyclerView.ViewHolder(i
                     BACKGROUND_ASSET_SIZE_PX,
                 )
             }
-            backgroundImage.visibility = if (backgroundAssetUrl != null) View.VISIBLE else View.GONE
-            backgroundOverlay.visibility = if (backgroundAssetUrl != null) View.VISIBLE else View.GONE
+            binding.appBackgroundImage.visibility = if (backgroundAssetUrl != null) View.VISIBLE else View.GONE
+            binding.appBackgroundOverlay.visibility = if (backgroundAssetUrl != null) View.VISIBLE else View.GONE
             if (backgroundAssetUrl != null) {
                 MGImages.setImage(
-                    backgroundImage,
+                    binding.appBackgroundImage,
                     backgroundAssetUrl,
                     changeDetector = backgroundChangeDetector,
                 )
             }
 
             itemView.setOnClickListener { onTapped(callParticipant) }
-            title.text = callParticipant.embeddedActivity.name
-                ?: itemView.context.getString(R.string.embedded_activities_unknown_activity_name)
+            binding.activityPreviewTitle.text = callParticipant.embeddedActivity.name?.takeIf { it.isNotBlank() }
+                ?: callParticipant.application.name.ifBlank {
+                    itemView.context.getString(R.string.embedded_activities_unknown_activity_name)
+                }
 
             // The reference resolves each avatar at a fixed 16 dp up front rather than letting the
             // pile ask for its own size, so the pile's requested size is deliberately ignored.
-            participantAvatars.setItems(
+            binding.activityParticipantAvatars.setItems(
                 callParticipant.participantsInActivity.map { member ->
                     val avatarUrl = IconUtils.getForGuildMemberOrUser(
                         member.user,

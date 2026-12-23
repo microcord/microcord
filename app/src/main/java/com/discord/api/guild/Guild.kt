@@ -3,6 +3,7 @@ import com.google.gson.annotations.SerializedName
 
 import com.discord.api.channel.Channel
 import com.discord.api.embeddedactivities.EmbeddedActivityInGuild
+import com.discord.api.embeddedactivities.EmbeddedActivityInstance
 import com.discord.api.emoji.GuildEmoji
 import com.discord.api.guild.welcome.GuildWelcomeScreen
 import com.discord.api.guildhash.GuildHashes
@@ -71,6 +72,7 @@ data class Guild(
     @SerializedName("geo_restricted") val geoRestricted: Boolean = false,
     /** The guild's server tag, when it has one. */
     val profile: GuildTagProfile? = null,
+    @SerializedName("activity_instances") val activityInstances: List<EmbeddedActivityInstance>? = null,
 ) {
     @Transient var version: Long = 0
 }

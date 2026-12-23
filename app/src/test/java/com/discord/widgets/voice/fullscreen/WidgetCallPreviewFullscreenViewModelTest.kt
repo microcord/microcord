@@ -1,6 +1,7 @@
 package com.discord.widgets.voice.fullscreen
 
 import com.discord.api.activity.ActivityType
+import com.discord.api.application.Application
 import com.discord.api.channel.Channel
 import com.discord.api.guild.GuildMaxVideoChannelUsers
 import com.discord.api.guildscheduledevent.GuildScheduledEvent
@@ -88,9 +89,39 @@ class WidgetCallPreviewFullscreenViewModelTest {
         assertEquals(NsfwAllowance.DISALLOWED, state.nsfwAllowed)
         assertTrue(state.participantsList is WidgetCallPreviewFullscreenViewModel.ParticipantsList.Empty)
         val items = (state.participantsList as WidgetCallPreviewFullscreenViewModel.ParticipantsList.Empty).items
-        assertTrue(items.single() is CallParticipantsAdapter.ListItem.Event)
+        assertEquals(2, items.size)
+        assertTrue(items.first() is CallParticipantsAdapter.ListItem.Event)
+        val activity = items.last() as CallParticipantsAdapter.ListItem.EmbeddedActivityItem
+        assertEquals(APPLICATION_ID, activity.application.id)
+        assertEquals("Activity", activity.application.name)
         assertEquals(listOf(APPLICATION_ID), fetchedApplications)
         events.assertNoValues()
+    }
+
+    @Test
+    fun activityCardKeepsItsIdentityWhenMetadataArrivesWithoutAnotherActivityEvent() {
+        hasParticipantRows = true
+        val state = validState()
+        val model = state.callModel.copy(
+            embeddedActivitiesForChannel = mapOf(APPLICATION_ID to embeddedActivity().copy(name = null)),
+        )
+        fun activityRow(): CallParticipantsAdapter.ListItem.EmbeddedActivityItem {
+            val list = viewModel.requireViewState().participantsList as
+                WidgetCallPreviewFullscreenViewModel.ParticipantsList.ListItems
+            return list.items.filterIsInstance<CallParticipantsAdapter.ListItem.EmbeddedActivityItem>().single()
+        }
+
+        states.onNext(state.copy(callModel = model))
+        val initial = activityRow()
+        assertEquals(APPLICATION_ID, initial.application.id)
+        assertEquals(listOf(7L), initial.embeddedActivity.userIds)
+
+        val app = Application(APPLICATION_ID, "Game", null, null, null, "icon", null, null, null, null, null)
+        states.onNext(state.copy(callModel = model.copy(applications = mapOf(APPLICATION_ID to app))))
+        val updated = activityRow()
+        assertEquals(initial.key, updated.key)
+        assertEquals("Game", updated.application.name)
+        assertEquals("icon", updated.application.icon)
     }
 
     @Test
@@ -230,7 +261,7 @@ class WidgetCallPreviewFullscreenViewModelTest {
         state = null,
         timestamps = null,
         type = ActivityType.PLAYING,
-        userIds = emptyList(),
+        userIds = listOf(7L),
         url = "",
         guildId = GUILD_ID,
     )

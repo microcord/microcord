@@ -226,6 +226,12 @@ coverage and passing builds do not establish complete behavioral parity.
   share the overwrite rules. Not ported: Duplicate Channel (the channel-actions caller passes no
   source id), the announcement profile-visibility note, media's help link, the employee-only media
   gate, and RN's stage-moderators step before creation (moderators are still added after it).
+- Voice activity cards in the fullscreen grid, preview and participant sheet use the
+  channel launch route. When an instance ID is available, the join checks it before and
+  after the request. `READY` and `GUILD_CREATE` `activity_instances` hydrate into
+  `StoreEmbeddedActivities`, and call surfaces render running activities immediately
+  before application metadata arrives. Mock HTTP and store/VM tests cover successful,
+  denied, replaced and already-running sessions. Verified on A065.
 - Withdrawing an application before joining uses DELETE and clears the request on success.
   Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
   and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`
@@ -405,9 +411,8 @@ Endpoint contracts, deployment instructions and cache limits live in
    and sounds still need a device pass, and Android 11-13 is unverified.
 6. **Release checks:** reconcile the known channel-list MFA-row test expectation
    with the existing events separator before declaring that entire suite green.
-   The broader voice batch also has eight `VoiceStoresTest` failures (store/cache
-   initialization and ringing) and a fullscreen-menu expectation omitting the
-   existing `ACTIVITIES` item; these checks are not green.
+   The broader voice batch still has eight known `VoiceStoresTest` failures
+   (store/cache initialization and ringing). Fullscreen activity menu tests pass.
 7. **Minimum Android version:** resolve the historical API 21 contract against the
    current API 23 build; do not silently claim support for devices the APK excludes.
 8. **Backend drift:** use sanitized runtime traffic to resolve uncertain HTTP and

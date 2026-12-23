@@ -105,6 +105,45 @@ class EmbeddedActivitiesContractsTest {
     }
 
     @Test
+    fun voiceJoinUsesTheRunningInstanceAndDoesNotOpenItAfterDenialOrReplacement() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val api = RestAPIBuilder(server.url("/api/").toString(), CookieJar.NO_COOKIES)
+                .build(EmbeddedActivitiesAPI::class.java)
+            val store = StoreEmbeddedActivities(ObservationDeck())
+            val running = instance()
+            store.handleEmbeddedActivityUpdateV2(running)
+            store.snapshotData()
+            val request = EmbeddedActivityLaunchRequest(12, 2, running.compositeInstanceId)
+            fun join() = EmbeddedActivitySessionManager.launchInstance(api, store, request, channel(), "joining-session")
+
+            server.enqueue(MockResponse().setResponseCode(204))
+            assertEquals(running, join().toBlocking().single())
+            val call = server.takeRequest()
+            assertEquals("POST", call.method)
+            assertEquals("/api/v9/activities/2/12", call.path)
+            assertEquals("""{"session_id":"joining-session","guild_id":1}""", call.body.readUtf8())
+
+            server.enqueue(MockResponse().setResponseCode(403))
+            join().test().apply {
+                assertNoValues()
+                assertError(retrofit2.HttpException::class.java)
+            }
+
+            store.handleEmbeddedActivityUpdateV2(running.copy(instanceId = 45, compositeInstanceId = "i-45-gc-1-2"))
+            store.snapshotData()
+            join().test().apply {
+                assertNoValues()
+                assertError(EmbeddedActivityLaunchException.ActivityEnded::class.java)
+            }
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun discordLaunchHandlerIsAnActivityEntryPointEvenWhenTypedAsChatInput() {
         val command = RemoteApplicationCommand(
             id = "99",

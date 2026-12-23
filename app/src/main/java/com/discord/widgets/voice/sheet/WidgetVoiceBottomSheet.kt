@@ -207,6 +207,17 @@ class WidgetVoiceBottomSheet : AppBottomSheet() {
         binding.voiceBottomSheetPrejoinMute.contentDescription = getString(if (viewState.isSelfMuted) R.string.unmute else R.string.mute)
         binding.voiceBottomSheetPrejoinMute.setOnClickListener { viewModel.onMutePressed() }
 
+        participantsAdapter.onEmbeddedActivityClicked = { activity ->
+            val connect = viewState.bottomContent as? BottomContent.Connect
+            fun join() = EmbeddedActivityLauncher.joinVoiceActivity(
+                requireContext(), viewState.channel.id, activity.applicationId,
+            )
+            when {
+                connect == null -> join()
+                connect.isConnectEnabled -> VoiceUtils.requestMicrophoneForVoiceJoin(this, onJoin = ::join)
+                else -> AppToast.show(this, R.string.channel_locked)
+            }
+        }
         configureCenterContent(viewState.centerContent, viewState.channel)
         configureBottomContent(viewState.bottomContent, viewState.channel)
     }
@@ -266,16 +277,6 @@ class WidgetVoiceBottomSheet : AppBottomSheet() {
                 participantsAdapter.onToggleRingingClicked = viewModel::onToggleRingingPressed
                 participantsAdapter.onInviteFriendsClicked = {
                     launchChannelInvite(this, channel, INVITE_ANALYTICS_SOURCE)
-                }
-                participantsAdapter.onEmbeddedActivityClicked = { activity ->
-                    val instanceId = StoreStream.getEmbeddedActivities()
-                        .getInstancesForChannel(channel.id)[activity.applicationId]?.compositeInstanceId
-                    EmbeddedActivityLauncher.launch(
-                        requireContext(),
-                        activity.applicationId,
-                        channel.id,
-                        instanceId,
-                    )
                 }
             }
             is CenterContent.Empty -> {

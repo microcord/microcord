@@ -28,6 +28,8 @@ import com.discord.utilities.rest.RestAPI
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
+import retrofit2.HttpException
+import retrofit2.Response
 import rx.Observable
 
 data class EmbeddedActivityLaunchRequest(
@@ -56,6 +58,7 @@ data class EmbeddedActivitySession(
 
 sealed class EmbeddedActivityLaunchException(message: String) : IllegalStateException(message) {
     class NoRestClient : EmbeddedActivityLaunchException("Activities are unavailable before login")
+    class ActivityEnded : EmbeddedActivityLaunchException("Activity has ended")
     class InvalidChannel : EmbeddedActivityLaunchException("Select a text or voice channel first")
     class UnknownApplication : EmbeddedActivityLaunchException("Activity is not available in this channel")
     class UnsupportedPlatform : EmbeddedActivityLaunchException("Activity does not support Android")
@@ -97,14 +100,7 @@ object EmbeddedActivitySessionManager {
                     ?: application.embeddedActivityConfig
                     ?: return@flatMap Observable.error(EmbeddedActivityLaunchException.UnknownApplication())
                 validate(channel, config)
-                start(api, request.applicationId, channel, sessionId, commandIndex).flatMap {
-                    store.observeInstancesForChannel(channel.id)
-                        .map { it[request.applicationId] }
-                        .filter { it != null }
-                        .map { checkNotNull(it) }
-                        .take(1)
-                        .timeout(INSTANCE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                }.map { activityInstance ->
+                launchInstance(api, store, request, channel, sessionId, commandIndex).map { activityInstance ->
                     EmbeddedActivitySession(
                         application,
                         config,
@@ -190,13 +186,46 @@ object EmbeddedActivitySessionManager {
         }
     }
 
+    internal fun launchInstance(
+        api: EmbeddedActivitiesAPI,
+        store: StoreEmbeddedActivities,
+        request: EmbeddedActivityLaunchRequest,
+        channel: Channel,
+        sessionId: String,
+        commandIndex: ApplicationCommandIndex? = null,
+    ): Observable<EmbeddedActivityInstance> {
+        // Voice joins and starts use the same channel endpoint. Do not restart an activity
+        // that ended while we were connecting to voice or fetching its configuration.
+        val expected = request.instanceId?.takeIf { channel.isGuildVocalChannel() }
+        if (expected != null &&
+            store.getInstancesForChannel(channel.id)[request.applicationId]?.compositeInstanceId != expected
+        ) return Observable.error(EmbeddedActivityLaunchException.ActivityEnded())
+
+        return start(api, request.applicationId, channel, sessionId, commandIndex).flatMap { response ->
+            // A cached instance is already present on join, even if the server denied entry.
+            if (!response.isSuccessful) throw HttpException(response)
+            store.observeInstancesForChannel(channel.id)
+                .map { it[request.applicationId] }
+                .filter { it != null }
+                .map { checkNotNull(it) }
+                .take(1)
+                .timeout(INSTANCE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .map { instance ->
+                    if (expected != null && instance.compositeInstanceId != expected) {
+                        throw EmbeddedActivityLaunchException.ActivityEnded()
+                    }
+                    instance
+                }
+        }
+    }
+
     internal fun start(
         api: EmbeddedActivitiesAPI,
         applicationId: Long,
         channel: Channel,
         sessionId: String,
         commandIndex: ApplicationCommandIndex? = null,
-    ): Observable<*> {
+    ): Observable<Response<Void>> {
         val direct = api.launch(
             channel.id,
             applicationId,

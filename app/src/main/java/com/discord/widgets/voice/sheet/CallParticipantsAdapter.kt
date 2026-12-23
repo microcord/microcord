@@ -4,11 +4,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.api.guildscheduledevent.GuildScheduledEvent
+import com.discord.databinding.VoiceUserListItemEmbeddedActivityBinding
 import com.discord.i18n.i18nFormat
 import com.discord.models.commands.Application
 import com.discord.models.embeddedactivities.EmbeddedActivity
@@ -26,7 +26,6 @@ import com.discord.views.PileView
 import com.discord.views.StreamPreviewView
 import com.discord.views.VoiceUserView
 import com.discord.widgets.guildscheduledevent.GuildScheduledEventItemView
-import com.discord.views.VitoImageView
 import com.google.android.material.button.MaterialButton
 
 /**
@@ -195,11 +194,7 @@ class CallParticipantsAdapter @JvmOverloads constructor(
         R.layout.voice_user_list_item_embedded_activity,
         adapter,
     ) {
-        private val appIcon: VitoImageView = itemView.findViewById(R.id.app_icon)
-        private val appName: TextView = itemView.findViewById(R.id.app_name)
-        private val clickableContainer: ConstraintLayout =
-            itemView.findViewById(R.id.clickable_container)
-        private val participantAvatars: PileView = itemView.findViewById(R.id.participant_avatars)
+        private val binding = VoiceUserListItemEmbeddedActivityBinding.bind(itemView)
         private val distinctChangeDetector = MGImages.DistinctChangeDetector()
 
         override fun onConfigure(position: Int, data: ListItem) {
@@ -208,19 +203,21 @@ class CallParticipantsAdapter @JvmOverloads constructor(
             val application = data.application
 
             if (!isCallPreview) itemView.applySheetBackground()
-            appName.text = application.name
+            binding.appName.text = application.name.ifBlank {
+                itemView.context.getString(R.string.embedded_activities_unknown_activity_name)
+            }
 
             // With no CDN icon the drawee keeps the generic activity glyph as its background and
             // loads nothing; with one, the background is cleared so the icon is not drawn over it.
             val icon = application.icon
-            appIcon.background = if (icon != null) {
+            binding.appIcon.background = if (icon != null) {
                 null
             } else {
-                ContextCompat.getDrawable(appIcon.context, R.drawable.ic_activity_24dp)
+                ContextCompat.getDrawable(itemView.context, R.drawable.ic_activity_24dp)
             }
             val iconSizePx = dpToPixels(APP_ICON_SIZE_DP)
             MGImages.setImage(
-                view = appIcon,
+                view = binding.appIcon,
                 url = icon?.let { IconUtils.getApplicationIcon(application.id, it, iconSizePx) },
                 width = iconSizePx,
                 height = iconSizePx,
@@ -228,7 +225,7 @@ class CallParticipantsAdapter @JvmOverloads constructor(
             )
 
             val avatarSizePx = dpToPixels(PARTICIPANT_AVATAR_SIZE_DP)
-            participantAvatars.setItems(
+            binding.participantAvatars.setItems(
                 data.participants.map { member ->
                     val url = IconUtils.getForGuildMemberOrUser(
                         member.user,
@@ -239,7 +236,7 @@ class CallParticipantsAdapter @JvmOverloads constructor(
                     PileView.Item({ url }, null)
                 },
             )
-            clickableContainer.setOnClickListener { adapter.onEmbeddedActivityClicked(data.embeddedActivity) }
+            binding.clickableContainer.setOnClickListener { adapter.onEmbeddedActivityClicked(data.embeddedActivity) }
         }
 
         private companion object {

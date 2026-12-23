@@ -15,6 +15,11 @@ import com.discord.widgets.guildscheduledevent.ScheduledEventUi
 import com.discord.widgets.voice.model.CallModel
 import com.discord.widgets.voice.sheet.CallParticipantsAdapter
 
+/** A running session is joinable before the application lookup supplies its name and icon. */
+internal fun EmbeddedActivity.voiceApplication(applications: Map<Long, Application>): CommandApplication =
+    applications[applicationId]?.let { CommandApplication.fromApiApplication(it) }
+        ?: CommandApplication(id = applicationId, name = name.orEmpty(), commandCount = 0)
+
 /**
  * Turns the raw call state into the ordered row list that both the voice bottom sheet and the
  * fullscreen call render.
@@ -115,14 +120,12 @@ object ParticipantsListItemGenerator {
         applications: Map<Long, Application>,
     ) {
         embeddedActivities.forEach { embeddedActivity ->
-            // An activity whose application has not been fetched yet has nothing to render.
-            val application = applications[embeddedActivity.applicationId] ?: return@forEach
             listItems += CallParticipantsAdapter.ListItem.EmbeddedActivityItem(
                 embeddedActivity = embeddedActivity,
                 participants = embeddedActivity.userIds.mapNotNull { userId ->
                     voiceParticipants[userId]?.let { UserGuildMember(it.user, it.guildMember) }
                 },
-                application = CommandApplication.fromApiApplication(application),
+                application = embeddedActivity.voiceApplication(applications),
             )
         }
     }

@@ -38,6 +38,14 @@ class WidgetCallFullscreenViewModelTest {
     }
 
     @Test
+    fun voiceActivityMenuRequiresPermission() {
+        val state = viewState(channel = channel(Channel.GUILD_VOICE), idle = false)
+        val allowed = state.copy(callModel = state.callModel.copy(channelPermissions = Permission.USE_EMBEDDED_ACTIVITIES))
+        assertTrue(WidgetCallFullscreenViewModel.MenuItem.ACTIVITIES in allowed.menuItems)
+        assertFalse(WidgetCallFullscreenViewModel.MenuItem.ACTIVITIES in state.menuItems)
+    }
+
+    @Test
     fun stageStateSuppressesTitleAndNonStageMenuItems() {
         val state = viewState(channel = channel(Channel.GUILD_STAGE_VOICE), idle = false)
 
@@ -66,6 +74,7 @@ class WidgetCallFullscreenViewModelTest {
                 "SWITCH_CAMERA",
                 "SHOW_PARTICIPANT_LIST",
                 "TEXT_IN_VOICE",
+                "ACTIVITIES",
             ),
             WidgetCallFullscreenViewModel.MenuItem.values().map { it.name },
         )

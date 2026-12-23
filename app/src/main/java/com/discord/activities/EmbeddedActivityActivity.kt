@@ -335,7 +335,7 @@ class EmbeddedActivityActivity : AppCompatActivity() {
         participantSubscription = StoreStream.getEmbeddedActivities()
             .observeInstancesForChannel(session.channel.id)
             .map { it[session.application.id] }
-            .filter { it != null }
+            .filter { it?.compositeInstanceId == session.instance.compositeInstanceId }
             .map { checkNotNull(it) }
             .observeOn(AndroidSchedulers.mainThread())
             .subscribe { instance ->

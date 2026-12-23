@@ -2,6 +2,7 @@ package com.discord.models.domain
 
 import com.discord.api.channel.Channel
 import com.discord.api.embeddedactivities.EmbeddedActivityInGuild
+import com.discord.api.embeddedactivities.EmbeddedActivityInstance
 import com.discord.api.emoji.GuildEmoji
 import com.discord.api.guild.Guild
 import com.discord.api.guildmember.GuildMember
@@ -50,6 +51,7 @@ data class ReadyGuild(
     @SerializedName("geo_restricted") val geoRestricted: Boolean = false,
     val name: String? = null,
     val icon: String? = null,
+    @SerializedName("activity_instances") val activityInstances: List<EmbeddedActivityInstance>? = null,
 ) {
     data class PartialUpdates(
         val roles: List<GuildRole>? = null,

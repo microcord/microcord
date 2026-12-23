@@ -24,7 +24,6 @@ import com.discord.rtcconnection.RtcConnection
 import com.discord.stores.SelectedChannelAnalyticsLocation
 import com.discord.stores.StoreAccessibility
 import com.discord.stores.StoreAnalytics
-import com.discord.stores.StoreApplication
 import com.discord.stores.StoreApplicationAssets
 import com.discord.stores.StoreApplicationStreaming
 import com.discord.stores.StoreAudioManagerV2
@@ -102,7 +101,6 @@ class WidgetCallFullscreenViewModel constructor(
     private val storeAnalytics: StoreAnalytics = StoreStream.getAnalytics(),
     private val experimentsStore: StoreExperiments = StoreStream.getExperiments(),
     private val channelsSelectedStore: StoreChannelsSelected = StoreStream.getChannelsSelected(),
-    private val applicationStore: StoreApplication = StoreStream.getApplication(),
     private val applicationAssetsStore: StoreApplicationAssets = StoreStream.getApplicationAssets(),
     streamKey: String? = null,
 ) : AppViewModel<WidgetCallFullscreenViewModel.ViewState>(ViewState.Uninitialized) {
@@ -174,21 +172,18 @@ class WidgetCallFullscreenViewModel constructor(
 
         val activeStreamKey = callModel.activeStream?.stream?.encodedStreamKey
         val embeddedParticipants = if (callModel.isConnected && !isStage) {
-            callModel.embeddedActivitiesForChannel.mapNotNull { (applicationId, activity) ->
-                applicationStore.fetchIfNonexisting(applicationId)
+            callModel.embeddedActivitiesForChannel.map { (applicationId, activity) ->
                 applicationAssetsStore.fetchIfNonExisting(applicationId)
-                callModel.applications[applicationId]?.let { application ->
-                    CallParticipant.EmbeddedActivityParticipant(
-                        embeddedActivity = activity,
-                        participantsInActivity = activity.userIds.mapNotNull { userId ->
-                            callModel.participants[userId]?.let {
-                                com.discord.models.guild.UserGuildMember(it.user, it.guildMember)
-                            }
-                        },
-                        application = com.discord.models.commands.Application.fromApiApplication(application),
-                        backgroundAsset = state.embeddedAppBackgrounds[applicationId],
-                    )
-                }
+                CallParticipant.EmbeddedActivityParticipant(
+                    embeddedActivity = activity,
+                    participantsInActivity = activity.userIds.mapNotNull { userId ->
+                        callModel.participants[userId]?.let {
+                            com.discord.models.guild.UserGuildMember(it.user, it.guildMember)
+                        }
+                    },
+                    application = activity.voiceApplication(callModel.applications),
+                    backgroundAsset = state.embeddedAppBackgrounds[applicationId],
+                )
             }
         } else {
             emptyList()
@@ -457,7 +452,10 @@ class WidgetCallFullscreenViewModel constructor(
     @MainThread
     fun onGridParticipantTapped(callParticipant: CallParticipant) {
         if (callParticipant is CallParticipant.EmbeddedActivityParticipant) {
-            eventSubject.onNext(Event.ShowActivitiesDesktopOnlyDialog)
+            cancelTapForwardingJob()
+            lastParticipantTap = null
+            eventSubject.onNext(Event.JoinActivity(channelId, callParticipant.embeddedActivity.applicationId))
+            return
         }
         val key = callParticipant.participantFocusKey()
         val tap = ParticipantTap(key, clock.currentTimeMillis())
@@ -1162,7 +1160,7 @@ class WidgetCallFullscreenViewModel constructor(
         object NavigateToPremiumSettings : Event()
         data class OnIdleStateChanged(val isIdle: Boolean) : Event()
         object RequestStartStream : Event()
-        object ShowActivitiesDesktopOnlyDialog : Event()
+        data class JoinActivity(val channelId: Long, val applicationId: Long) : Event()
         data class ShowCameraCapacityDialog(val guildMaxVideoChannelUsers: Int) : Event()
         object ShowGuildVideoAtCapacityDialog : Event()
         object ShowNoScreenSharePermissionDialog : Event()

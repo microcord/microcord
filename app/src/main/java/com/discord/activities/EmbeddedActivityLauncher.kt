@@ -2,7 +2,10 @@ package com.discord.activities
 
 import android.content.Context
 import android.content.Intent
+import com.discord.R
+import com.discord.app.AppToast
 import com.discord.models.commands.ApplicationCommand
+import com.discord.stores.StoreStream
 
 object EmbeddedActivityLauncher {
     const val PRIMARY_ENTRY_POINT_COMMAND_TYPE = 4
@@ -10,6 +13,18 @@ object EmbeddedActivityLauncher {
 
     fun isPrimaryEntryPoint(command: ApplicationCommand) =
         command.type == PRIMARY_ENTRY_POINT_COMMAND_TYPE || command.handler == DISCORD_LAUNCH_ACTIVITY_HANDLER
+
+    /** Voice cards can outlive their activity while the participant list is being updated. */
+    fun joinVoiceActivity(context: Context, channelId: Long, applicationId: Long) {
+        val store = StoreStream.getEmbeddedActivities()
+        if (store.getEmbeddedActivities()[channelId]?.containsKey(applicationId) != true) {
+            AppToast.show(context, R.string.embedded_activities_invite_activity_ended)
+            return
+        }
+        // READY can carry only a summary. The channel launch resolves the instance in that case.
+        val instance = store.getInstancesForChannel(channelId)[applicationId]
+        launch(context, applicationId, channelId, instance?.compositeInstanceId)
+    }
 
     @JvmStatic
     fun launch(

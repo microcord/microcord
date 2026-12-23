@@ -77,17 +77,14 @@ class StoreEmbeddedActivities(
     @StoreThread
     fun handleConnectionOpen(payload: ModelPayload) {
         embeddedActivitiesByChannel.clear()
-        payload.guilds!!.forEach(::handleEmbeddedActivitiesForGuild)
+        instancesByChannel.clear()
+        payload.guilds.orEmpty().forEach(::handleEmbeddedActivitiesForGuild)
         markChanged()
     }
 
     @StoreThread
     fun handleGuildCreate(guild: Guild) = handleEmbeddedActivitiesForGuild(guild)
 
-    /**
-     * READY_SUPPLEMENTAL sends whole instances, which already carry their own channel and guild,
-     * rather than the per-guild activity summaries READY puts on the guild itself.
-     */
     @StoreThread
     fun handleConnectionOpenSupplemental(instances: List<EmbeddedActivityInstance>) {
         instances.forEach(::handleEmbeddedActivityUpdateV2)
@@ -177,6 +174,7 @@ class StoreEmbeddedActivities(
                 guildId = guild.id,
             )
         }
+        guild.activityInstances.orEmpty().forEach(::handleEmbeddedActivityUpdateV2)
     }
 
     @StoreThread

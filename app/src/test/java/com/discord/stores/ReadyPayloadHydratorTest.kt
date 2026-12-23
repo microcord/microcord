@@ -1,7 +1,9 @@
 package com.discord.stores
 
+import com.discord.gateway.io.IncomingParser
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
 import com.discord.models.domain.ModelPayload
+import com.discord.models.domain.ReadyGuild
 import com.discord.stores.updates.ObservationDeck
 import com.discord.utilities.persister.Persister
 import com.google.gson.FieldNamingPolicy
@@ -12,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import rx.schedulers.TestScheduler
 
@@ -28,6 +31,41 @@ class ReadyPayloadHydratorTest {
         assertEquals("me", hydrated.guilds?.single()?.members?.single()?.user?.username)
         assertEquals(1L, hydrated.guilds?.single()?.members?.single()?.guildId)
         assertNotNull(hydrated.guilds?.single()?.presences?.single()?.user)
+    }
+
+    @Test
+    fun alreadyRunningActivityIsVisibleToLateVoiceSubscribersAfterReadyAndGuildCreate() {
+        val (guilds, channels) = stores()
+        val hydrator = ReadyPayloadHydrator(guilds, channels)
+        val deck = ObservationDeck()
+        val dispatcher = Dispatcher(storeTestScheduler("running-activity"))
+        val store = StoreEmbeddedActivities(deck)
+        dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(store), deck))
+        val guild = """
+            {"id":"1","data_mode":"full","properties":{"id":"1","name":"Guild","features":[]},
+             "activity_instances":[{"application_id":"12","composite_instance_id":"i-34-gc-1-2",
+               "instance_id":"34","launch_id":"35","location":{"id":"gc-1-2","kind":"gc","channel_id":"2","guild_id":"1"},
+               "participants":[{"user_id":"7","session_id":"fixture"}]}]}
+        """.trimIndent()
+        val ready = gson.fromJson("""{"guilds":[$guild]}""", ModelPayload::class.java)
+        dispatcher.schedule { store.handleConnectionOpen(hydrator.hydrate(ready)) }
+
+        fun assertRunning() {
+            val activities = store.observeEmbeddedActivitiesForChannel(2L).toBlocking().first()
+            assertEquals(listOf(7L), activities.getValue(12L).userIds)
+            assertEquals("i-34-gc-1-2", store.getInstancesForChannel(2L).getValue(12L).compositeInstanceId)
+        }
+        assertRunning()
+
+        dispatcher.schedule { store.handleConnectionOpen(ready.withGuilds(emptyList())) }
+        assertTrue(store.getInstancesForChannel(2L).isEmpty())
+        assertTrue(store.getEmbeddedActivities().isEmpty())
+
+        val create = IncomingParser(gson).parse("""{"op":0,"t":"GUILD_CREATE","d":$guild}""")
+        dispatcher.schedule {
+            store.handleGuildCreate(requireNotNull(hydrator.hydratePostReadyGuild(create.data as ReadyGuild)))
+        }
+        assertRunning()
     }
 
     @Test
