@@ -2,14 +2,14 @@ package com.discord.widgets.chat.list.adapter
 
 import android.content.Context
 import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.View
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.constraintlayout.widget.ConstraintLayout
 import com.discord.R
+import com.discord.api.message.MessageTypes
+import com.discord.databinding.WidgetChatListAdapterItemSystemBinding
 import com.discord.i18n.Hook
 import com.discord.i18n.I18nHooks
 import com.discord.models.member.GuildMember
@@ -22,19 +22,21 @@ import com.discord.utilities.analytics.Traits
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.images.MGImages
 import com.discord.utilities.message.MessageUtils
+import com.discord.utilities.spans.ClickableSpan
+import com.discord.utilities.textprocessing.Rules
 import com.discord.utilities.time.TimeUtils
 import com.discord.utilities.uri.UriHandler
+import com.discord.utilities.user.UserUtils.displayName
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import com.discord.utilities.view.extensions.setOnLongClickListenerConsumeClick
-import com.discord.utilities.view.text.LinkifiedTextView
 import com.discord.views.ThemedColor
-import com.discord.views.sticker.StickerView
 import com.discord.widgets.chat.list.entries.ChatListEntry
 import com.discord.widgets.chat.list.entries.MessageEntry
 import com.discord.widgets.servers.guildboost.WidgetGuildBoost
-import com.discord.views.VitoImageView
+import com.discord.widgets.settings.premium.WidgetSettingsGifting
+import com.discord.widgets.settings.premium.WidgetSettingsPremium
 import kotlin.math.roundToInt
 
 /**
@@ -49,23 +51,8 @@ class WidgetChatListAdapterItemSystemMessage(
     adapter: WidgetChatListAdapter,
 ) : WidgetChatListItem(R.layout.widget_chat_list_adapter_item_system, adapter) {
 
-    private val threadEmbedSpine: ImageView =
-        itemView.findViewById(R.id.chat_list_adapter_item_thread_embed_spine)
-    private val roleSubscriptionCard: ConstraintLayout =
-        itemView.findViewById(R.id.role_subscription_purchase_welcome_card)
-    private val roleSubscriptionAvatar: VitoImageView =
-        itemView.findViewById(R.id.role_subscription_purchaser_avatar)
+    private val binding = WidgetChatListAdapterItemSystemBinding.bind(itemView)
     private val roleSubscriptionAvatarChangeDetector = MGImages.DistinctChangeDetector()
-    private val roleSubscriptionUsername: TextView =
-        itemView.findViewById(R.id.role_subscription_purchaser_username)
-    private val systemIcon: ImageView = itemView.findViewById(R.id.system_icon)
-    private val systemIconAutomod: ImageView = itemView.findViewById(R.id.system_icon_automod)
-    private val systemText: LinkifiedTextView = itemView.findViewById(R.id.system_text)
-    private val systemTimestamp: TextView = itemView.findViewById(R.id.system_timestamp)
-    private val welcomeCtaButton: LinearLayout =
-        itemView.findViewById(R.id.system_welcome_cta_button)
-    private val welcomeCtaSticker: StickerView =
-        itemView.findViewById(R.id.system_welcome_cta_button_sticker)
 
     override fun onConfigure(position: Int, data: ChatListEntry) {
         super.onConfigure(position, data)
@@ -77,13 +64,13 @@ class WidgetChatListAdapterItemSystemMessage(
         val firstMentionedUserId = message.mentions.orEmpty().firstOrNull()?.id
         val firstMentionedUserName = firstMentionedUserId?.let(entry.nickOrUsernames::get)
 
-        val defaultColor = ThemedColor.resolve(systemText.context, R.attr.colorHeaderPrimary)
+        val defaultColor = ThemedColor.resolve(binding.systemText.context, R.attr.colorHeaderPrimary)
         val authorRoleColor = GuildMember.getColor(entry.author, defaultColor)
         val otherRoleColor = GuildMember.getColor(entry.firstMentionedUser, defaultColor)
 
-        systemText.text = systemMessage(
-            message = message,
-            context = systemText.context,
+        binding.systemText.text = systemMessage(
+            entry = entry,
+            context = binding.systemText.context,
             authorName = authorName,
             authorRoleColor = authorRoleColor,
             firstMentionedUserId = firstMentionedUserId,
@@ -96,22 +83,22 @@ class WidgetChatListAdapterItemSystemMessage(
 
         itemView.setOnClickListener { onRowClicked(message) }
         itemView.setOnLongClickListenerConsumeClick {
-            adapter.eventHandler.onMessageLongClicked(message, systemText.text, false)
+            adapter.eventHandler.onMessageLongClicked(message, binding.systemText.text, false)
         }
 
-        systemTimestamp.text = TimeUtils.toReadableTimeString(
+        binding.systemTimestamp.text = TimeUtils.toReadableTimeString(
             itemView.context,
             message.timestamp?.dateTimeMillis ?: 0L,
         )
 
-        systemIcon.setImageResource(iconFor(message))
-        systemIconAutomod.visibility =
+        binding.systemIcon.setImageResource(iconFor(message))
+        binding.systemIconAutomod.visibility =
             if (message.type == TYPE_AUTO_MODERATION_ACTION) View.VISIBLE else View.GONE
 
         // The spine connects a message to the thread embed underneath it; a thread's own starter
         // message is already inside the thread, so it gets none.
         val showSpine = message.hasThread() && !entry.isThreadStarterMessage
-        threadEmbedSpine.visibility = if (showSpine) View.VISIBLE else View.GONE
+        binding.chatListAdapterItemThreadEmbedSpine.visibility = if (showSpine) View.VISIBLE else View.GONE
 
         configureWelcomeCta(entry, message)
         configureRoleSubscriptionCard(entry, message, authorName, guild?.id)
@@ -119,11 +106,11 @@ class WidgetChatListAdapterItemSystemMessage(
 
     private fun configureWelcomeCta(entry: MessageEntry, message: Message) {
         val ctaData = entry.ctaData
-        welcomeCtaButton.visibility = if (ctaData != null) View.VISIBLE else View.GONE
+        binding.systemWelcomeCtaButton.visibility = if (ctaData != null) View.VISIBLE else View.GONE
         if (ctaData == null) return
-        welcomeCtaSticker.setSticker(ctaData.sticker)
-        welcomeCtaSticker.clearBackgrounds()
-        welcomeCtaButton.setOnClickListener {
+        binding.systemWelcomeCtaButtonSticker.setSticker(ctaData.sticker)
+        binding.systemWelcomeCtaButtonSticker.clearBackgrounds()
+        binding.systemWelcomeCtaButton.setOnClickListener {
             adapter.eventHandler.onSystemMessageCtaClicked(message, ctaData.channel, ctaData.sticker)
         }
     }
@@ -140,19 +127,19 @@ class WidgetChatListAdapterItemSystemMessage(
     ) {
         val subscription = message.roleSubscriptionData
         val isFirstMonth = subscription != null && subscription.totalMonthsSubscribed <= 1
-        roleSubscriptionCard.visibility = if (isFirstMonth) View.VISIBLE else View.GONE
+        binding.roleSubscriptionPurchaseWelcomeCard.visibility = if (isFirstMonth) View.VISIBLE else View.GONE
         if (!isFirstMonth) return
 
-        roleSubscriptionUsername.text = authorName
+        binding.roleSubscriptionPurchaserUsername.text = authorName
         val author = message.author ?: return
         IconUtils.setIcon(
-            roleSubscriptionAvatar,
+            binding.roleSubscriptionPurchaserAvatar,
             CoreUser(author),
             R.dimen.avatar_size_large,
             changeDetector = roleSubscriptionAvatarChangeDetector,
             guildMember = entry.author,
         )
-        roleSubscriptionAvatar.setOnClickListener {
+        binding.roleSubscriptionPurchaserAvatar.setOnClickListener {
             if (guildId != null) {
                 adapter.eventHandler.onMessageAuthorAvatarClicked(message, guildId)
             }
@@ -190,7 +177,7 @@ class WidgetChatListAdapterItemSystemMessage(
                         _object = Traits.Location.Obj.BOOST_GEM_ICON,
                     ),
                 )
-                WidgetGuildBoost.create(systemText.context, guildId)
+                WidgetGuildBoost.create(binding.systemText.context, guildId)
             }
         }
     }
@@ -205,7 +192,7 @@ class WidgetChatListAdapterItemSystemMessage(
     }
 
     private fun systemMessage(
-        message: Message,
+        entry: MessageEntry,
         context: Context,
         authorName: String?,
         authorRoleColor: Int,
@@ -216,6 +203,7 @@ class WidgetChatListAdapterItemSystemMessage(
         isFlagged: Boolean,
         roleSubscriptionListingId: Long?,
     ): CharSequence {
+        val message = entry.message
         // Hooks take their display text from the template itself (`[!!{username}!!](usernameOnClick)`),
         // so only the styling and the click target have to be supplied here.
         val authorHook = Hook(
@@ -332,6 +320,27 @@ class WidgetChatListAdapterItemSystemMessage(
                     spans = listOf(StyleSpan(Typeface.BOLD)),
                 )),
             )
+
+            MessageTypes.GUILD_STREAM -> {
+                val channelId = message.messageReference?.channelId
+                val ownerId = message.author?.id
+                if (message.call?.endedTimestamp != null) {
+                    I18nHooks.format(
+                        context, R.string.system_message_guild_stream_ended_mobile,
+                        mapOf("username" to authorName, "duration" to TimeUtils.toFriendlyStringSimple(message.getCallDuration())),
+                        nameHooks,
+                    )
+                } else if (channelId != null && ownerId != null) {
+                    I18nHooks.format(
+                        context, R.string.system_message_guild_stream_active_mobile,
+                        mapOf("username" to authorName),
+                        nameHooks + ("onJoinStream" to Hook(
+                            clickColor = ThemedColor.resolve(context, R.attr.colorTextLink),
+                            onClick = { adapter.eventHandler.onGuildStreamClicked(channelId, ownerId) },
+                        )),
+                    )
+                } else fallbackText(context, message)
+            }
 
             TYPE_GUILD_DISCOVERY_DISQUALIFIED ->
                 context.getString(R.string.system_message_guild_discovery_disqualified_mobile)
@@ -513,9 +522,99 @@ class WidgetChatListAdapterItemSystemMessage(
                 nameHooks,
             )
 
-            else -> context.getString(R.string.reply_quote_message_not_loaded)
+            MessageTypes.GUILD_SPACE_MESSAGE -> {
+                val guildId = adapter.data.guildId
+                val notice = entry.guildSpaceText(context, guildId) { userId ->
+                    adapter.eventHandler.onUserMentionClicked(userId, message.channelId, guildId)
+                } ?: return fallbackText(context, message)
+                if (guildId <= 0) return notice
+                val action = if (message.guildSpaceData?.leaderboard != null) {
+                    R.string.guild_space_see_leaderboard
+                } else R.string.guild_space_check_it_out
+                withAction(context, notice, action) {
+                    UriHandler.handle(context, "https://discord.com/channels/$guildId/guild-space", forceExternal = true)
+                }
+            }
+
+            MessageTypes.PREMIUM_REFERRAL, MessageTypes.PREMIUM_GROUP_INVITE -> {
+                // Content is an offer ID. Only Discord can confirm its current redemption state.
+                val text = I18nHooks.format(
+                    context,
+                    if (message.type == MessageTypes.PREMIUM_REFERRAL) R.string.system_nitro_referral
+                    else R.string.system_nitro_group,
+                    mapOf("username" to authorName),
+                    nameHooks,
+                )
+                withAction(context, text, R.string.system_open_in_discord) {
+                    val guild = adapter.data.guildId.takeIf { it > 0 }?.toString() ?: "@me"
+                    val url = "https://discord.com/channels/$guild/${message.channelId}/${message.id}"
+                    UriHandler.handle(context, url, forceExternal = true)
+                }
+            }
+
+            MessageTypes.NITRO_NOTIFICATION -> {
+                val text = message.content?.takeIf { it.isNotBlank() } ?: return context.getString(R.string.premium_tier_2)
+                withAction(context, text, R.string.premium_tier_2) { WidgetSettingsPremium.launch(context) }
+            }
+
+            MessageTypes.GIFTING_PROMPT -> {
+                val prompt = message.giftingPrompt
+                val recipient = prompt?.recipientUserId?.let { StoreStream.getUsers().getUsers()[it] }
+                val text = when {
+                    prompt?.giftIntentType != 1 -> return context.getString(R.string.gift_nitro)
+                    recipient == null -> context.getString(R.string.system_gifting_prompt)
+                    else -> context.getString(R.string.system_gifting_anniversary, recipient.displayName)
+                }
+                withAction(context, text, R.string.gift_nitro) { WidgetSettingsGifting.launch(context) }
+            }
+
+            MessageTypes.GUILD_BOOST_UPSELL -> {
+                val text = context.getString(R.string.system_first_boost)
+                withAction(context, text, R.string.premium_guild_boost_server) {
+                    WidgetGuildBoost.create(context, adapter.data.guildId)
+                }
+            }
+
+            else -> {
+                val template = message.noticeTemplate() ?: return fallbackText(context, message)
+                I18nHooks.format(
+                    context, template,
+                    mapOf(
+                        "username" to (authorName ?: context.getString(R.string.unknown_user)),
+                        "otherUsername" to (firstMentionedUserName ?: context.getString(R.string.unknown_user)),
+                        "name" to when (message.type) {
+                            MessageTypes.CHAT_WALLPAPER_SET -> message.chatWallpaperInfo?.name
+                            MessageTypes.EMOJI_ADDED -> message.emojiLabel(adapter.data.guildId)
+                            else -> null
+                        },
+                    ),
+                    nameHooks,
+                )
+            }
         }
     }
+
+    // Dead-chat and gaming prompts carry their own text, as may an unknown future type.
+    private fun fallbackText(context: Context, message: Message): String =
+        message.content?.takeIf { it.isNotBlank() } ?: context.getString(R.string.system_message_unavailable)
+
+    private fun Message.emojiLabel(guildId: Long): String? {
+        val raw = content ?: return null
+        val match = CUSTOM_EMOJI.matchEntire(raw)
+        val id = (match?.groupValues?.get(3) ?: raw).toLongOrNull()
+        val name = id?.let { StoreStream.getCustomEmojis().getEmojiForGuild(guildId)[it]?.name }
+            ?: match?.groupValues?.get(2)
+        return name?.let { ":$it:" } ?: raw
+    }
+
+    private fun withAction(context: Context, text: CharSequence, label: Int, action: () -> Unit): CharSequence =
+        SpannableStringBuilder(text).apply {
+            append(" — ")
+            val start = length
+            append(context.getString(label))
+            val color = ThemedColor.resolve(context, R.attr.colorTextLink)
+            setSpan(ClickableSpan(color, false) { action() }, start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
 
     /** The message carries the application inline, or names one the store already holds. */
     private fun messageApplicationName(message: Message): String? =
@@ -731,6 +830,7 @@ class WidgetChatListAdapterItemSystemMessage(
         TYPE_GUILD_DISCOVERY_GRACE_PERIOD_INITIAL_WARNING,
         TYPE_GUILD_DISCOVERY_GRACE_PERIOD_FINAL_WARNING,
         -> R.drawable.ic_warning_circle_24dp
+        MessageTypes.GUILD_STREAM -> R.drawable.ic_mobile_screenshare_24dp
         TYPE_THREAD_CREATED -> R.drawable.ic_thread
         TYPE_POLL_RESULT -> R.drawable.ic_sort_white_24dp
         TYPE_STAGE_START, TYPE_STAGE_END, TYPE_STAGE_TOPIC -> R.drawable.ic_stage_audience
@@ -752,10 +852,24 @@ class WidgetChatListAdapterItemSystemMessage(
         -> R.drawable.ic_user_premium_guild_subscription
         TYPE_CHANNEL_LINKED_TO_LOBBY -> R.drawable.ic_link_white_24dp
         TYPE_IN_GAME_MESSAGE_NUX -> R.drawable.ic_group_join
-        else -> R.drawable.ic_x_red_24dp
+        MessageTypes.GUILD_SPACE_MESSAGE -> message.guildSpaceData.noticeIcon()
+        MessageTypes.REPORT_TO_MOD_DELETED_MESSAGE -> R.drawable.ic_delete_24dp
+        MessageTypes.REPORT_TO_MOD_TIMEOUT_USER -> R.drawable.ic_clock_warning_24dp
+        MessageTypes.REPORT_TO_MOD_KICK_USER -> R.drawable.ic_group_leave
+        MessageTypes.REPORT_TO_MOD_BAN_USER -> R.drawable.ic_hammer_24dp
+        MessageTypes.REPORT_TO_MOD_CLOSED_REPORT -> R.drawable.ic_check_green_24dp
+        MessageTypes.CHAT_WALLPAPER_SET, MessageTypes.CHAT_WALLPAPER_REMOVED -> R.drawable.ic_photo_grey_24dp
+        MessageTypes.EMOJI_ADDED -> R.drawable.ic_emoji_24dp
+        MessageTypes.GUILD_GAMING_STATS_PROMPT -> R.drawable.ic_emoji_picker_category_activity
+        MessageTypes.GUILD_BOOST_UPSELL -> R.drawable.ic_user_premium_guild_subscription
+        MessageTypes.HD_STREAMING_UPGRADED, MessageTypes.NITRO_NOTIFICATION -> R.drawable.ic_nitro_rep_24dp
+        MessageTypes.GIFTING_PROMPT, MessageTypes.PREMIUM_REFERRAL, MessageTypes.PREMIUM_GROUP_INVITE ->
+            R.drawable.ic_gift_24dp
+        else -> R.drawable.ic_info_24dp
     }
 
     private companion object {
+        private val CUSTOM_EMOJI = Regex(Rules.REGEX_CUSTOM_EMOJI)
         private const val TYPE_RECIPIENT_ADD = 1
         private const val TYPE_RECIPIENT_REMOVE = 2
         private const val TYPE_CHANNEL_NAME_CHANGE = 4
@@ -811,4 +925,19 @@ class WidgetChatListAdapterItemSystemMessage(
          * row does not depend on a file another wave owns.
          */
     }
+}
+
+internal fun Message.noticeTemplate(): Int? = when (type) {
+    MessageTypes.HD_STREAMING_UPGRADED -> R.string.system_hd_streaming
+    MessageTypes.CHAT_WALLPAPER_SET -> if (chatWallpaperInfo?.name.isNullOrBlank()) R.string.system_wallpaper_set
+        else R.string.system_wallpaper_named
+    MessageTypes.CHAT_WALLPAPER_REMOVED -> R.string.system_wallpaper_removed
+    MessageTypes.REPORT_TO_MOD_DELETED_MESSAGE -> R.string.system_report_deleted
+    MessageTypes.REPORT_TO_MOD_TIMEOUT_USER -> R.string.system_report_timeout
+    MessageTypes.REPORT_TO_MOD_KICK_USER -> R.string.system_report_kicked
+    MessageTypes.REPORT_TO_MOD_BAN_USER -> R.string.system_report_banned
+    MessageTypes.REPORT_TO_MOD_CLOSED_REPORT -> R.string.system_report_resolved
+    MessageTypes.EMOJI_ADDED -> if (content.isNullOrBlank()) R.string.system_added_emoji
+        else R.string.system_added_emoji_named
+    else -> null
 }

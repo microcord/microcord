@@ -559,6 +559,8 @@ class WidgetChatListAdapter @JvmOverloads constructor(
             componentType: ComponentType,
         ) = Unit
 
+        fun onGuildStreamClicked(channelId: Long, ownerId: Long) = Unit
+
         fun onCallMessageClicked(voiceChannelId: Long, callStatus: WidgetChatListAdapterItemCallMessage.CallStatus) = Unit
 
         fun onCommandClicked(

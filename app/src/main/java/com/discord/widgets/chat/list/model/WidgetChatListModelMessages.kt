@@ -208,6 +208,12 @@ data class WidgetChatListModelMessages(
             }
         }
 
+        private fun Message.involvesUserIn(ids: Set<Long>): Boolean {
+            if (author?.id in ids) return true
+            val board = guildSpaceData?.leaderboard ?: return false
+            return board.userId in ids || board.secondaryUserId in ids
+        }
+
         internal fun build(
             channel: Channel,
             metadata: MessagesWithMetadata,
@@ -242,13 +248,13 @@ data class WidgetChatListModelMessages(
             fun isHidden(ignored: Boolean) = if (ignored) hideIgnored else hideBlocked
 
             metadata.messages.forEachIndexed { index, message ->
-                val blockedAuthor = if (message.type == 21) {
-                    getThreadStarterMessageAndChannel(parentChannel, channel, message, metadata).first.author?.id
-                } else message.author?.id
+                val source = if (message.type == 21) {
+                    getThreadStarterMessageAndChannel(parentChannel, channel, message, metadata).first
+                } else message
                 // Blocking wins over ignoring, matching the reference: a blocked author is never
                 // reported as ignored, so the two runs can never overlap.
-                val authorBlocked = blockedAuthor != null && blockedAuthor in blockedAuthorIds
-                val authorIgnored = !authorBlocked && blockedAuthor != null && blockedAuthor in ignoredAuthorIds
+                val authorBlocked = source.involvesUserIn(blockedAuthorIds)
+                val authorIgnored = !authorBlocked && source.involvesUserIn(ignoredAuthorIds)
                 val isBlocked = authorBlocked || authorIgnored
                 val timestamp = message.timestamp?.dateTimeMillis ?: 0L
                 // A hidden blocked message must not open a day either, or a day of only blocked
@@ -369,14 +375,13 @@ data class WidgetChatListModelMessages(
                         userUpdates, friendNicknames,
                     ).let(::findMessageEntry)
                 }
-                val repliedAuthorId =
-                    (state as? StoreMessageReplies.MessageState.Loaded)?.message?.author?.id
+                val replied = (state as? StoreMessageReplies.MessageState.Loaded)?.message
+                val blocked = replied?.involvesUserIn(blockedAuthorIds) == true
                 MessageEntry.ReplyData(
                     state,
                     entry,
-                    isRepliedUserBlocked = repliedAuthorId != null && repliedAuthorId in blockedAuthorIds,
-                    isRepliedUserIgnored = repliedAuthorId != null &&
-                        repliedAuthorId !in blockedAuthorIds && repliedAuthorId in ignoredAuthorIds,
+                    isRepliedUserBlocked = blocked,
+                    isRepliedUserIgnored = !blocked && replied?.involvesUserIn(ignoredAuthorIds) == true,
                 )
             }
             val author = guildMembers[message.author?.id]
@@ -388,6 +393,11 @@ data class WidgetChatListModelMessages(
                 guildMembers,
                 friendNicknames.takeIf { channel.isPrivate() },
             ).toMutableMap()
+            message.guildSpaceData?.participantIds()?.forEach { id ->
+                val nick = guildMembers[id]?.identityNick()
+                val user = userUpdates.users[id] ?: StoreStream.getUsers().getUsers()[id]
+                (user?.getDisplayName(nick) ?: nick)?.let { names[id] = it }
+            }
             if (FeatureFlags.fetchUncachedUsersEnabled()) {
                 mergeFetchedMentionNames(
                     names,

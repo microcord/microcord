@@ -226,6 +226,16 @@ coverage and passing builds do not establish complete behavioral parity.
   share the overwrite rules. Not ported: Duplicate Channel (the channel-actions caller passes no
   source id), the announcement profile-visibility note, media's help link, the employee-only media
   gate, and RN's stage-moderators step before creation (moderators are still added after it).
+- Guild Space messages (type 69) render weekly leaderboard starts, lead changes and winners,
+  music and whiteboard notices in chat and reply previews. Participant IDs feed the existing
+  guild member requester. Leaderboard subjects respect blocks and ignores. All nine English
+  leaderboard templates match the cached Canary client for singular and plural scores.
+  Guild Space opens on Discord web. Nitro referrals and group invites link to the original
+  message for redemption. Local promotion rows use existing settings and boost screens.
+  Chat also handles moderation outcomes, HD streaming, wallpaper, emoji, guild stream and
+  legacy poll notices. Focused JVM tests cover Gateway parsing, the message cache, member
+  requests, row selection, blocking and score formatting. The user confirmed the Guild Space
+  notice renders on A065. Verify profile links, stream joins and web destinations on device.
 - Forwarded text cards expose their snapshot text to message decorators using the destination
   message and channel IDs. Translate 1.2 uses the same snapshot for Translate Message and
   restores the formatted card on Show Original.

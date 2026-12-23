@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Caret arguments are substituted as spans, preserving the user profile links. -->
+    <string name="guild_space_winner">^1 won this week’s competition with ^3.</string>
+    <string name="guild_space_lead_changed">^1 took 1st Place from ^2 on the leaderboard with ^3.</string>
+    <string name="guild_space_start_time">A new leaderboard begins! Who will be this week’s winner with the most game time? So far ^1 is in the lead.</string>
+    <string name="guild_space_start_days">A new leaderboard begins! Who will be this week’s winner with the most game days? So far ^1 is in the lead.</string>
+    <string name="guild_space_start_games">A new leaderboard begins! Who will be this week’s winner with the most unique games played? So far ^1 is in the lead.</string>
+    <string name="guild_space_time">%1$s of game time</string>
+    <plurals name="guild_space_days">
+        <item quantity="one">%1$d game day and %2$s of game time</item>
+        <item quantity="other">%1$d game days and %2$s of game time</item>
+    </plurals>
+    <plurals name="guild_space_games">
+        <item quantity="one">%1$d unique game and %2$s of game time</item>
+        <item quantity="other">%1$d unique games and %2$s of game time</item>
+    </plurals>
+    <string name="guild_space_see_leaderboard">See the leaderboard</string>
+    <string name="guild_space_check_it_out">Check it out</string>
+    <string name="guild_space_top_song">%1$s is the new top song!</string>
+    <string name="guild_space_top_artist">%1$s is the new top artist!</string>
+    <string name="guild_space_top_listener">^1 is the new top listener!</string>
+    <string name="guild_space_song_unknown">There’s a new top song in Popular Music.</string>
+    <string name="guild_space_artist_unknown">There’s a new top artist in Popular Music.</string>
+    <string name="guild_space_listener_unknown">There’s a new top listener in Popular Music.</string>
+    <string name="guild_space_whiteboard">The whiteboard is active.</string>
+    <string name="guild_space_whiteboard_one">^1 and ^3 are using the whiteboard.</string>
+    <string name="guild_space_whiteboard_two">^1, ^2 and ^3 are using the whiteboard.</string>
+    <plurals name="guild_space_whiteboard_others">
+        <item quantity="one">%1$d other person</item>
+        <item quantity="other">%1$d others</item>
+    </plurals>
+    <string name="system_report_deleted">[!!{username}!!](usernameOnClick) deleted the message</string>
+    <string name="system_report_timeout">[!!{username}!!](usernameOnClick) timed out [!!{otherUsername}!!](otherUsernameOnClick)</string>
+    <string name="system_report_kicked">[!!{username}!!](usernameOnClick) kicked [!!{otherUsername}!!](otherUsernameOnClick)</string>
+    <string name="system_report_banned">[!!{username}!!](usernameOnClick) banned [!!{otherUsername}!!](otherUsernameOnClick)</string>
+    <string name="system_report_resolved">[!!{username}!!](usernameOnClick) resolved this flag</string>
+    <string name="system_hd_streaming">[!!{username}!!](usernameOnClick) activated **HD Splash Potion**</string>
+    <string name="system_wallpaper_set">[!!{username}!!](usernameOnClick) changed the DM wallpaper.</string>
+    <string name="system_wallpaper_named">[!!{username}!!](usernameOnClick) changed the DM wallpaper to {name}.</string>
+    <string name="system_wallpaper_removed">[!!{username}!!](usernameOnClick) removed the DM wallpaper.</string>
+    <string name="system_added_emoji">[!!{username}!!](usernameOnClick) added a new emoji.</string>
+    <string name="system_added_emoji_named">[!!{username}!!](usernameOnClick) added a new emoji, {name}</string>
+    <string name="system_nitro_referral">[!!{username}!!](usernameOnClick) shared a Nitro trial.</string>
+    <string name="system_nitro_group">[!!{username}!!](usernameOnClick) sent a Nitro group invite.</string>
+    <string name="system_gifting_anniversary">Celebrate your friendship anniversary with %1$s!</string>
+    <string name="system_gifting_prompt">Celebrate your friendship anniversary!</string>
+    <string name="system_first_boost">Be the first to boost this server!</string>
+    <string name="system_open_in_discord">Open in Discord</string>
+    <string name="system_message_unavailable">This message can’t be displayed here.</string>
+</resources>

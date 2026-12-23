@@ -28,9 +28,11 @@ import com.discord.api.channel.isArchivedThread
 import com.discord.api.guildscheduledevent.GuildScheduledEvent
 import com.discord.api.message.activity.MessageActivityType
 import com.discord.api.message.reaction.MessageReaction
+import com.discord.api.permission.Permission
 import com.discord.api.sticker.BaseSticker
 import com.discord.api.sticker.Sticker
 import com.discord.app.AppFragment
+import com.discord.app.AppToast
 import com.discord.databinding.ViewQuickMessageActionsBinding
 import com.discord.models.domain.emoji.Emoji
 import com.discord.models.message.Message
@@ -44,6 +46,7 @@ import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.guildscheduledevent.GuildScheduledEventUtilities
 import com.discord.utilities.io.UserDownloadManager
 import com.discord.utilities.messagesend.MessageSendLocation
+import com.discord.utilities.permissions.PermissionUtils
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rest.contextPropertiesOf
 import com.discord.utilities.rx.appSubscribe
@@ -67,6 +70,8 @@ import com.discord.widgets.guild_role_subscriptions.entrypoint.WidgetGuildRoleSu
 import com.discord.widgets.guilds.profile.WidgetGuildProfileSheet
 import com.discord.widgets.stickers.StickerSheets
 import com.discord.widgets.user.usersheet.WidgetUserSheet
+import com.discord.widgets.voice.VoiceUtils
+import com.discord.widgets.voice.fullscreen.WidgetCallFullscreen
 import com.discord.utilities.user.UserUtils.isPremiumTier2
 import java.lang.ref.WeakReference
 
@@ -128,6 +133,25 @@ class WidgetChatListAdapterEventsHandler(
             data,
             messageFlags,
         )
+    }
+
+    override fun onGuildStreamClicked(channelId: Long, ownerId: Long) {
+        val permissions = StoreStream.getPermissions().getPermissionsByChannel()[channelId]
+        if (!PermissionUtils.can(Permission.VIEW_CHANNEL or Permission.CONNECT, permissions)) {
+            AppToast.show(host, R.string.channel_locked)
+            return
+        }
+        val streaming = StoreStream.getApplicationStreaming()
+        val stream = streaming.getStreamsByUser()[ownerId]
+        if (stream == null || stream.channelId != channelId) {
+            AppToast.show(host, R.string.stream_ended)
+            return
+        }
+        VoiceUtils.requestMicrophoneForVoiceJoin(host) {
+            val context = host.context ?: return@requestMicrophoneForVoiceJoin
+            streaming.targetStream(stream.encodedStreamKey)
+            WidgetCallFullscreen.launch(context, channelId, streamKey = stream.encodedStreamKey)
+        }
     }
 
     override fun onCallMessageClicked(

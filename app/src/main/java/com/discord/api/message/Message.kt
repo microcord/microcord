@@ -20,6 +20,7 @@ import com.discord.api.sticker.StickerPartial
 import com.discord.api.user.User
 import com.discord.api.utcdatetime.UtcDateTime
 import com.discord.utilities.persister.CachedFormat
+import com.google.gson.annotations.SerializedName
 
 @CachedFormat
 data class Message(
@@ -69,6 +70,12 @@ data class Message(
     val soundboardSounds: List<SoundboardSound>? = null,
     val potions: List<Potion>? = null,
     val sharedClientTheme: SharedClientTheme? = null,
+    @SerializedName("guild_space_data", alternate = ["guildSpaceData"])
+    val guildSpaceData: GuildSpaceData? = null,
+    @SerializedName("gifting_prompt", alternate = ["giftingPrompt"])
+    val giftingPrompt: GiftingPrompt? = null,
+    @SerializedName("chat_wallpaper_info", alternate = ["chatWallpaperInfo"])
+    val chatWallpaperInfo: ChatWallpaperInfo? = null,
 ) {
     override fun toString() =
         "Message(id=$id, channelId=$channelId, guildId=$guildId, content=<redacted>, nonce=<redacted>)"
@@ -171,6 +178,13 @@ data class MessageGiftInfo(
 )
 
 data class MessageSoundboardSound(val id: String? = null)
+
+data class ChatWallpaperInfo(val name: String?)
+
+data class GiftingPrompt(
+    @SerializedName("gift_intent_type", alternate = ["giftIntentType"]) val giftIntentType: Int?,
+    @SerializedName("recipient_user_id", alternate = ["recipientUserId"]) val recipientUserId: Long?,
+)
 
 data class Potion(
     val usedBy: Long? = null,

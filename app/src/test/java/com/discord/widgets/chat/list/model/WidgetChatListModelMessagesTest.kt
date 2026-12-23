@@ -10,7 +10,11 @@ import com.discord.models.botuikit.ActionRowMessageComponent
 import com.discord.models.botuikit.ButtonMessageComponent
 import com.discord.widgets.chat.list.entries.BotUiComponentEntry
 import com.discord.api.channel.Channel
+import com.discord.api.message.GuildSpaceData
+import com.discord.api.message.MessageTypes
 import com.discord.api.message.MessageReference
+import com.discord.models.member.GuildMember
+import com.discord.widgets.chat.list.entries.ChatListEntry
 import com.discord.api.message.MessageFlags
 import com.discord.api.user.User
 import com.discord.api.utcdatetime.UtcDateTime
@@ -44,6 +48,40 @@ class WidgetChatListModelMessagesTest {
         val preferences = MemoryPreferences()
         StoreStream.initializeForTesting(temporary.newFolder(), preferences, preferences,
             storeTestScheduler("chat-list-model-test"))
+    }
+
+    @Test fun guildStreamsUseSystemRowsAndLegacyPollsKeepTheirMessageBody() {
+        fun row(type: Int) = WidgetChatListModelMessages.build(
+            channel(), metadata(listOf(message(1, 1000).copy(type = type))),
+            inviteResolver = InviteEmbedResolver.UNRESOLVED,
+        ).items.filterIsInstance<MessageEntry>().single().type
+
+        assertEquals(ChatListEntry.CALL_MESSAGE, row(3))
+        assertEquals(ChatListEntry.SYSTEM_MESSAGE, row(13))
+        assertEquals(ChatListEntry.MESSAGE, row(43))
+    }
+
+    @Test fun leaderboardUsesBothMembersWithoutMentionsAndRespectsBlocksAndIgnores() {
+        val notice = message(1, 1_000).copy(
+            type = 69, content = "", mentions = emptyList(),
+            guildSpaceData = GuildSpaceData(leaderboard = GuildSpaceData.Leaderboard(3, 3, 8, 18, 9, 127500000)),
+        )
+        fun build(blocked: Set<Long> = emptySet(), ignored: Set<Long> = emptySet()) =
+            WidgetChatListModelMessages.build(
+                channel(), metadata(listOf(notice)), blockedAuthorIds = blocked, ignoredAuthorIds = ignored,
+                guildMembers = mapOf(8L to GuildMember().copy(userId = 8, nick = "Winner")),
+                userUpdates = WidgetChatListModelMessages.Companion.UserUpdates(
+                    users = mapOf(9L to CoreUser(User(9, "Previous"))),
+                ),
+                inviteResolver = InviteEmbedResolver.UNRESOLVED,
+            ).items
+        val row = build().filterIsInstance<MessageEntry>().single()
+        assertEquals(ChatListEntry.SYSTEM_MESSAGE, row.type)
+        assertTrue(notice.type in MessageTypes.REPLYABLE)
+        assertEquals("Winner", row.nickOrUsernames[8L])
+        assertEquals("Previous", row.nickOrUsernames[9L])
+        assertTrue(build(blocked = setOf(9L)).none { it is MessageEntry })
+        assertTrue(build(ignored = setOf(8L)).none { it is MessageEntry })
     }
 
     @Test fun forwardedContentIsHostedBelowTheAuthorInsteadOfAfterTheAvatarRow() {

@@ -2424,6 +2424,9 @@ class StoreStream private constructor(
         dispatchSubscribe(events.messageUpdate, "streamMessageUpdate") { message ->
             val incoming = DomainMessage(message)
             users.handleMessageCreateOrUpdate(incoming)
+            if (incoming.guildSpaceData != null) {
+                guildMemberRequester.handleLoadMessages(incoming.channelId, listOf(incoming))
+            }
             val previous = if (PluginUiRegistry.hasMessageUpdateInterceptors()) {
                 messages.getMessage(message.channelId, message.id)
             } else {
@@ -2712,6 +2715,9 @@ class StoreStream private constructor(
         }
         mentions.handleMessageCreateOrUpdate(message)
         users.handleMessageCreateOrUpdate(domain)
+        if (domain.guildSpaceData != null || domain.referencedMessage?.guildSpaceData != null) {
+            guildMemberRequester.handleLoadMessages(domain.channelId, listOf(domain))
+        }
         usersTyping.handleMessageCreate(domain.channelId, domain.author?.id)
         applicationInteractions.handleMessageCreate(message)
         messages.handleMessageCreate(

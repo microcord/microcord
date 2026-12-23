@@ -3,6 +3,7 @@ package com.discord.widgets.chat.list.adapter
 import android.content.Context
 import androidx.core.content.ContextCompat
 import com.discord.api.message.MessageFlags
+import com.discord.api.message.MessageTypes
 import com.discord.utilities.dimen.dpToPixels
 import android.graphics.Color
 import android.graphics.Typeface
@@ -17,8 +18,6 @@ import android.util.Log
 import android.util.Patterns
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.text.BidiFormatter
@@ -27,7 +26,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
-import androidx.constraintlayout.widget.Guideline
 import com.discord.R
 import com.discord.databinding.WidgetChatListAdapterItemFailedBinding
 import com.discord.databinding.WidgetChatListAdapterItemMinimalBinding
@@ -73,21 +71,13 @@ import com.discord.utilities.user.UserUtils
 import com.discord.utilities.user.UserUtils.displayName
 import com.discord.utilities.view.extensions.setOnLongClickListenerConsumeClick
 import com.discord.utilities.view.text.SimpleDraweeSpanTextView
-import com.discord.views.AvatarDecorationView
-import com.discord.views.FailedUploadList
-import com.discord.views.GuildTagView
-import com.discord.views.StatusView
 import com.discord.views.ThemedColor
-import com.discord.views.typing.TypingDots
 import com.discord.widgets.chat.list.entries.ChatListEntry
 import com.discord.utilities.mg_recycler.MGRecyclerViewHolder
 import com.discord.widgets.chat.list.FragmentLifecycleListener
-import com.discord.widgets.chat.list.ChatAttachmentView
-import com.discord.widgets.chat.list.entries.AttachmentEntry
 import com.discord.widgets.chat.list.entries.MessageEntry
 import com.discord.widgets.chat.list.utils.didReplyMention
 import com.discord.widgets.emoji.WidgetEmojiSheet
-import com.discord.widgets.roles.RoleIconView
 import com.facebook.drawee.span.DraweeSpanStringBuilder
 import kotlin.math.max
 import rx.Subscription
@@ -109,99 +99,46 @@ class WidgetChatListAdapterItemMessage(
     adapter: WidgetChatListAdapter,
 ) : WidgetChatListItem(layout, adapter), FragmentLifecycleListener {
 
-    private data class PluginContainers(
-        val header: ViewGroup?,
-        val content: ViewGroup,
-        val standalone: ViewGroup,
-    )
+    private val full = if (layout == R.layout.widget_chat_list_adapter_item_text) {
+        WidgetChatListAdapterItemTextBinding.bind(itemView)
+    } else null
+    private val minimal = if (layout == R.layout.widget_chat_list_adapter_item_minimal) {
+        WidgetChatListAdapterItemMinimalBinding.bind(itemView)
+    } else null
+    private val failed = if (layout == R.layout.widget_chat_list_adapter_item_failed) {
+        WidgetChatListAdapterItemFailedBinding.bind(itemView)
+    } else null
 
-    private val pluginContainers = when (layout) {
-        R.layout.widget_chat_list_adapter_item_text ->
-            WidgetChatListAdapterItemTextBinding.bind(itemView).let {
-                PluginContainers(it.pluginMessageHeader, it.pluginMessageContent, it.pluginMessageStandalone)
-            }
-        R.layout.widget_chat_list_adapter_item_minimal ->
-            WidgetChatListAdapterItemMinimalBinding.bind(itemView).let {
-                PluginContainers(null, it.pluginMessageContent, it.pluginMessageStandalone)
-            }
-        R.layout.widget_chat_list_adapter_item_failed ->
-            WidgetChatListAdapterItemFailedBinding.bind(itemView).let {
-                PluginContainers(it.pluginMessageHeader, it.pluginMessageContent, it.pluginMessageStandalone)
-            }
-        else -> error("Unsupported message layout $layout")
-    }
+    private val itemText = full?.chatListAdapterItemText ?: minimal?.chatListAdapterItemText
+        ?: requireNotNull(failed).chatListAdapterItemText
+    private val itemAttachments = full?.chatListAdapterItemAttachments ?: minimal?.chatListAdapterItemAttachments
+    private val itemAvatar = full?.chatListAdapterItemTextAvatar ?: failed?.chatListAdapterItemTextAvatar
+    private val itemName = full?.chatListAdapterItemTextName ?: failed?.chatListAdapterItemTextName
+
     private val pluginMessageHost = PluginMessageHost()
     private val pluginMessageViews = object : PluginMessageViews {
         override val root: View get() = itemView
         override val content: TextView get() = itemText
         override val author: TextView? get() = itemName
-        override val timestamp: TextView? get() = itemTimestamp
+        override val timestamp: TextView? get() = full?.chatListAdapterItemTextTimestamp
     }
 
-    private val itemText: SimpleDraweeSpanTextView =
-        itemView.findViewById(R.id.chat_list_adapter_item_text)
-    private val itemAttachments: LinearLayout? =
-        itemView.findViewById(R.id.chat_list_adapter_item_attachments)
-    private val itemAvatar: ImageView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_avatar)
-    private val itemAvatarDecoration: AvatarDecorationView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_avatar_decoration)
-    private val itemStatus: StatusView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_status)
     private var presenceSubscription: Subscription? = null
     override val subscription: Subscription? get() = presenceSubscription
-    private val itemName: TextView? = itemView.findViewById(R.id.chat_list_adapter_item_text_name)
-    private val itemRoleIcon: RoleIconView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_role_icon)
-    private val itemTag: TextView? = itemView.findViewById(R.id.chat_list_adapter_item_text_tag)
-    private val itemGuildTag: GuildTagView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_guild_tag)
-    private val replyHolder: View? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_decorator)
-    private val replyLinkItem: View? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_decorator_reply_link_icon)
-    private val replyLeadingViewsHolder: View? =
-        itemView.findViewById(R.id.chat_list_adapter_item_reply_leading_views)
-    private val replyName: TextView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_decorator_reply_name)
-    private val replyGuildTag: GuildTagView? =
-        itemView.findViewById<GuildTagView>(R.id.chat_list_adapter_item_text_reply_guild_tag)?.apply { setSize(10f) }
-    private val replyIcon: ImageView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_decorator_reply_icon)
-    private val replyAvatar: ImageView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_decorator_avatar)
-    private val replyText: SimpleDraweeSpanTextView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_reply_content)
-    private val itemTimestamp: TextView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_timestamp)
-    private val failedUploadList: FailedUploadList? =
-        itemView.findViewById(R.id.chat_list_adapter_item_failed_upload_list)
-    private val itemAlertText: TextView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_alert_text)
-    private val itemLoadingText: TextView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_loading)
-    private val backgroundHighlight: View? =
-        itemView.findViewById(R.id.chat_list_adapter_item_highlighted_bg)
-    private val gutterHighlight: View? =
-        itemView.findViewById(R.id.chat_list_adapter_item_gutter_bg)
-    private val loadingDots: TypingDots? = itemView.findViewById(R.id.chat_overlay_typing_dots)
-    private val sendError: ImageView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_text_error)
-    private val threadEmbedSpine: ImageView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_thread_embed_spine)
-    private val threadStarterMessageHeader: View? =
-        itemView.findViewById(R.id.thread_starter_message_header)
-    private val communicationDisabledIcon: ImageView? =
-        itemView.findViewById(R.id.chat_list_adapter_item_communication_disabled_icon)
-    private val chatGuideline: Guideline? = itemView.findViewById(R.id.uikit_chat_guideline)
+
+    init {
+        full?.chatListAdapterItemTextReplyGuildTag?.setSize(10f)
+    }
 
     /**
      * Allocated once per row rather than on every bind — nameView/tagView/timestampView never
      * change for a given holder, and textView only ever alternates between two stable views
-     * (itemText / itemLoadingText), so it's simply reassigned per bind instead.
+     * (the message body or loading label), so it's simply reassigned per bind instead.
      */
     private val accessibilityDelegate by lazy(LazyThreadSafetyMode.NONE) {
-        MessageAccessibilityDelegate(itemText, itemName, itemTag, itemTimestamp)
+        MessageAccessibilityDelegate(
+            itemText, itemName, full?.chatListAdapterItemTextTag, full?.chatListAdapterItemTextTimestamp,
+        )
     }
 
     /**
@@ -256,23 +193,25 @@ class WidgetChatListAdapterItemMessage(
         boundIsThreadStarterMessage = isThreadStarterMessage
 
         configureItemTag(message, entry.isGuildForumPostAuthor)
-        itemGuildTag?.bind(message.author?.primaryGuild)
+        full?.chatListAdapterItemTextGuildTag?.bind(message.author?.primaryGuild)
+        val backgroundHighlight = full?.chatListAdapterItemHighlightedBg ?: minimal?.chatListAdapterItemHighlightedBg
+        val gutterHighlight = full?.chatListAdapterItemGutterBg ?: minimal?.chatListAdapterItemGutterBg
         if (backgroundHighlight != null && gutterHighlight != null) {
             configureCellHighlight(message, backgroundHighlight, gutterHighlight, entry.isPendingReply)
         }
         configureAuthorName(entry, message)
 
-        itemTimestamp?.text = TimeUtils.toReadableTimeString(
+        full?.chatListAdapterItemTextTimestamp?.text = TimeUtils.toReadableTimeString(
             itemView.context,
             message.timestamp?.dateTimeMillis ?: 0L,
         )
-        itemTimestamp?.let { configureSilentIcon(it, message.hasFlag(MessageFlags.SUPPRESS_NOTIFICATIONS)) }
+        full?.chatListAdapterItemTextTimestamp?.let { configureSilentIcon(it, message.hasFlag(MessageFlags.SUPPRESS_NOTIFICATIONS)) }
 
         // An interaction that is still running replaces the body with a status line; otherwise the
         // body is parsed. Whichever view ends up carrying the text is the one accessibility reads.
         configureInteractionMessage(entry)
-        val spokenTextView = if (shouldShowInteractionMessage(message) && itemLoadingText != null) {
-            itemLoadingText
+        val spokenTextView = if (shouldShowInteractionMessage(message) && full != null) {
+            full.chatListAdapterItemTextLoading
         } else {
             processMessageText(itemText, entry)
             itemText
@@ -280,7 +219,7 @@ class WidgetChatListAdapterItemMessage(
         accessibilityDelegate.textView = spokenTextView
         ViewCompat.setAccessibilityDelegate(itemView, accessibilityDelegate)
 
-        threadStarterMessageHeader?.visibility =
+        full?.threadStarterMessageHeader?.visibility =
             if (isThreadStarterMessage) View.VISIBLE else View.GONE
 
         configureAccessories(entry)
@@ -300,9 +239,9 @@ class WidgetChatListAdapterItemMessage(
             isAuthorBot = message.author?.bot == true,
         )
         pluginMessageHost.bind(
-            pluginContainers.header,
-            pluginContainers.content,
-            pluginContainers.standalone,
+            full?.pluginMessageHeader ?: failed?.pluginMessageHeader,
+            full?.pluginMessageContent ?: minimal?.pluginMessageContent ?: requireNotNull(failed).pluginMessageContent,
+            full?.pluginMessageStandalone ?: minimal?.pluginMessageStandalone ?: requireNotNull(failed).pluginMessageStandalone,
             pluginContext,
         )
         pluginMessageHost.decorate(pluginMessageViews, pluginContext)
@@ -314,7 +253,7 @@ class WidgetChatListAdapterItemMessage(
         val core = MessageCustomization.coreVisibility()
         val avatar = core[CoreElement.AVATAR.ordinal]
         itemAvatar?.visibility = if (avatar) View.VISIBLE else View.GONE
-        chatGuideline?.layoutParams = (chatGuideline?.layoutParams as? ConstraintLayout.LayoutParams)?.apply {
+        full?.uikitChatGuideline?.layoutParams = (full?.uikitChatGuideline?.layoutParams as? ConstraintLayout.LayoutParams)?.apply {
             guideBegin = if (avatar) {
                 itemView.resources.getDimensionPixelSize(R.dimen.uikit_guideline_chat)
             } else {
@@ -322,8 +261,8 @@ class WidgetChatListAdapterItemMessage(
             }
         }
         if (!core[CoreElement.DECORATION_STATUS.ordinal]) {
-            itemAvatarDecoration?.visibility = View.GONE
-            itemStatus?.visibility = View.GONE
+            full?.chatListAdapterItemTextAvatarDecoration?.visibility = View.GONE
+            full?.chatListAdapterItemTextStatus?.visibility = View.GONE
         }
         if (!core[CoreElement.AUTHOR.ordinal]) {
             itemName?.visibility = View.GONE
@@ -346,20 +285,20 @@ class WidgetChatListAdapterItemMessage(
             }
         }
         if (!core[CoreElement.TAGS.ordinal]) {
-            itemRoleIcon?.visibility = View.GONE
-            itemTag?.visibility = View.GONE
+            full?.chatListAdapterItemTextRoleIcon?.visibility = View.GONE
+            full?.chatListAdapterItemTextTag?.visibility = View.GONE
         }
-        if (!core[CoreElement.GUILD_TAG.ordinal]) itemGuildTag?.visibility = View.GONE
-        if (!core[CoreElement.TIMESTAMP.ordinal]) itemTimestamp?.visibility = View.GONE
+        if (!core[CoreElement.GUILD_TAG.ordinal]) full?.chatListAdapterItemTextGuildTag?.visibility = View.GONE
+        if (!core[CoreElement.TIMESTAMP.ordinal]) full?.chatListAdapterItemTextTimestamp?.visibility = View.GONE
         if (!core[CoreElement.REPLY.ordinal]) {
-            replyHolder?.visibility = View.GONE
-            replyLinkItem?.visibility = View.GONE
+            full?.chatListAdapterItemTextDecorator?.visibility = View.GONE
+            full?.chatListAdapterItemTextDecoratorReplyLinkIcon?.visibility = View.GONE
         }
         if (!core[CoreElement.CONTENT.ordinal]) {
             itemText.visibility = View.GONE
-            itemLoadingText?.visibility = View.GONE
-            loadingDots?.visibility = View.GONE
-            sendError?.visibility = View.GONE
+            full?.chatListAdapterItemTextLoading?.visibility = View.GONE
+            full?.chatOverlayTypingDots?.visibility = View.GONE
+            full?.chatListAdapterItemTextError?.visibility = View.GONE
         }
     }
 
@@ -410,7 +349,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureItemTag(message: Message, isGuildForumPostAuthor: Boolean) {
-        val itemTag = itemTag ?: return
+        val itemTag = full?.chatListAdapterItemTextTag ?: return
         val author = message.author ?: return
         val user = CoreUser(author)
         val isPublicGuildSystemMessage = isPublicGuildSystemMessage(message)
@@ -444,7 +383,7 @@ class WidgetChatListAdapterItemMessage(
         val statusUser = message.author?.let(::CoreUser)
         presenceSubscription?.unsubscribe()
         presenceSubscription = null
-        val status = itemStatus
+        val status = full?.chatListAdapterItemTextStatus
         if (status != null && statusUser != null && FeatureFlags.chatHeaderStatusIndicatorsEnabled()) {
             fun showPresence(presence: Presence?) {
                 val visible = UserUtils.isStatusVisible(statusUser, presence, true)
@@ -462,7 +401,7 @@ class WidgetChatListAdapterItemMessage(
             status?.visibility = View.GONE
         }
         val guildMember = chatIdentityMember(entry.author)
-        itemAvatarDecoration?.bind(guildMember?.avatarDecoration ?: message.author?.avatarDecorationData?.value)
+        full?.chatListAdapterItemTextAvatarDecoration?.bind(guildMember?.avatarDecoration ?: message.author?.avatarDecorationData?.value)
         itemAvatar.setOnClickListener {
             adapter.eventHandler.onMessageAuthorAvatarClicked(message, adapter.data.guildId)
         }
@@ -494,7 +433,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureRoleIcon(entry: MessageEntry) {
-        val itemRoleIcon = itemRoleIcon ?: return
+        val itemRoleIcon = full?.chatListAdapterItemTextRoleIcon ?: return
         // The entry does not carry the guild's roles, so they are resolved from the message's own
         // channel — the pins and search surfaces render messages from more than one guild.
         val guildId = StoreStream.getChannels().getChannel(entry.message.channelId)?.guildId
@@ -514,7 +453,7 @@ class WidgetChatListAdapterItemMessage(
         val canModerate = PermissionUtils.can(Permission.MODERATE_MEMBERS, permissionsForChannel) ||
             PermissionUtils.can(Permission.ADMINISTRATOR, permissionsForChannel)
         val show = isCommunicationDisabled && canModerate
-        communicationDisabledIcon?.visibility = if (show) View.VISIBLE else View.GONE
+        full?.chatListAdapterItemCommunicationDisabledIcon?.visibility = if (show) View.VISIBLE else View.GONE
         itemAvatar?.alpha = if (show) DIMMED_ALPHA else 1f
     }
 
@@ -697,18 +636,19 @@ class WidgetChatListAdapterItemMessage(
         val message = entry.message
         val show = shouldShowInteractionMessage(message)
 
-        loadingDots?.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) loadingDots?.start() else loadingDots?.stop()
-        itemLoadingText?.visibility = if (show) View.VISIBLE else View.GONE
         itemText.visibility = if (show) View.GONE else View.VISIBLE
-        sendError?.visibility = View.GONE
+        val binding = full ?: return
+        binding.chatOverlayTypingDots.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) binding.chatOverlayTypingDots.start() else binding.chatOverlayTypingDots.stop()
+        binding.chatListAdapterItemTextLoading.visibility = if (show) View.VISIBLE else View.GONE
+        binding.chatListAdapterItemTextError.visibility = View.GONE
         if (!show) return
 
         // The BOT badge would sit next to a name that is not the one doing the talking.
-        itemTag?.visibility = View.GONE
+        binding.chatListAdapterItemTextTag.visibility = View.GONE
 
         val timedOut = hasDeferredResponseExpired(message)
-        itemLoadingText?.setTextColor(
+        binding.chatListAdapterItemTextLoading.setTextColor(
             if (message.isFailed() || timedOut) {
                 ThemedColor.resolve(itemView.context, R.attr.colorError)
             } else {
@@ -718,22 +658,22 @@ class WidgetChatListAdapterItemMessage(
 
         when {
             timedOut -> {
-                itemLoadingText?.setText(R.string.application_command_timed_out)
-                sendError?.visibility = View.VISIBLE
-                loadingDots?.visibility = View.INVISIBLE
-                loadingDots?.stop()
+                binding.chatListAdapterItemTextLoading.setText(R.string.application_command_timed_out)
+                binding.chatListAdapterItemTextError.visibility = View.VISIBLE
+                binding.chatOverlayTypingDots.visibility = View.INVISIBLE
+                binding.chatOverlayTypingDots.stop()
             }
             message.isLocalApplicationCommand() && message.isFailed() -> {
-                itemLoadingText?.setText(R.string.application_command_failed)
-                sendError?.visibility = View.VISIBLE
-                loadingDots?.visibility = View.INVISIBLE
-                loadingDots?.stop()
+                binding.chatListAdapterItemTextLoading.setText(R.string.application_command_failed)
+                binding.chatListAdapterItemTextError.visibility = View.VISIBLE
+                binding.chatOverlayTypingDots.visibility = View.INVISIBLE
+                binding.chatOverlayTypingDots.stop()
             }
             message.isLocalApplicationCommand() && !message.isLoading() -> {
-                itemLoadingText?.setText(R.string.application_command_sending)
+                binding.chatListAdapterItemTextLoading.setText(R.string.application_command_sending)
             }
             else -> {
-                itemLoadingText?.text = I18nHooks.format(
+                binding.chatListAdapterItemTextLoading.text = I18nHooks.format(
                     itemText.context,
                     R.string.application_command_waiting,
                     mapOf("applicationName" to entry.authorDisplayName()),
@@ -876,9 +816,9 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplyPreview(entry: MessageEntry) {
-        val replyHolder = replyHolder ?: return
-        val replyLinkItem = replyLinkItem ?: return
-        replyGuildTag?.bind(null)
+        val replyHolder = full?.chatListAdapterItemTextDecorator ?: return
+        val replyLinkItem = full?.chatListAdapterItemTextDecoratorReplyLinkIcon ?: return
+        full?.chatListAdapterItemTextReplyGuildTag?.bind(null)
         replyHolder.setOnClickListener(null)
 
         val replyData = entry.replyData
@@ -920,18 +860,33 @@ class WidgetChatListAdapterItemMessage(
         val reference = entry.message.messageReference ?: return
         val messageId = reference.messageId ?: return
         val channelId = reference.channelId ?: entry.message.channelId
-        replyHolder?.setOnClickListener {
+        full?.chatListAdapterItemTextDecorator?.setOnClickListener {
             StoreStream.getMessagesLoader().jumpToMessage(channelId, messageId)
         }
     }
 
     private fun configureLoadedReply(entry: MessageEntry, repliedEntry: MessageEntry) {
         val repliedMessage = repliedEntry.message
-        replyHolder?.setOnClickListener {
+        full?.chatListAdapterItemTextDecorator?.setOnClickListener {
             StoreStream.getMessagesLoader()
                 .jumpToMessage(repliedMessage.channelId, repliedMessage.id)
         }
         when (repliedMessage.type) {
+            MessageTypes.GUILD_SPACE_MESSAGE -> {
+                val text = repliedEntry.guildSpaceText(itemView.context, adapter.data.guildId)
+                if (text == null) {
+                    configureReplySystemMessage(R.string.system_message_unavailable)
+                    return
+                }
+                full?.chatListAdapterItemTextDecoratorReplyIcon?.visibility = View.GONE
+                full?.chatListAdapterItemTextDecoratorAvatar?.apply {
+                    visibility = View.VISIBLE
+                    setImageResource(repliedMessage.guildSpaceData.noticeIcon())
+                }
+                configureReplyName("", 0, false)
+                configureReplyText(SpannableString(text), REPLY_SYSTEM_MESSAGE_ALPHA)
+                return
+            }
             TYPE_GUILD_MEMBER_JOIN -> {
                 configureReplySystemMessageUserJoin(repliedEntry)
                 return
@@ -943,7 +898,7 @@ class WidgetChatListAdapterItemMessage(
         }
 
         val author = repliedMessage.author ?: return
-        replyGuildTag?.bind(author.primaryGuild)
+        full?.chatListAdapterItemTextReplyGuildTag?.bind(author.primaryGuild)
         configureReplyAuthor(
             CoreUser(author),
             repliedEntry.author,
@@ -951,8 +906,7 @@ class WidgetChatListAdapterItemMessage(
             didReplyMention(entry.message, repliedMessage),
         )
 
-        val replyText = replyText ?: return
-        if (replyLeadingViewsHolder == null) return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
 
         val content = repliedMessage.content.orEmpty()
         if (content.isNotEmpty()) {
@@ -1040,15 +994,15 @@ class WidgetChatListAdapterItemMessage(
         val interaction = message.interaction ?: return
         val interactionUser = interaction.user ?: return
         val user = CoreUser(interactionUser)
-        replyGuildTag?.bind(interactionUser.primaryGuild)
+        full?.chatListAdapterItemTextReplyGuildTag?.bind(interactionUser.primaryGuild)
 
         configureReplyAvatar(user, entry.author)
         configureReplyAuthor(user, entry.interactionAuthor, entry)
-        replyName?.setOnClickListener {
+        full?.chatListAdapterItemTextDecoratorReplyName?.setOnClickListener {
             adapter.eventHandler.onMessageAuthorAvatarClicked(message, adapter.data.guildId)
         }
 
-        val replyText = replyText ?: return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
         replyText.movementMethod = LinkMovementMethod.getInstance()
         val commandSpan = ClickableSpan(
             ThemedColor.resolve(replyText.context, R.attr.colorTextLink),
@@ -1102,8 +1056,8 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplyAvatar(messageAuthor: User?, guildMember: GuildMember?) {
-        val replyIcon = replyIcon ?: return
-        val replyAvatar = replyAvatar ?: return
+        val replyIcon = full?.chatListAdapterItemTextDecoratorReplyIcon ?: return
+        val replyAvatar = full?.chatListAdapterItemTextDecoratorAvatar ?: return
         if (messageAuthor == null) {
             replyIcon.visibility = View.VISIBLE
             replyAvatar.visibility = View.GONE
@@ -1120,7 +1074,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplyName(originalAuthorName: String?, color: Int, didMention: Boolean) {
-        val replyName = replyName ?: return
+        val replyName = full?.chatListAdapterItemTextDecoratorReplyName ?: return
         if (originalAuthorName.isNullOrEmpty()) {
             replyName.visibility = View.GONE
             return
@@ -1138,9 +1092,9 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplySystemMessageUserJoin(repliedEntry: MessageEntry) {
-        val replyIcon = replyIcon ?: return
-        val replyAvatar = replyAvatar ?: return
-        val replyText = replyText ?: return
+        val replyIcon = full?.chatListAdapterItemTextDecoratorReplyIcon ?: return
+        val replyAvatar = full?.chatListAdapterItemTextDecoratorAvatar ?: return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
         replyIcon.visibility = View.GONE
         replyAvatar.visibility = View.VISIBLE
         replyAvatar.setImageResource(R.drawable.ic_group_join)
@@ -1156,7 +1110,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplySystemMessageRoleSubscriptionPurchase(repliedEntry: MessageEntry) {
-        val replyText = replyText ?: return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
         configureReplyAvatar(null, null)
         configureReplyName("", 0, false)
         val context = replyText.context
@@ -1175,7 +1129,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplyContentWithResourceId(@StringRes stringResourceId: Int) {
-        val replyText = replyText ?: return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
         val content = SpannableString(replyText.context.resources.getString(stringResourceId))
         content.setSpan(
             StyleSpan(Typeface.ITALIC),
@@ -1187,8 +1141,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureReplyText(content: Spannable, alpha: Float = 1f) {
-        val replyText = replyText ?: return
-        if (replyLeadingViewsHolder == null) return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
         content.setSpan(leadingEdgeSpan(), 0, content.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         replyText.alpha = alpha
         replyText.text = content
@@ -1200,15 +1153,15 @@ class WidgetChatListAdapterItemMessage(
      * first line of the preview has to be indented past them by hand.
      */
     private fun leadingEdgeSpan(): LeadingMarginSpan {
-        val holder = replyLeadingViewsHolder ?: return LeadingMarginSpan.Standard(0, 0)
+        val holder = full?.chatListAdapterItemReplyLeadingViews ?: return LeadingMarginSpan.Standard(0, 0)
         holder.measure(0, 0)
         return LeadingMarginSpan.Standard(holder.measuredWidth, 0)
     }
 
     /** An RTL preview has to lay its avatar out on the right, whatever the surrounding locale. */
     private fun configureReplyLayoutDirection() {
-        val replyHolder = replyHolder ?: return
-        val replyText = replyText ?: return
+        val replyHolder = full?.chatListAdapterItemTextDecorator ?: return
+        val replyText = full?.chatListAdapterItemTextReplyContent ?: return
         replyHolder.layoutDirection = if (BidiFormatter.getInstance().isRtl(replyText.text)) {
             View.LAYOUT_DIRECTION_RTL
         } else {
@@ -1221,7 +1174,7 @@ class WidgetChatListAdapterItemMessage(
     // region failure state
 
     private fun configureFailedUploads(message: Message) {
-        val failedUploadList = failedUploadList ?: return
+        val failedUploadList = failed?.chatListAdapterItemFailedUploadList ?: return
         val localAttachments = message.localAttachments
         if (message.isFailed() && !localAttachments.isNullOrEmpty()) {
             failedUploadList.visibility = View.VISIBLE
@@ -1232,7 +1185,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureAlertText(message: Message) {
-        val itemAlertText = itemAlertText ?: return
+        val itemAlertText = failed?.chatListAdapterItemAlertText ?: return
         if (!message.isFailed()) {
             itemAlertText.visibility = View.GONE
             return
@@ -1248,7 +1201,7 @@ class WidgetChatListAdapterItemMessage(
     }
 
     private fun configureThreadSpine(message: Message, isThreadStarterMessage: Boolean) {
-        val threadEmbedSpine = threadEmbedSpine ?: return
+        val threadEmbedSpine = full?.chatListAdapterItemThreadEmbedSpine ?: return
         val show = message.hasThread() && !isThreadStarterMessage
         threadEmbedSpine.visibility = if (show) View.VISIBLE else View.GONE
     }

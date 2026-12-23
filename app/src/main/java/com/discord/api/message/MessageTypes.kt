@@ -59,6 +59,7 @@ object MessageTypes {
     const val GUILD_DEADCHAT_REVIVE_PROMPT = 40
     const val CUSTOM_GIFT = 41
     const val GUILD_GAMING_STATS_PROMPT = 42
+    const val LEGACY_POLL = 43
     const val PURCHASE_NOTIFICATION = 44
     const val VOICE_HANGOUT_INVITE = 45
     const val POLL_RESULT = 46
@@ -84,6 +85,7 @@ object MessageTypes {
     const val GUILD_BOOST_UPSELL = 66
     const val FRIEND_REQUEST_ACCEPTED = 67
     const val MEDIA_MENTION_MESSAGE = 68
+    const val GUILD_SPACE_MESSAGE = 69
 
     /** `MessageTypesSets.REPLYABLE`: system notices you may still reply to. */
     val REPLYABLE = setOf(
@@ -93,7 +95,7 @@ object MessageTypes {
         GUILD_INCIDENT_ALERT_MODE_ENABLED, GUILD_INCIDENT_ALERT_MODE_DISABLED,
         GUILD_INCIDENT_REPORT_RAID, GUILD_INCIDENT_REPORT_FALSE_ALARM,
         GUILD_DEADCHAT_REVIVE_PROMPT, CUSTOM_GIFT, GUILD_GAMING_STATS_PROMPT, VOICE_HANGOUT_INVITE,
-        POLL_RESULT,
+        POLL_RESULT, GUILD_SPACE_MESSAGE,
     )
 
     /** `MessageTypesSets.USER_MESSAGE`: types that render as an ordinary authored message. */
@@ -104,6 +106,7 @@ object MessageTypes {
         CONTEXT_MENU_COMMAND,
         INTERACTION_PREMIUM_UPSELL,
         CUSTOM_GIFT,
+        LEGACY_POLL,
         VOICE_HANGOUT_INVITE,
         CHANGELOG,
         MEDIA_MENTION_MESSAGE,

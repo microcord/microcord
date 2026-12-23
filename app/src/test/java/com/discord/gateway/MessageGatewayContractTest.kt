@@ -22,6 +22,31 @@ class MessageGatewayContractTest {
             .create(),
     )
 
+    @Test fun guildSpaceWhiteboardAndLocalGiftPromptsKeepParticipantIds() {
+        val board = parse("MESSAGE_CREATE", """{"id":1,"channel_id":2,"type":69,
+            "guild_space_data":{"whiteboard_busy":{"connected_user_count":4,"sampled_user_ids":["3","4"]}}}""") as Message
+        assertEquals(listOf(3L, 4L), board.guildSpaceData?.participantIds())
+        assertEquals(4, board.guildSpaceData?.whiteboardBusy?.connectedUserCount)
+        val prompt = parse("MESSAGE_CREATE", """{"id":1,"channel_id":2,"type":50,
+            "gifting_prompt":{"giftIntentType":1,"recipientUserId":"5"}}""") as Message
+        assertEquals(5L, prompt.giftingPrompt?.recipientUserId)
+    }
+
+    @Test fun guildSpaceSurvivesGatewayUpdatesAndMessageConversion() {
+        val data = """{"leaderboard":{"event":1,"stat":3,"user_id":"765432109876543210","value":18,"secondary_value":127500000}}"""
+        for (field in listOf("guild_space_data", "guildSpaceData")) {
+            val api = parse("MESSAGE_CREATE", """{"id":"1","channel_id":"2","type":69,"content":"","$field":$data}""") as Message
+            val message = com.discord.models.message.Message(api)
+            val board = requireNotNull(message.guildSpaceData?.leaderboard)
+            assertEquals(765432109876543210L, board.userId)
+            assertEquals(18L, board.value)
+            assertEquals(127500000L, board.secondaryValue)
+            assertEquals(api.guildSpaceData, message.merge(Message(1, 2, pinned = true)).synthesizeApiMessage().guildSpaceData)
+            val update = parse("MESSAGE_UPDATE", """{"id":"1","channel_id":"2","guild_space_data":{"music":{"event":1,"track_title":"Fixture"}}}""") as Message
+            assertEquals("Fixture", message.merge(update).guildSpaceData?.music?.trackTitle)
+        }
+    }
+
     @Test
     fun parsesMessageCreateAndPartialUpdate() {
         val create = parse(

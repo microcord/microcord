@@ -6,6 +6,9 @@ import com.discord.api.channel.Channel
 import com.discord.api.guildmember.GuildMember
 import com.discord.api.interaction.Interaction
 import com.discord.api.interaction.MessageInteractionMetadata
+import com.discord.api.message.ChatWallpaperInfo
+import com.discord.api.message.GiftingPrompt
+import com.discord.api.message.GuildSpaceData
 import com.discord.api.message.MessageTypes
 import com.discord.api.message.LocalAttachment
 import com.discord.api.message.MessageReference
@@ -88,6 +91,9 @@ data class Message(
     val soundboardSounds: List<SoundboardSound>? = null,
     val potions: List<Potion>? = null,
     val sharedClientTheme: SharedClientTheme? = null,
+    val guildSpaceData: GuildSpaceData? = null,
+    val giftingPrompt: GiftingPrompt? = null,
+    val chatWallpaperInfo: ChatWallpaperInfo? = null,
 ) {
     constructor(message: com.discord.api.message.Message) : this(
         id = message.id,
@@ -135,6 +141,9 @@ data class Message(
         soundboardSounds = message.soundboardSounds,
         potions = message.potions,
         sharedClientTheme = message.sharedClientTheme,
+        guildSpaceData = message.guildSpaceData,
+        giftingPrompt = message.giftingPrompt,
+        chatWallpaperInfo = message.chatWallpaperInfo,
         activityInstance = message.activityInstance,
     )
 
@@ -216,6 +225,9 @@ data class Message(
         soundboardSounds = new.soundboardSounds ?: soundboardSounds,
         potions = new.potions ?: potions,
         sharedClientTheme = new.sharedClientTheme ?: sharedClientTheme,
+        guildSpaceData = new.guildSpaceData ?: guildSpaceData,
+        giftingPrompt = new.giftingPrompt ?: giftingPrompt,
+        chatWallpaperInfo = new.chatWallpaperInfo ?: chatWallpaperInfo,
         activityInstance = new.activityInstance ?: activityInstance,
     )
 
@@ -264,6 +276,9 @@ data class Message(
         soundboardSounds = soundboardSounds,
         potions = potions,
         sharedClientTheme = sharedClientTheme,
+        guildSpaceData = guildSpaceData,
+        giftingPrompt = giftingPrompt,
+        chatWallpaperInfo = chatWallpaperInfo,
         activityInstance = activityInstance,
     )
 

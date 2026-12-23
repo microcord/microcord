@@ -93,6 +93,10 @@ class StoreGuildMemberRequester(
         messages.forEach { message ->
             message.author?.let { requestManager.queueRequest(guildId, it.id) }
             message.mentions?.forEach { requestManager.queueRequest(guildId, it.id) }
+            message.guildSpaceData?.participantIds()?.forEach { requestManager.queueRequest(guildId, it) }
+            message.referencedMessage?.guildSpaceData?.participantIds()?.forEach {
+                requestManager.queueRequest(guildId, it)
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import com.discord.api.channel.Channel
 import com.discord.api.guild.Guild as ApiGuild
 import com.discord.api.guildmember.GuildMember as ApiGuildMember
 import com.discord.api.guildmember.GuildMembersChunk
+import com.discord.api.message.GuildSpaceData
 import com.discord.api.permission.Permission
 import com.discord.api.role.GuildRole
 import com.discord.api.stageinstance.StageInstance
@@ -249,6 +250,14 @@ class GuildStoreGraphTest {
         }
         scheduler.triggerActions()
         assertEquals(1, requests.size)
+
+        val change = message(3, author = 20).copy(
+            type = 69,
+            guildSpaceData = GuildSpaceData(leaderboard = GuildSpaceData.Leaderboard(3, 1, 30, 60000, 40)),
+        )
+        dispatcher.schedule { requester.handleLoadMessages(10, listOf(change, change)) }
+        scheduler.triggerActions()
+        assertEquals(1L to listOf(30L, 40L), requests.last())
     }
 
     // endregion

@@ -78,7 +78,6 @@ data class MessageEntry(
         )
 
         private const val TYPE_CALL = 3
-        private const val TYPE_CHANNEL_FOLLOW_ADD = 13
         private const val TYPE_REPLY = 19
         private const val TYPE_APPLICATION_COMMAND = 20
         private const val TYPE_GUILD_INVITE_REMINDER = 22
@@ -125,7 +124,7 @@ data class MessageEntry(
                 return ChatListEntry.APPLICATION_COMMAND
             }
             return when (messageType) {
-                TYPE_CALL, TYPE_CHANNEL_FOLLOW_ADD -> ChatListEntry.CALL_MESSAGE
+                TYPE_CALL -> ChatListEntry.CALL_MESSAGE
                 TYPE_LOCAL_FAILED, TYPE_LOCAL_INVALID -> ChatListEntry.MESSAGE_FAILED
                 TYPE_REPLY, TYPE_LOCAL -> ChatListEntry.REPLY
                 TYPE_GUILD_INVITE_REMINDER -> ChatListEntry.GUILD_INVITE_REMINDER

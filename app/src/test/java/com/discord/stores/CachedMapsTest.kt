@@ -1,6 +1,7 @@
 package com.discord.stores
 
 import com.discord.api.guildmember.GuildMember
+import com.discord.api.message.GuildSpaceData
 import com.discord.api.message.MessageReference
 import com.discord.api.message.attachment.MessageAttachment
 import com.discord.api.message.embed.EmbedAuthor
@@ -187,7 +188,11 @@ class CachedMapsTest {
             member = Gson().fromJson("""{"roles":[],"nick":"ali","pending":false,"flags":0}""", GuildMember::class.java),
             type = 19,
         )
-        val messages = hashMapOf(10L to listOf(message))
+        val leaderboard = Message(
+            id = 102, channelId = 10, type = 69,
+            guildSpaceData = GuildSpaceData(leaderboard = GuildSpaceData.Leaderboard(1, 3, 42, 18, secondaryValue = 127500000)),
+        )
+        val messages = hashMapOf<Long, List<Message>>(10L to arrayListOf(message, leaderboard))
 
         Persister.init(directory, Observable.never())
         Persister("msgs_old", emptyMap<Long, List<Message>>()).set(messages, persist = true)
