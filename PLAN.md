@@ -240,6 +240,10 @@ coverage and passing builds do not establish complete behavioral parity.
   timing and keeps it across channel switches. Overlay starts and stops run on the main
   thread. Queued starts promote before teardown, even on rapid leave/rejoin. Verify
   cross-device takeover and rapid rejoin on hardware.
+- `UserProfileHeaderView` places the status beside the avatar per the requested Settings
+  screenshot. Padding clears the bubble outline and the avatar barrier includes the status
+  so long text wraps above the name. Settings opens the status sheet on tap. Saved status
+  survives game-only session updates, and explicit clears preserve other activities.
 - Withdrawing an application before joining uses DELETE and clears the request on success.
   Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
   and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`

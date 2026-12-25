@@ -114,24 +114,33 @@ class SettingsViewModel(
     )
 
     companion object {
+        private fun observeSelfPresence(userId: Long): Observable<Presence> {
+            val store = StoreStream.getPresences()
+            return Observable.combineLatest(
+                store.observePresenceForUser(userId),
+                store.observeLocalPresence(),
+            ) { remote, local -> remote ?: local }.distinctUntilChanged()
+        }
+
         fun observeStoreState(
             promoCountSource: Observable<Int> = Observable.just(0),
             hasActiveGuildSubscriptionSource: Observable<Boolean> = Observable.just(false),
-        ): Observable<StoreState> = Observable.combineLatest(
-            StoreStream.getUsers().observeMe(),
-            StoreStream.getPresences().observeAllPresences(),
-            promoCountSource,
-            hasActiveGuildSubscriptionSource,
-            StoreStream.getNotificationUpsells().observePushNotificationUpsellDismissed(),
-        ) { meUser, presences, promoCount, hasActiveGuildSubscription, upsellDismissed ->
-            StoreState(
-                meUser = meUser,
-                isStaffOrAlpha = meUser.isStaff,
-                presence = presences[meUser.id],
-                promoCount = promoCount,
-                pushNotificationUpsellDismissed = upsellDismissed,
-                hasActiveGuildSubscription = hasActiveGuildSubscription,
-            )
+        ): Observable<StoreState> = StoreStream.getUsers().observeMe().switchMap { meUser ->
+            Observable.combineLatest(
+                observeSelfPresence(meUser.id),
+                promoCountSource,
+                hasActiveGuildSubscriptionSource,
+                StoreStream.getNotificationUpsells().observePushNotificationUpsellDismissed(),
+            ) { presence, promoCount, hasActiveGuildSubscription, upsellDismissed ->
+                StoreState(
+                    meUser = meUser,
+                    isStaffOrAlpha = meUser.isStaff,
+                    presence = presence,
+                    promoCount = promoCount,
+                    pushNotificationUpsellDismissed = upsellDismissed,
+                    hasActiveGuildSubscription = hasActiveGuildSubscription,
+                )
+            }
         }
 
         fun observeProfileHeaderState(): Observable<UserProfileHeaderViewModel.ViewState> {
@@ -145,10 +154,10 @@ class SettingsViewModel(
                     // Account scope: the unscoped profile is whichever was fetched last, so a
                     // server profile seen in that server would otherwise show its banner here.
                     StoreStream.getUserProfiles().observeUserProfile(meUser.id, null),
-                    StoreStream.getPresences().observeAllPresences().map { it[meUser.id] },
+                    observeSelfPresence(meUser.id),
                     settings.observeIsAnimatedEmojisEnabled(),
                     StoreStream.getAccessibility().observeReducedMotionEnabled(),
-                ) { profile: UserProfile, presence: Presence?, animatedEmojis: Boolean, reducedMotion: Boolean ->
+                ) { profile: UserProfile, presence: Presence, animatedEmojis: Boolean, reducedMotion: Boolean ->
                     UserProfileHeaderViewModel.ViewState.Loaded(
                         user = meUser,
                         banner = meUser.banner,

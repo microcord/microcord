@@ -12,6 +12,7 @@ import com.discord.app.AppLog
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
 import com.discord.models.domain.ModelPayload
 import com.discord.models.domain.ModelCustomStatusSetting
+import com.discord.models.domain.ModelSession
 import com.discord.models.domain.ModelUserRelationship
 import com.discord.models.domain.ModelUserSettings
 import com.discord.models.message.Message
@@ -234,8 +235,9 @@ class ReadyUserSocialStoresTest {
         val store = StoreUserPresence(Clock { now }, deck, publishLocalPresence = { published += it.status })
         dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(store), deck))
 
+        val payload = readyPayload()
         dispatcher.schedule {
-            store.handleConnectionOpen(readyPayload(), null, null)
+            store.handleConnectionOpen(payload, null, null)
             store.handlePresenceUpdate(10, 9, ClientStatus.ONLINE, null, null)
             now = 2
             store.handlePresenceUpdate(20, 9, ClientStatus.IDLE, null, null)
@@ -258,7 +260,29 @@ class ReadyUserSocialStoresTest {
         scheduler.triggerActions()
         assertEquals(ClientStatus.DND, store.getLocalPresence().status)
         assertEquals("working", store.getLocalPresence().activities?.single()?.state)
+        assertEquals("working", store.getPresences()[payload.me!!.id]?.activities?.single()?.state)
         assertEquals(listOf(ClientStatus.DND), published)
+    }
+
+    @Test
+    fun gameOnlySessionKeepsCustomStatusUntilExplicitClear() {
+        val deck = ObservationDeck()
+        val dispatcher = Dispatcher(storeTestScheduler("status"))
+        val store = StoreUserPresence(Clock { 1L }, deck)
+        dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(store), deck))
+        val payload = readyPayload()
+        val game = activity("game", 1)
+        val session = ModelSession(active = true, activities = listOf(game))
+        fun activities() = store.getPresences().getValue(payload.me!!.id).activities.orEmpty()
+
+        dispatcher.schedule { store.handleConnectionOpen(payload, ClientStatus.ONLINE, ModelCustomStatusSetting("here", null, null, null)) }
+        dispatcher.schedule { store.handleSessionsReplace(listOf(session)) }
+        assertTrue(game in activities())
+        assertEquals("here", activities().single { it.type == ActivityType.CUSTOM_STATUS }.state)
+        dispatcher.schedule { store.handleUserSettingsUpdate(null, ModelCustomStatusSetting.CLEAR) }
+        assertEquals(listOf(game), activities())
+        dispatcher.schedule { store.handleSessionsReplace(listOf(session)) }
+        assertEquals(listOf(game), activities())
     }
 
     @Test

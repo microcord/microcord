@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
+import androidx.core.graphics.ColorUtils
 import com.discord.utilities.user.NicknameUtils
 import com.discord.R
 import com.discord.databinding.UserProfileHeaderViewBinding
@@ -20,6 +21,7 @@ import com.discord.utilities.feature.FeatureFlags
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.images.MGImages
 import com.discord.utilities.presence.PresenceUtils
+import com.discord.utilities.presence.PresenceUtils.customStatusActivity
 import com.discord.utilities.user.UserUtils.getDisplayName
 import com.discord.utilities.user.UserUtils.getUserNameWithDiscriminator
 import com.discord.views.user.UserAvatarPresenceView
@@ -30,6 +32,7 @@ import com.discord.views.VitoImageView
 class UserProfileHeaderView(context: Context, attrs: AttributeSet) : LinearLayout(context, attrs) {
     private val binding = UserProfileHeaderViewBinding.inflate(LayoutInflater.from(context), this, true)
     private val bannerChangeDetector = MGImages.DistinctChangeDetector()
+    private val customStatusBubbleDrawable = CustomStatusThoughtBubbleDrawable(context)
     private var backgroundColor: Int
     private var onAvatarEdit: () -> Unit = {}
     private var onBannerPress: () -> Unit = {}
@@ -54,15 +57,19 @@ class UserProfileHeaderView(context: Context, attrs: AttributeSet) : LinearLayou
         setBackgroundColor(backgroundColor)
         binding.largeAvatar.setAvatarBackgroundColor(backgroundColor)
         binding.banner.setBackgroundColor(backgroundColor)
+        binding.userProfileHeaderCustomStatus.background = customStatusBubbleDrawable
     }
 
     fun setOnAvatarEdit(callback: () -> Unit) { onAvatarEdit = callback }
     fun setOnBannerPress(callback: () -> Unit) { onBannerPress = callback }
     fun setOnBadgeClick(callback: (Badge) -> Unit) { onBadgeClick = callback }
     fun setOnAvatarRepresentativeColorUpdated(callback: (Int) -> Unit) { onAvatarRepresentativeColorUpdated = callback }
+    fun setOnCustomStatusClick(callback: () -> Unit) {
+        binding.userProfileHeaderCustomStatus.isFocusable = true
+        binding.userProfileHeaderCustomStatus.setOnClickListener { callback() }
+    }
 
     fun updateViewState(state: UserProfileHeaderViewModel.ViewState.Loaded) {
-        configureTheme(state)
         // Owned here rather than by each host: the pill is part of this view, and three screens
         // render it, of which only one ever remembered to colour it.
         badgeRowColor = ProfileThemeColors.surfaceOverlay(state.profileThemeColors(isDarkTheme()))
@@ -81,6 +88,7 @@ class UserProfileHeaderView(context: Context, attrs: AttributeSet) : LinearLayou
         configureBanner(state)
         binding.largeAvatar.configure(UserAvatarPresenceView.ViewState(state.user, state.presence, state.showPresence, state.guildMember))
         binding.largeAvatar.setAvatarDecoration(state.avatarDecoration, animate = state.shouldAnimateBanner)
+        configureTheme(state)
         configureNames(state.user, state.guildMember, state)
         binding.userProfileHeaderSecondaryName.setOnClickListener(
             if (!state.editable && state.showSmallAvatar && FeatureFlags.viewProfileImagesEnabled()) {
@@ -93,13 +101,40 @@ class UserProfileHeaderView(context: Context, attrs: AttributeSet) : LinearLayou
         binding.userAka.visibility = if (state.showAkas) View.VISIBLE else View.GONE
         binding.userAka.configure(state.guildMembersForAka)
         setBadges(badgesFor(state))
-        PresenceUtils.setCustomStatusText(state.presence, binding.userProfileHeaderCustomStatus)
         binding.avatarEdit.visibility = if (state.editable) View.VISIBLE else View.GONE
         binding.bannerEdit.visibility = if (state.editable) View.VISIBLE else View.GONE
         // Never over your own banner: the endpoint answers the owner in full, so a lock there would
         // only ever be a stale flag reading as "you are locked out of yourself".
         binding.privateProfileBanner.visibility =
             if (state.userProfile.isPrivate && !state.isMe) View.VISIBLE else View.GONE
+    }
+
+    private fun configureCustomStatus(state: UserProfileHeaderViewModel.ViewState.Loaded, colors: ProfileThemeColors?) {
+        val view = binding.userProfileHeaderCustomStatus
+        PresenceUtils.setCustomStatusText(state.presence, view, state.allowAnimatedEmojis)
+        val placeholder = view.visibility != View.VISIBLE && view.isClickable
+        val status = state.presence?.customStatusActivity
+        if (placeholder) {
+            val prompt = context.getString(R.string.custom_status_set_custom_status)
+            view.text = "+ $prompt"
+            view.contentDescription = prompt
+            view.visibility = View.VISIBLE
+        } else {
+            view.contentDescription = listOfNotNull(status?.emoji?.name, status?.state).joinToString(" ").ifBlank { null }
+        }
+        if (colors != null) {
+            view.setTextColor(if (placeholder) colors.textMuted else colors.textDefault)
+            customStatusBubbleDrawable.setColors(
+                ColorUtils.compositeColors(colors.sectionOverlay, colors.headerSurface),
+                colors.borderOverlay,
+            )
+        } else {
+            view.setTextColor(ColorCompat.getThemedColor(context, if (placeholder) R.attr.colorTextMuted else R.attr.colorHeaderPrimary))
+            customStatusBubbleDrawable.setColors(
+                ColorCompat.getThemedColor(context, R.attr.colorBackgroundFloating),
+                ColorCompat.getThemedColor(context, R.attr.colorBackgroundModifierAccent),
+            )
+        }
     }
 
     fun updateBannerColor(state: UserProfileHeaderViewModel.ViewState.Loaded) {
@@ -122,12 +157,11 @@ class UserProfileHeaderView(context: Context, attrs: AttributeSet) : LinearLayou
         colors?.let {
             binding.userProfileHeaderPrimaryName.setUsernameColor(it.textDefault)
             binding.userProfileHeaderSecondaryName.setTextColor(it.textMuted)
-            binding.userProfileHeaderCustomStatus.setTextColor(it.textDefault)
         } ?: run {
             binding.userProfileHeaderPrimaryName.setUsernameColor(ColorCompat.getThemedColor(context, R.attr.colorHeaderPrimary))
             binding.userProfileHeaderSecondaryName.setTextColor(ColorCompat.getThemedColor(context, R.attr.primary_400))
-            binding.userProfileHeaderCustomStatus.setTextColor(ColorCompat.getThemedColor(context, R.attr.colorHeaderSecondary))
         }
+        configureCustomStatus(state, colors)
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()

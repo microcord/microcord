@@ -265,18 +265,24 @@ class StoreUserPresence(
         StoreThreadScheduler.assertCurrentThread()
         val userId = meUser?.id ?: return
         val status = settingsStatus ?: localPresence.status
-        val remoteActivities = sessions?.firstOrNull(ModelSession::active)?.activities
+        val remote = sessions?.firstOrNull(ModelSession::active)?.activities
             ?: presences[userId]?.activities
             ?: localPresence.activities
-        val localActivities = if (customStatusSetting == null) {
-            localPresence.activities
-        } else {
-            val custom = getCustomStatusActivityFromSetting(customStatusSetting)
-            if (custom != null) {
-                replaceActivityInList(custom, localPresence.activities)
-            } else {
-                removeActivityInList(ActivityType.CUSTOM_STATUS, localPresence.activities)
-            }
+        val custom = customStatusSetting?.let(::getCustomStatusActivityFromSetting)
+        fun applySetting(activities: List<Activity>?): List<Activity>? = when {
+            customStatusSetting == null -> activities
+            custom != null -> replaceActivityInList(custom, activities)
+            else -> removeActivityInList(ActivityType.CUSTOM_STATUS, activities)
+        }
+
+        val localActivities = applySetting(localPresence.activities)
+        // An active session may report just a game. Keep the saved status alongside it,
+        // but respect a custom status explicitly supplied by another session.
+        val remoteActivities = when {
+            customStatusSetting != null -> applySetting(remote)
+            remote.orEmpty().any { it.type == ActivityType.CUSTOM_STATUS } -> remote
+            else -> localActivities?.firstOrNull { it.type == ActivityType.CUSTOM_STATUS }
+                ?.let { remote.orEmpty() + it } ?: remote
         }
         if (localPresence.status != status || localPresence.activities != localActivities) {
             localPresence = Presence(status, null, localActivities)

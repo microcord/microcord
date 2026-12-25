@@ -62,17 +62,19 @@ class WidgetSettings : AppFragment(R.layout.widget_settings) {
         configureToolbar()
         hideUnavailableRows()
 
+        fun openStatus() {
+            onSetStatus?.invoke() ?: WidgetUserStatusSheet.show(parentFragmentManager)
+        }
         binding.setStatusContainer.apply {
             contentDescription = getString(R.string.set_status)
             isFocusable = true
-            setOnClickListener {
-                onSetStatus?.invoke() ?: WidgetUserStatusSheet.show(parentFragmentManager)
-            }
+            setOnClickListener { openStatus() }
         }
 
         binding.userSettingsProfileHeaderView.apply {
             setOnBadgeClick(Badge.onBadgeClick(parentFragmentManager, requireContext()))
             setOnBannerPress { viewModel.toggleAllowAnimationInReducedMotion() }
+            setOnCustomStatusClick(::openStatus)
         }
 
         binding.appInfoHeader.text = buildString {
