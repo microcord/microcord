@@ -23,6 +23,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.annotation.StyleableRes
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
@@ -267,7 +268,7 @@ fun ViewGroup.setForwardingWindowInsetsListener() {
         if (view is ViewGroup) {
             for (child in view.children) ViewCompat.dispatchApplyWindowInsets(child, insets)
         }
-        insets.consumeSystemWindowInsets()
+        WindowInsetsCompat.CONSUMED
     }
 }
 

@@ -1,13 +1,16 @@
 package com.discord.widgets.tabs
 
 import android.animation.ValueAnimator
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.children
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
@@ -269,14 +272,28 @@ class WidgetTabsHost : AppFragment(R.layout.widget_tabs_host) {
      */
     private fun configureSystemStatusBar() {
         val themedColor = ColorCompat.getThemedColor(this, R.attr.colorBackgroundTertiary)
-        ColorCompat.setStatusBarColor(this, themedColor)
+        applyStatusBarChrome(themedColor, visible = globalStatusVisible, customBackground = false)
         globalStatusIndicatorStateObserver.observeState()
             .bindToComponentLifecycle(this)
             .appSubscribe(WidgetTabsHost::class.java) { state ->
-                globalStatusVisible = state.isVisible
-                updateContentTopPadding()
-                if (!state.isCustomBackground) ColorCompat.setStatusBarColor(this, themedColor)
+                if (globalStatusVisible != state.isVisible) {
+                    globalStatusVisible = state.isVisible
+                    updateContentTopPadding()
+                    ViewCompat.requestApplyInsets(container)
+                }
+                applyStatusBarChrome(themedColor, state.isVisible, state.isCustomBackground)
             }
+    }
+
+    private fun applyStatusBarChrome(themedColor: Int, visible: Boolean, customBackground: Boolean) {
+        // Match the reference: make the status bar transparent while the banner is visible so the
+        // banner paints behind it on Android <= 14 (where statusBarColor is opaque), and restore
+        // the themed bar color once the banner hides.
+        ColorCompat.setStatusBarColor(this, statusBarColorFor(visible, themedColor))
+        activity?.window?.let { window ->
+            WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
+                useDarkStatusBarIcons(themedColor, customBackground)
+        }
     }
 
     /**
@@ -286,58 +303,42 @@ class WidgetTabsHost : AppFragment(R.layout.widget_tabs_host) {
      */
     private fun setPanelWindowInsetsListeners() {
         ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
-            view.setPadding(
-                insets.systemWindowInsetLeft,
-                view.paddingTop,
-                insets.systemWindowInsetRight,
-                view.paddingBottom,
-            )
-            val forwarded = WindowInsetsCompat.Builder()
-                .setSystemWindowInsets(Insets.of(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom))
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            systemTopInset = bars.top
+            updateContentTopPadding()
+            view.updatePadding(left = bars.left, right = bars.right)
+            val forwarded = WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, bars.top, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bars.bottom))
                 .build()
-            (view as? ViewGroup)?.children?.forEach { ViewCompat.dispatchApplyWindowInsets(it, forwarded) }
-            forwarded
+            container.children.forEach { ViewCompat.dispatchApplyWindowInsets(it, forwarded) }
+            WindowInsetsCompat.CONSUMED
         }
         navHost.setForwardingWindowInsetsListener()
-        // The home surface is padded down by the status bar here and then handed insets with the
-        // top removed, so its panels only ever see the side and bottom insets.
-        ViewCompat.setOnApplyWindowInsetsListener(homeContainer) { view, insets ->
-            systemTopInset = insets.systemWindowInsetTop
-            updateContentTopPadding()
-            val forwarded = WindowInsetsCompat.Builder()
-                .setSystemWindowInsets(
-                    Insets.of(
-                        insets.systemWindowInsetLeft,
-                        0,
-                        insets.systemWindowInsetRight,
-                        insets.systemWindowInsetBottom,
-                    ),
-                )
+        // The host already reserved the top inset. Leave the bottom and IME for the chat panels.
+        ViewCompat.setOnApplyWindowInsetsListener(homeContainer) { _, insets ->
+            val forwarded = WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.NONE)
                 .build()
-            (view as? ViewGroup)?.children?.forEach { ViewCompat.dispatchApplyWindowInsets(it, forwarded) }
-            forwarded
+            homeContainer.children.forEach { ViewCompat.dispatchApplyWindowInsets(it, forwarded) }
+            WindowInsetsCompat.CONSUMED
         }
         ViewCompat.setOnApplyWindowInsetsListener(nonFullscreenNavHost) { view, insets ->
-            systemTopInset = insets.systemWindowInsetTop
-            updateContentTopPadding()
-            insets.consumeSystemWindowInsets()
+            // Docked tabs have no bottom navigation view to reserve this space.
+            if (docked) view.updatePadding(bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
+            WindowInsetsCompat.CONSUMED
         }
         ViewCompat.setOnApplyWindowInsetsListener(bottomNavigation) { view, insets ->
-            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, insets.systemWindowInsetBottom)
-            insets.consumeSystemWindowInsets()
+            view.updatePadding(bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
+            WindowInsetsCompat.CONSUMED
         }
         container.requestApplyInsets()
     }
 
     private fun updateContentTopPadding() {
         val top = if (globalStatusVisible) 0 else systemTopInset
-        homeContainer.setPadding(homeContainer.paddingLeft, top, homeContainer.paddingRight, homeContainer.paddingBottom)
-        nonFullscreenNavHost.setPadding(
-            nonFullscreenNavHost.paddingLeft,
-            top,
-            nonFullscreenNavHost.paddingRight,
-            nonFullscreenNavHost.paddingBottom,
-        )
+        homeContainer.updatePadding(top = top)
+        nonFullscreenNavHost.updatePadding(top = top)
     }
 
     private fun installTabFragment(tab: NavigationTab) {
@@ -492,5 +493,11 @@ class WidgetTabsHost : AppFragment(R.layout.widget_tabs_host) {
 
         /** Test seam: lets an instrumentation test host a stand-in for the home surface. */
         internal var homeFragmentFactory: (() -> Fragment)? = null
+
+        internal fun statusBarColorFor(bannerVisible: Boolean, themedColor: Int): Int =
+            if (bannerVisible) Color.TRANSPARENT else themedColor
+
+        internal fun useDarkStatusBarIcons(themedColor: Int, customBackground: Boolean): Boolean =
+            !customBackground && !ColorCompat.isColorDark(themedColor)
     }
 }

@@ -7,6 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.FrameLayout
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +30,7 @@ import com.discord.widgets.guilds.list.WidgetGuildsList
 import com.discord.widgets.settings.WidgetSettings
 import com.discord.widgets.share.WidgetIncomingShare
 import com.discord.widgets.status.WidgetGlobalStatusIndicator
+import com.discord.widgets.status.WidgetGlobalStatusIndicatorState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -166,6 +170,49 @@ class MainHostNavigationTest {
         assertTrue(home.childFragmentManager.findFragmentById(R.id.widget_connected_list) is WidgetChannelMembersList)
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.overlapping_panels).visibility)
         instrumentation.runOnMainSync(activity::finish)
+    }
+
+    @Test
+    fun bannerTakesOnlyTheTopInsetAndHomeKeepsTheNavigationInset() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        WidgetTabsHost.homeFragmentFactory = ::TestHomeFragment
+        StoreStream.getNavigation().updateAuthState(AuthNavigationState(true, true))
+        val activity = instrumentation.startActivitySync(
+            Intent(instrumentation.targetContext, AppActivity.Main::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as AppActivity.Main
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync {
+            activity.supportFragmentManager.executePendingTransactions()
+            val state = WidgetGlobalStatusIndicatorState.Provider.get()
+            val container = activity.findViewById<View>(R.id.widget_tabs_host_container)
+            val home = activity.findViewById<View>(R.id.widget_tabs_host_home)
+            val panels = activity.findViewById<View>(R.id.overlapping_panels)
+            val banner = activity.findViewById<View>(R.id.indicator)
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 126, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 63))
+                .setInsets(WindowInsetsCompat.Type.systemGestures(), Insets.of(12, 0, 12, 63))
+                .build()
+            val received = mutableListOf<Insets>()
+            ViewCompat.setOnApplyWindowInsetsListener(panels) { _, forwarded ->
+                received += forwarded.getInsets(WindowInsetsCompat.Type.systemBars())
+                WindowInsetsCompat.CONSUMED
+            }
+            try {
+                for (visible in listOf(false, true, false)) {
+                    state.updateState(isVisible = visible, isCustomBackground = visible, isViewingCall = false)
+                    received.clear()
+                    ViewCompat.dispatchApplyWindowInsets(container, insets)
+                    assertEquals(if (visible) 0 else 126, home.paddingTop)
+                    assertEquals(listOf(Insets.of(0, 0, 0, 63)), received)
+                    assertEquals(if (visible) View.VISIBLE else View.GONE, banner.visibility)
+                    if (visible) assertTrue(banner.paddingTop >= 126)
+                }
+            } finally {
+                state.updateState(isVisible = false, isCustomBackground = false, isViewingCall = false)
+                activity.finish()
+            }
+        }
     }
 
     @Test

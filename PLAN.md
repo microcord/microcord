@@ -248,6 +248,10 @@ coverage and passing builds do not establish complete behavioral parity.
   preserve the cache, explicit empty lists clear it. Memberless guilds retain emoji lookup
   and unrestricted picker entries until roles arrive. `STORE_CLIENT_DATA_STATE_V4`
   requests one full refresh to repair older caches.
+- `WidgetTabsHost` makes the status bar transparent for the global banner. Each host
+  forwards insets once and consumes them to prevent a second pass clearing Home padding.
+  The banner reserves the top inset within its own wrapping layout. Docked tabs reserve
+  the navigation inset because they have no bottom bar. Verify both on dedicated hardware.
 - Withdrawing an application before joining uses DELETE and clears the request on success.
   Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
   and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`
@@ -429,6 +433,9 @@ Endpoint contracts, deployment instructions and cache limits live in
    with the existing events separator before declaring that entire suite green.
    The broader voice batch still has eight known `VoiceStoresTest` failures
    (store/cache initialization and ringing). Fullscreen activity menu tests pass.
+   Android test compilation is blocked by stale APIs in `EmbeddedActivityWebViewSmokeTest`,
+   `NativeEngineLifecycleTest`, `SendUtilsCommandAttachmentTest`,
+   `PrivateChannelNameplateViewTest` and `ProfileThemeLayoutTest`.
 7. **Minimum Android version:** resolve the historical API 21 contract against the
    current API 23 build; do not silently claim support for devices the APK excludes.
 8. **Backend drift:** use sanitized runtime traffic to resolve uncertain HTTP and

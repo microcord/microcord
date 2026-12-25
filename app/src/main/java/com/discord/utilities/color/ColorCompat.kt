@@ -110,9 +110,9 @@ object ColorCompat {
     @JvmStatic
     fun isColorDark(@ColorInt color: Int, darkThreshold: Float = 0.4f): Boolean {
         val luma = (
-            Color.red(color) * 0.299 +
-                Color.green(color) * 0.587 +
-                Color.blue(color) * 0.114
+            ((color ushr 16) and 0xFF) * 0.299 +
+                ((color ushr 8) and 0xFF) * 0.587 +
+                (color and 0xFF) * 0.114
             ) / 255
         return 1 - luma >= darkThreshold
     }

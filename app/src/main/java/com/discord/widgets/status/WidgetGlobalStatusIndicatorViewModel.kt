@@ -90,7 +90,9 @@ class WidgetGlobalStatusIndicatorViewModel(
             val guild: Guild?,
             val participants: Int,
             val hasVideo: Boolean,
-        ) : ViewState()
+        ) : ViewState() {
+            override val isSpeakingInOngoingCall: Boolean get() = true
+        }
 
         data class StageChannelOngoing(
             val selectedVoiceChannel: Channel,

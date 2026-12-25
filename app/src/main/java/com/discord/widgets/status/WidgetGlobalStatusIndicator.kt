@@ -7,15 +7,13 @@ import android.os.Build
 import android.text.SpannableStringBuilder
 import android.util.TypedValue
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.text.inSpans
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.vectordrawable.graphics.drawable.Animatable2Compat
 import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
 import com.discord.R
@@ -23,6 +21,7 @@ import com.discord.api.channel.getDisplayNameOrDefault
 import com.discord.api.channel.isPrivate
 import com.discord.app.AppFragment
 import com.discord.app.appViewModels
+import com.discord.databinding.WidgetGlobalStatusIndicatorBinding
 import com.discord.i18n.i18nFormat
 import com.discord.i18n.i18nPlural
 import com.discord.utilities.color.ColorCompat
@@ -32,7 +31,6 @@ import com.discord.utilities.rx.appSubscribe
 import com.discord.utilities.rx.bindToComponentLifecycle
 import com.discord.utilities.rx.ui
 import com.discord.utilities.spans.TypefaceSpanCompat
-import com.google.android.material.button.MaterialButton
 import com.discord.widgets.voice.fullscreen.WidgetCallFullscreen
 import com.discord.widgets.voice.sheet.WidgetVoiceBottomSheet
 import java.util.concurrent.TimeUnit
@@ -57,17 +55,14 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     private val indicatorState = WidgetGlobalStatusIndicatorState.Provider.get()
     private var lastIndicatorState: WidgetGlobalStatusIndicatorState.State? = null
 
-    private lateinit var indicator: LinearLayout
-    private lateinit var indicatorContent: LinearLayout
-    private lateinit var indicatorActions: LinearLayout
-    private lateinit var indicatorIcon: ImageView
-    private lateinit var indicatorText: TextView
-    private lateinit var alertText: TextView
-    private lateinit var acceptButton: MaterialButton
-    private lateinit var declineButton: MaterialButton
+    private var _binding: WidgetGlobalStatusIndicatorBinding? = null
+    private val binding get() = requireNotNull(_binding)
 
     private var connectingVector: AnimatedVectorDrawableCompat? = null
     private var statusBarInset = 0
+    private var baseTopPadding = 0
+    private var baseBottomPadding = 0
+    private var compactBanner = false
 
     /**
      * `AnimatedVectorDrawableCompat` plays once; restarting it on end is what makes the connecting
@@ -81,24 +76,18 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
 
     override fun onViewBound(view: View) {
         super.onViewBound(view)
-        indicator = view.findViewById(R.id.indicator)
-        indicatorContent = view.findViewById(R.id.indicator_content)
-        indicatorActions = view.findViewById(R.id.indicator_actions)
-        indicatorIcon = view.findViewById(R.id.indicator_icon)
-        indicatorText = view.findViewById(R.id.indicator_text)
-        alertText = view.findViewById(R.id.alert_text)
-        acceptButton = view.findViewById(R.id.indicator_accept)
-        declineButton = view.findViewById(R.id.indicator_decline)
-        ViewCompat.setOnApplyWindowInsetsListener(view) { indicator, insets ->
-            statusBarInset = insets.systemWindowInsetTop
-            indicator.setPadding(
-                indicator.paddingLeft,
-                statusBarInset,
-                indicator.paddingRight,
-                indicator.paddingBottom,
-            )
-            insets.consumeSystemWindowInsets()
+        _binding = WidgetGlobalStatusIndicatorBinding.bind(view)
+        baseTopPadding = view.paddingTop
+        baseBottomPadding = view.paddingBottom
+        val topTypes = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+        statusBarInset = ViewCompat.getRootWindowInsets(view)?.getInsets(topTypes)?.top ?: 0
+        ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            statusBarInset = insets.getInsets(topTypes).top
+            applyIndicatorLayout()
+            // Fullscreen call controls still need the bottom inset on Android 10 and earlier.
+            insets
         }
+        applyIndicatorLayout()
     }
 
     override fun onViewBoundOrOnResume() {
@@ -116,6 +105,9 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     override fun onDestroyView() {
         connectingVector?.unregisterAnimationCallback(connectingVectorReplayCallback)
         connectingVector?.stop()
+        connectingVector = null
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root, null)
+        _binding = null
         super.onDestroyView()
     }
 
@@ -142,24 +134,18 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
 
     private fun configureUIVisibility(state: WidgetGlobalStatusIndicatorState.State) {
         lastIndicatorState = state
-        val visibility = if (state.isVisible) View.VISIBLE else View.GONE
-        indicator.visibility = visibility
-        (indicator.parent as? View)?.visibility = visibility
+        val show = state.isVisible && (!state.isViewingCall || binding.indicatorActions.visibility == View.VISIBLE)
+        binding.root.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun configureUI(viewState: WidgetGlobalStatusIndicatorViewModel.ViewState) {
-        val compact = viewState is WidgetGlobalStatusIndicatorViewModel.ViewState.Connecting ||
+        compactBanner = viewState is WidgetGlobalStatusIndicatorViewModel.ViewState.Connecting ||
             viewState is WidgetGlobalStatusIndicatorViewModel.ViewState.Offline
-        indicator.layoutParams.height =
-            if (compact) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
-        (indicator.parent as? View)?.let { container ->
-            container.layoutParams.height = if (compact) {
-                resources.getDimensionPixelSize(R.dimen.gateway_connecting_banner_height) + statusBarInset
-            } else {
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            }
-            container.requestLayout()
-        }
+        applyIndicatorLayout()
+        binding.indicatorActions.visibility = View.GONE
+        binding.alertText.visibility = View.GONE
+        binding.root.setOnClickListener(null)
+        binding.root.isClickable = false
         indicatorState.updateState(
             isVisible = viewState != WidgetGlobalStatusIndicatorViewModel.ViewState.Inactive,
             isCustomBackground = viewState.isSpeakingInOngoingCall,
@@ -181,30 +167,34 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
                 setupStageContainerClicks(viewState)
                 setupStageIndicatorStatus(viewState)
             }
-            WidgetGlobalStatusIndicatorViewModel.ViewState.Inactive -> resetContentVisibility()
+            WidgetGlobalStatusIndicatorViewModel.ViewState.Inactive -> Unit
         }
-        // While the user is already looking at the call, the descriptive half of the banner is
-        // redundant — it collapses to nothing unless it still has buttons to offer.
-        if (lastIndicatorState?.isViewingCall == true) {
-            indicator.visibility = indicatorActions.visibility
-        }
+        // Stage actions can change without changing the shared visibility flags.
+        lastIndicatorState?.let(::configureUIVisibility)
     }
 
-    private fun resetContentVisibility() {
-        indicatorContent.visibility = View.VISIBLE
-        alertText.visibility = View.GONE
+    private fun applyIndicatorLayout() {
+        // Both hosts already wrap their content. A hidden root occupies no space, and a
+        // compact banner can grow past its minimum height at large font scales.
+        binding.root.updatePadding(
+            top = statusBarInset + if (compactBanner) 0 else baseTopPadding,
+            bottom = if (compactBanner) 0 else baseBottomPadding,
+        )
+        val height = if (compactBanner) {
+            statusBarInset + resources.getDimensionPixelSize(R.dimen.gateway_connecting_banner_height)
+        } else 0
+        if (binding.root.minimumHeight != height) binding.root.minimumHeight = height
     }
 
     // region connection states
 
     private fun setupOfflineState(airplaneMode: Boolean) {
-        resetContentVisibility()
         applyNeutralChrome()
-        indicatorText.setText(
+        binding.indicatorText.setText(
             if (airplaneMode) R.string.network_offline_airplane_mode else R.string.network_offline,
         )
-        indicatorIcon.visibility = View.VISIBLE
-        indicatorIcon.setImageResource(
+        binding.indicatorIcon.visibility = View.VISIBLE
+        binding.indicatorIcon.setImageResource(
             requireContext().getThemedDrawableRes(
                 if (airplaneMode) R.attr.ic_network_airplane_mode else R.attr.ic_network_offline,
             ),
@@ -212,15 +202,14 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     }
 
     private fun setupConnectingState() {
-        resetContentVisibility()
         applyNeutralChrome()
-        indicatorText.text = getString(R.string.connecting)
-        indicatorIcon.visibility = View.VISIBLE
+        binding.indicatorText.text = getString(R.string.connecting)
+        binding.indicatorIcon.visibility = View.VISIBLE
 
         // API 28 mis-renders this particular animated vector, so that one release gets the static
         // icon instead. The reference makes the same exception.
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) {
-            indicatorIcon.setImageResource(
+            binding.indicatorIcon.setImageResource(
                 requireContext().getThemedDrawableRes(R.attr.ic_network_connecting),
             )
             return
@@ -231,7 +220,7 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
                 requireContext().getThemedDrawableRes(R.attr.ic_network_connecting_animated_vector),
             )
         }
-        indicatorIcon.setImageDrawable(
+        binding.indicatorIcon.setImageDrawable(
             connectingVector?.also {
                 it.registerAnimationCallback(connectingVectorReplayCallback)
                 it.start()
@@ -240,10 +229,10 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     }
 
     private fun applyNeutralChrome() {
-        indicator.setBackgroundColor(
+        binding.root.setBackgroundColor(
             ColorCompat.getThemedColor(requireContext(), R.attr.colorBackgroundTertiary),
         )
-        indicatorText.setTextColor(
+        binding.indicatorText.setTextColor(
             ColorCompat.getThemedColor(requireContext(), R.attr.colorHeaderPrimary),
         )
     }
@@ -255,7 +244,7 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     private fun setupContainerClicks(
         viewState: WidgetGlobalStatusIndicatorViewModel.ViewState.CallOngoing,
     ) {
-        indicator.setOnClickListener {
+        binding.root.setOnClickListener {
             if (viewState.selectedVoiceChannel.isPrivate()) {
                 WidgetCallFullscreen.launch(requireContext(), viewState.selectedVoiceChannel.id)
             } else {
@@ -272,8 +261,7 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     private fun setupIndicatorStatus(
         viewState: WidgetGlobalStatusIndicatorViewModel.ViewState.CallOngoing,
     ) {
-        indicatorActions.visibility = View.GONE
-        indicator.setBackgroundColor(
+        binding.root.setBackgroundColor(
             ContextCompat.getColor(
                 requireContext(),
                 if (viewState.isRtcConnected) R.color.status_green_600 else R.color.status_red_500,
@@ -283,11 +271,11 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
         val channelName = viewState.selectedVoiceChannel
             .getDisplayNameOrDefault(requireContext(), includePrefix = false)
         val location = viewState.guild?.name?.let { "$it / $channelName" } ?: channelName
-        indicatorText.text = "${connectedText(viewState)}: $location"
-        indicatorText.setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
+        binding.indicatorText.text = "${connectedText(viewState)}: $location"
+        binding.indicatorText.setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
 
-        indicatorIcon.visibility = View.VISIBLE
-        indicatorIcon.setImageResource(
+        binding.indicatorIcon.visibility = View.VISIBLE
+        binding.indicatorIcon.setImageResource(
             if (viewState.hasVideo) {
                 R.drawable.ic_videocam_white_16dp
             } else {
@@ -321,12 +309,12 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
     private fun setupStageContainerClicks(
         viewState: WidgetGlobalStatusIndicatorViewModel.ViewState.StageChannelOngoing,
     ) {
-        indicator.setOnClickListener {
+        binding.root.setOnClickListener {
             WidgetCallFullscreen.launch(requireContext(), viewState.selectedVoiceChannel.id)
         }
         // Accepting means unmuting, so the microphone permission is requested first; declining
         // needs nothing.
-        acceptButton.setOnClickListener {
+        binding.indicatorAccept.setOnClickListener {
             requestMicrophone(
                 onFailure = {
                     android.widget.Toast.makeText(
@@ -338,14 +326,12 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
                 onSuccess = { viewModel.ackStageInvitationToSpeak(true) },
             )
         }
-        declineButton.setOnClickListener { viewModel.ackStageInvitationToSpeak(false) }
+        binding.indicatorDecline.setOnClickListener { viewModel.ackStageInvitationToSpeak(false) }
     }
 
     private fun setupStageIndicatorStatus(
         viewState: WidgetGlobalStatusIndicatorViewModel.ViewState.StageChannelOngoing,
     ) {
-        resetContentVisibility()
-
         val foreground = if (viewState.isSpeakingInOngoingCall) {
             ContextCompat.getColor(requireContext(), R.color.white)
         } else {
@@ -356,15 +342,15 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
         } else {
             ColorCompat.getThemedColor(requireContext(), R.attr.colorBackgroundTertiary)
         }
-        indicator.setBackgroundColor(background)
-        indicatorText.setTextColor(foreground)
-        declineButton.setTextColor(foreground)
+        binding.root.setBackgroundColor(background)
+        binding.indicatorText.setTextColor(foreground)
+        binding.indicatorDecline.setTextColor(foreground)
 
-        indicatorActions.visibility = if (viewState.isInvitedToSpeak) View.VISIBLE else View.GONE
+        binding.indicatorActions.visibility = if (viewState.isInvitedToSpeak) View.VISIBLE else View.GONE
         // The icon is redundant on the call screen itself, which already shows one.
-        indicatorIcon.visibility =
+        binding.indicatorIcon.visibility =
             if (lastIndicatorState?.isViewingCall == false) View.VISIBLE else View.GONE
-        indicatorIcon.setImageDrawable(
+        binding.indicatorIcon.setImageDrawable(
             ContextCompat.getDrawable(requireContext(), R.drawable.ic_channel_stage_16dp)
                 ?.also { it.setTint(foreground) },
         )
@@ -372,27 +358,27 @@ class WidgetGlobalStatusIndicator : AppFragment(R.layout.widget_global_status_in
         if (viewState.isInvitedToSpeak) {
             setupSpeakInvitation(viewState)
         } else {
-            indicatorText.text = stageDescription(viewState)
+            binding.indicatorText.text = stageDescription(viewState)
         }
     }
 
     private fun setupSpeakInvitation(
         viewState: WidgetGlobalStatusIndicatorViewModel.ViewState.StageChannelOngoing,
     ) {
-        indicatorText.setText(R.string.stage_speak_invite_header)
-        acceptButton.setText(R.string.stage_speak_invite_accept)
-        declineButton.setText(R.string.stage_speak_invite_decline)
-        acceptButton.isEnabled = !viewState.isAckingInvitation
-        declineButton.isEnabled = !viewState.isAckingInvitation
+        binding.indicatorText.setText(R.string.stage_speak_invite_header)
+        binding.indicatorAccept.setText(R.string.stage_speak_invite_accept)
+        binding.indicatorDecline.setText(R.string.stage_speak_invite_decline)
+        binding.indicatorAccept.isEnabled = !viewState.isAckingInvitation
+        binding.indicatorDecline.isEnabled = !viewState.isAckingInvitation
 
-        alertText.visibility = if (viewState.blockedUsersOnStage != 0) View.VISIBLE else View.GONE
+        binding.alertText.visibility = if (viewState.blockedUsersOnStage != 0) View.VISIBLE else View.GONE
         if (viewState.blockedUsersOnStage == 0) return
         val blockedUsers = requireContext().i18nPlural(
             R.plurals.stage_speak_invite_blocked_users_number,
             viewState.blockedUsersOnStage,
             "#" to viewState.blockedUsersOnStage,
         )
-        alertText.text = requireContext().i18nFormat(
+        binding.alertText.text = requireContext().i18nFormat(
             R.string.stage_speak_invite_blocked_users,
             "number" to blockedUsers,
         )
