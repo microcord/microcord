@@ -43,34 +43,15 @@ abstract class OverlayService : Service() {
                 overlayManager.removeBubble(bubble)
             }
         }
-
-        // NOTE: the reference leaves this as an unimplemented stub, so a host that does not replace
-        // it crashes the moment its last bubble is dismissed. Every real host overrides this in its
-        // own `onCreate` *after* calling `super.onCreate()`; reproduced rather than papered over so
-        // the omission fails loudly instead of leaking a foreground service.
-        overlayManager.onOverlayBubbleRemoved = {
-            if (overlayManager.activeBubbles.isEmpty()) {
-                TODO("handle stop service")
-            }
-        }
     }
 
-    /**
-     * Entry point subclasses call from `onStartCommand`: attaches the bubble [intent] asks for and,
-     * if one was attached, promotes the service to the foreground.
-     *
-     * A `null` intent — which is what a restarted sticky service receives — is treated as an empty
-     * one so subclasses only have to handle "no action".
-     */
-    fun handleStart(intent: Intent?) {
-        val startIntent = intent ?: Intent()
-        if (attachBubbleToWindow(startIntent)) {
-            val notification = createNotification(startIntent)
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
+    /** Promote even stale requests before deciding whether to attach a window or stop. */
+    protected fun promoteToForeground(intent: Intent) {
+        val notification = createNotification(intent)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
     }
 
@@ -79,8 +60,8 @@ abstract class OverlayService : Service() {
         super.onDestroy()
     }
 
-    private fun attachBubbleToWindow(intent: Intent): Boolean {
-        val bubble = createOverlayBubble(intent) ?: return false
+    protected fun attachBubbleToWindow(intent: Intent) {
+        val bubble = createOverlayBubble(intent) ?: return
         overlayManager.addBubble(bubble)
         // The bubble has no size until it has been through a layout pass, so the initial snap to
         // the screen edge has to wait for one.
@@ -89,7 +70,6 @@ abstract class OverlayService : Service() {
         if (overlayManager.trashWrap == null) {
             overlayManager.setTrashWrap(TrashWrap(applicationContext))
         }
-        return true
     }
 
     companion object {

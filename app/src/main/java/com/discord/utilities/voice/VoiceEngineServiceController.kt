@@ -20,6 +20,7 @@ import com.discord.stores.StoreVoiceChannelSelected
 import com.discord.stores.utilities.leadingEdgeThrottle
 import com.discord.utilities.rx.computationLatest
 import com.discord.utilities.rx.appSubscribe
+import com.discord.utilities.rx.ui
 import com.discord.utilities.view.ToastManager
 import com.discord.widgets.voice.model.CallModel
 import com.discord.utilities.networking.NetworkMonitor
@@ -49,6 +50,7 @@ class VoiceEngineServiceController(
 ) {
     private var serviceBinding: VoiceEngineForegroundService.Connection? = null
     private var serviceSubscription: Subscription? = null
+    private var overlayCloseSubscription: Subscription? = null
 
     internal val notificationDataObservable: Observable<NotificationData> = connectionStates
         .switchMap { stateChange ->
@@ -113,18 +115,24 @@ class VoiceEngineServiceController(
         val binding = VoiceEngineForegroundService.Connection(appContext)
         serviceBinding = binding
         serviceSubscription?.unsubscribe()
-        notificationDataObservable.appSubscribe(
+        overlayCloseSubscription?.unsubscribe()
+        // RTC can disconnect before the selection clears on a cross-device takeover.
+        // Serialize overlay requests with service callbacks on the main thread.
+        overlayCloseEvents(voiceChannelSelectedStore.observeSelectedVoiceChannelId()).ui().appSubscribe(
+            errorClass = VoiceEngineServiceController::class.java,
+            subscriptionHandler = { overlayCloseSubscription = it },
+        ) {
+            DiscordOverlayService.resetDismissal()
+            // A quick rejoin can already have selected a replacement before this callback runs.
+            if (voiceChannelSelectedStore.getSelectedVoiceChannelId() <= 0L) {
+                DiscordOverlayService.launchForClose(appContext)
+            }
+        }
+        notificationDataObservable.ui().appSubscribe(
             errorClass = VoiceEngineServiceController::class.java,
             subscriptionHandler = { serviceSubscription = it },
         ) { data ->
             if (endsService(data)) {
-                // A channel switch ends the old connection with the new channel already selected.
-                // Keep the overlay up through it: once its window is gone, Android 15+ refuses the
-                // background foreground-service start that would bring it back.
-                if (voiceChannelSelectedStore.getSelectedVoiceChannelId() <= 0L) {
-                    DiscordOverlayService.resetDismissal()
-                    DiscordOverlayService.launchForClose(appContext)
-                }
                 VoiceEngineForegroundService.stopForegroundAndUnbind(binding)
             } else {
                 val canRecord = canRecordAudio()
@@ -197,6 +205,9 @@ class VoiceEngineServiceController(
             val state = data.rtcConnectionState
             return state is RtcConnection.State.Disconnected && (!state.willReconnect || data.channelId <= 0L)
         }
+
+        internal fun overlayCloseEvents(selectedIds: Observable<Long>): Observable<Boolean> =
+            selectedIds.map { it > 0L }.distinctUntilChanged().skip(1).filter { active -> !active }
 
         private val NOTIFICATION_DATA_DISCONNECTED = NotificationData(
             rtcConnectionState = RtcConnection.State.Disconnected(false),

@@ -4,14 +4,13 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.annotation.MainThread
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.discord.R
 import com.discord.app.AppLog
 import com.discord.overlay.OverlayService
@@ -199,15 +198,21 @@ class DiscordOverlayService : OverlayService() {
         super.onCreate()
         StoreStream.initialize(application)
         overlayManager.onOverlayBubbleAdded = { view ->
-            if (view is OverlayVoiceBubble) StoreStream.getAnalytics().onOverlayVoiceEvent(true)
+            if (view is OverlayVoiceBubble) {
+                starts.voiceVisible = true
+                StoreStream.getAnalytics().onOverlayVoiceEvent(true)
+            }
         }
         overlayManager.onOverlayBubbleRemoved = { view ->
             if (view is OverlayVoiceBubble) {
                 StoreStream.getAnalytics().onOverlayVoiceEvent(false)
                 // Teardown removes the bubble too; only a removal while running is the user's.
-                if (!destroying) dismissedThisCall = true
+                if (!destroying) {
+                    starts.voiceVisible = false
+                    dismissedThisCall = true
+                }
             }
-            if (overlayManager.activeBubbles.isEmpty()) launchForClose(this)
+            if (!destroying && overlayManager.activeBubbles.isEmpty()) launchForClose(this)
         }
     }
 
@@ -216,44 +221,36 @@ class DiscordOverlayService : OverlayService() {
 
     override fun onDestroy() {
         destroying = true
+        starts.voiceVisible = false
         super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        AppLog.v(LOG_TAG, "onStartCommand: ${intent?.action}")
-        // A startForegroundService start must be promoted before anything else, including every
-        // path that bails out below; the system kills the process otherwise.
         promoteToForeground(intent ?: Intent())
-        if (intent?.action == ACTION_CLOSE || !canDrawOverlays()) {
-            stopForeground(true)
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
-        if (!StoreStream.getUserSettings().getIsMobileOverlayEnabled()) {
-            stopForeground(true)
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
-        try {
-            handleStart(intent)
-            if (overlayManager.activeBubbles.isEmpty()) {
-                stopForeground(true)
-                stopSelf(startId)
-            }
-        } catch (failure: Exception) {
-            AppLog.e(LOG_TAG, "Overlay failed to handle a request.", failure)
+        val action = intent?.action
+        // The notification uses PendingIntent.getService, so it owns no foreground start.
+        if (action == ACTION_CLOSE) {
+            dismissedThisCall = true
             launchForClose(this)
+            return START_NOT_STICKY
         }
-        return START_REDELIVER_INTENT
-    }
-
-    private fun promoteToForeground(intent: Intent) {
-        val notification = createNotification(intent)
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        val redelivered = flags and (START_FLAG_REDELIVERY or START_FLAG_RETRY) != 0
+        val cancelled = !redelivered && starts.consumeCancelledStart()
+        val staleVoice = (action == ACTION_VOICE || action == ACTION_OPEN) &&
+            StoreStream.getVoiceChannelSelected().getSelectedVoiceChannelId() <= 0L
+        if (!cancelled && intent != null && !staleVoice && canDrawOverlays() &&
+            StoreStream.getUserSettings().getIsMobileOverlayEnabled()
+        ) {
+            try {
+                attachBubbleToWindow(intent)
+                if (overlayManager.activeBubbles.isNotEmpty()) return START_REDELIVER_INTENT
+            } catch (failure: Exception) {
+                AppLog.e(LOG_TAG, "Overlay failed to handle a request.", failure)
+            }
         }
+        // A newer request may already be queued. Never stop it with an older start id.
+        if (!starts.hasPending && stopSelfResult(startId)) starts.voiceVisible = false
+        return START_NOT_STICKY
     }
 
     private fun voiceBubble(): OverlayVoiceBubble? =
@@ -265,6 +262,28 @@ class DiscordOverlayService : OverlayService() {
     private fun canDrawOverlays(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
 
+    /** Android delivers starts in order on the main thread. A close cancels only starts
+     * already queued, which must still promote before the service can stop. */
+    internal class OverlayStarts {
+        private val pending = ArrayDeque<String?>()
+        var voiceVisible = false
+        val hasPending get() = pending.isNotEmpty()
+        val needsVoice get() = !voiceVisible && ACTION_VOICE !in pending && ACTION_OPEN !in pending
+
+        fun accepted(action: String) {
+            pending.addLast(action)
+        }
+
+        fun close(): Boolean {
+            pending.fill(null)
+            voiceVisible = false
+            return !hasPending
+        }
+
+        /** Null entries still owe Android a foreground promotion, but no longer own a window. */
+        fun consumeCancelledStart(): Boolean = hasPending && pending.removeFirst() == null
+    }
+
     companion object {
         internal const val ACTION_CLOSE = "com.discord.actions.OVERLAY_CLOSE"
         internal const val ACTION_OPEN = "com.discord.actions.OVERLAY_OPEN"
@@ -274,25 +293,29 @@ class DiscordOverlayService : OverlayService() {
         private const val LOG_TAG = "OverlayService"
         private const val VOICE_BUBBLE_ANCHOR_TAG = "Active Voice Bubble"
 
-        @Volatile
+        private val starts = OverlayStarts()
         private var dismissedThisCall = false
 
         private fun createOverlayIntent(context: Context, action: String) =
             Intent(action, null, context, DiscordOverlayService::class.java)
 
-        private fun tryStartOverlayService(context: Context, action: String, checkEnabled: Boolean = true) {
-            if (checkEnabled && !StoreStream.getUserSettings().getIsMobileOverlayEnabled()) return
+        @MainThread
+        private fun tryStartOverlayService(context: Context, action: String) {
+            if (!StoreStream.getUserSettings().getIsMobileOverlayEnabled()) return
             try {
-                // startService is refused once the app is backgrounded, which is exactly when the
-                // bubble is wanted; the service promotes itself in handleStart.
-                ContextCompat.startForegroundService(context, createOverlayIntent(context, action))
+                val intent = createOverlayIntent(context, action)
+                val started = if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+                    else context.startService(intent)
+                if (started != null) starts.accepted(action)
             } catch (failure: Exception) {
                 AppLog.v(LOG_TAG, "Overlay request failed.", failure)
             }
         }
 
         @JvmStatic
+        @MainThread
         fun launchForClose(context: Context) {
+            if (!starts.close()) return
             try {
                 context.stopService(createOverlayIntent(context, ACTION_CLOSE))
             } catch (failure: Exception) {
@@ -317,23 +340,23 @@ class DiscordOverlayService : OverlayService() {
                 }
         }
 
-        /** Dismissing the bubble applies to the whole call; only [resetDismissal] brings it back. */
         @JvmStatic
+        @MainThread
         fun launchForVoice(context: Context) {
-            if (dismissedThisCall) {
-                AppLog.v(LOG_TAG, "Overlay suppressed: dismissed for this call.")
-                return
-            }
+            if (dismissedThisCall || !starts.needsVoice ||
+                StoreStream.getVoiceChannelSelected().getSelectedVoiceChannelId() <= 0L
+            ) return
             tryStartOverlayService(context, ACTION_VOICE)
         }
 
-        /** Clears the dismissal, so the next call starts with the bubble available again. */
         @JvmStatic
+        @MainThread
         fun resetDismissal() {
             dismissedThisCall = false
         }
 
         @JvmStatic
+        @MainThread
         fun launchForVoiceChannelSelect(context: Context) =
             tryStartOverlayService(context, ACTION_SELECTOR)
 

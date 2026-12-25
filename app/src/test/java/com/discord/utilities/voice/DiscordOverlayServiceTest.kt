@@ -7,6 +7,8 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DiscordOverlayServiceTest {
@@ -56,6 +58,51 @@ class DiscordOverlayServiceTest {
             "Displays user-enabled voice call controls over other apps",
             specialUseProperty?.attributes?.getNamedItemNS(ANDROID_NS, "value")?.nodeValue,
         )
+    }
+
+    @Test
+    fun closeWaitsForBothPromotionsEvenWhenVoiceWasAlreadyVisible() {
+        val starts = DiscordOverlayService.OverlayStarts()
+        starts.voiceVisible = true
+        assertFalse(starts.needsVoice)
+        starts.accepted(DiscordOverlayService.ACTION_SELECTOR)
+        starts.accepted(DiscordOverlayService.ACTION_OPEN)
+
+        assertFalse(starts.close())
+        assertFalse(starts.close()) // A notification close isn't another foreground start.
+        assertTrue(starts.consumeCancelledStart())
+        assertTrue(starts.hasPending)
+        assertTrue(starts.consumeCancelledStart())
+        assertFalse(starts.hasPending)
+        assertTrue(starts.needsVoice)
+    }
+
+    @Test
+    fun rejoinWhileClosingKeepsOnlyTheNewVoiceRequest() {
+        val starts = DiscordOverlayService.OverlayStarts()
+        starts.accepted(DiscordOverlayService.ACTION_VOICE)
+        assertFalse(starts.needsVoice)
+        assertFalse(starts.close())
+        assertTrue(starts.needsVoice)
+        starts.accepted(DiscordOverlayService.ACTION_VOICE)
+
+        assertTrue(starts.consumeCancelledStart())
+        assertTrue(starts.hasPending)
+        assertFalse(starts.needsVoice)
+        assertFalse(starts.consumeCancelledStart())
+        starts.voiceVisible = true
+        assertFalse(starts.needsVoice)
+        assertTrue(starts.close())
+        assertTrue(starts.needsVoice)
+    }
+
+    @Test
+    fun selectorAloneDoesNotSuppressVoice() {
+        val starts = DiscordOverlayService.OverlayStarts()
+        starts.accepted(DiscordOverlayService.ACTION_SELECTOR)
+        assertTrue(starts.needsVoice)
+        assertFalse(starts.consumeCancelledStart())
+        assertTrue(starts.needsVoice)
     }
 
     private fun change(state: RtcConnection.State) = RtcConnection.StateChange(state, null)

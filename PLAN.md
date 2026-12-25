@@ -236,6 +236,10 @@ coverage and passing builds do not establish complete behavioral parity.
   `asset_default_avatar_64dp` on creation so the floating voice bubble is visible
   immediately before anyone speaks while keeping `overlay_voice_bubble.xml`'s oval
   background for elevation and transparent avatars. Verified on A065.
+- `VoiceEngineServiceController` closes the overlay on deselection independently of RTC
+  timing and keeps it across channel switches. Overlay starts and stops run on the main
+  thread. Queued starts promote before teardown, even on rapid leave/rejoin. Verify
+  cross-device takeover and rapid rejoin on hardware.
 - Withdrawing an application before joining uses DELETE and clears the request on success.
   Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
   and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`
