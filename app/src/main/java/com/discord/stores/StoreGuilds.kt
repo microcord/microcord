@@ -1,6 +1,7 @@
 package com.discord.stores
 
 import android.content.Context
+import com.discord.api.emoji.GuildEmojisUpdate
 import com.discord.api.guild.Guild as ApiGuild
 import com.discord.api.guild.GuildFeature
 import com.discord.api.guild.GuildNsfwLevel
@@ -8,6 +9,7 @@ import com.discord.api.guild.GuildVerificationLevel
 import com.discord.api.guildmember.GuildMember as ApiGuildMember
 import com.discord.api.guildmember.GuildMembersChunk
 import com.discord.api.role.GuildRole
+import com.discord.api.sticker.GuildStickersUpdate
 import com.discord.api.thread.ThreadMemberListUpdate
 import com.discord.api.thread.ThreadMembersUpdate
 import com.discord.app.AppComponent
@@ -336,6 +338,18 @@ class StoreGuilds(
     }
 
     @StoreThread
+    fun handleEmojiUpdate(update: GuildEmojisUpdate) {
+        val guild = guilds[update.guildId] ?: return
+        putGuild(guild.copy(emojis = update.emojis))
+    }
+
+    @StoreThread
+    fun handleStickersUpdate(update: GuildStickersUpdate) {
+        val guild = guilds[update.guildId] ?: return
+        putGuild(guild.copy(stickers = update.stickers))
+    }
+
+    @StoreThread
     fun handleGuildEntityIdsReconciled(
         guildId: Long,
         emojiIds: Set<Long>?,
@@ -346,10 +360,7 @@ class StoreGuilds(
             emojis = emojiIds?.let { ids -> guild.emojis.filter { it.id in ids } } ?: guild.emojis,
             stickers = stickerIds?.let { ids -> guild.stickers.filter { it.id in ids } } ?: guild.stickers,
         )
-        if (updated != guild) {
-            guilds[guildId] = updated
-            markChanged(GuildsUpdate)
-        }
+        putGuild(updated)
     }
 
     /** Schedules the timeout clear on the store thread; safe to call from anywhere. */
@@ -447,9 +458,13 @@ class StoreGuilds(
 
     @StoreThread
     private fun putGuild(guild: ApiGuild) {
-        val merged = (guilds[guild.id] ?: Guild()).merge(guild)
-        if (merged != guilds[guild.id]) {
-            guilds[guild.id] = merged
+        putGuild((guilds[guild.id] ?: Guild()).merge(guild))
+    }
+
+    @StoreThread
+    private fun putGuild(guild: Guild) {
+        if (guild != guilds[guild.id]) {
+            guilds[guild.id] = guild
             markChanged(GuildsUpdate)
         }
     }

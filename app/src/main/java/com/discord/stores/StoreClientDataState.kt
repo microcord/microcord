@@ -270,11 +270,12 @@ class StoreClientDataState(
     }
 
     companion object {
-        // V3/TX3: forces one full READY so read states pruned while the channels cache was being
-        // rejected (see ReadyPayloadHydrator's partial-channels guard) are resent in full.
-        const val CACHE_KEY = "STORE_CLIENT_DATA_STATE_V3"
-        private const val FAST_CONNECT_CACHE_KEY = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_TX3"
-        internal const val FAST_CONNECT_LAYOUT_KEY = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_LAYOUT"
+        // V4/TX4: forces one full READY so guilds whose emojis/stickers drifted behind their cached
+        // guildVersions (before StoreGuilds persisted GUILD_EMOJIS_UPDATE/GUILD_STICKERS_UPDATE)
+        // resync in full on upgrade.
+        const val CACHE_KEY = "STORE_CLIENT_DATA_STATE_V4"
+        internal const val FAST_CONNECT_CACHE_KEY = "STORE_CLIENT_DATA_STATE_V4_FAST_CONNECT_TX4"
+        internal const val FAST_CONNECT_LAYOUT_KEY = "STORE_CLIENT_DATA_STATE_V4_FAST_CONNECT_LAYOUT"
         // rs1: one forced full read state to recover acks pruned before READY by INITIAL_GUILD.
         // The ack and guild-settings codecs are included so a format change that discards those
         // caches also stops IDENTIFY claiming the read state and settings versions they held.

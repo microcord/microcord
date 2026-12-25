@@ -123,8 +123,8 @@ fun Guild.merge(api: ApiGuild): Guild {
     val incomingNsfwLevel: GuildNsfwLevel? = api.nsfwLevel
     return Guild(
         roles = emptyList(),
-        emojis = api.emojis.orEmpty(),
-        stickers = api.stickers.orEmpty(),
+        emojis = api.emojis ?: emojis,
+        stickers = api.stickers ?: stickers,
         name = incomingName?.takeIf(String::isNotEmpty) ?: name,
         description = api.description ?: description,
         defaultMessageNotifications = api.defaultMessageNotifications ?: defaultMessageNotifications,

@@ -1,5 +1,8 @@
 package com.discord.stores
 
+import com.discord.api.emoji.GuildEmojisUpdate
+import com.discord.api.guild.Guild
+import com.discord.api.sticker.GuildStickersUpdate
 import com.discord.gateway.io.IncomingParser
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
 import com.discord.models.domain.ModelPayload
@@ -180,6 +183,65 @@ class ReadyPayloadHydratorTest {
         ) as ReadyPayloadHydrator.HydrateResult.Success
 
         assertEquals(emptyList<Any>(), result.payload.privateChannels)
+    }
+
+    @Test
+    fun expressionsSurviveMemberlessPartialReadyAndClearOnlyOnExplicitEmptyLists() {
+        Persister.init(Files.createTempDirectory("ready-expressions").toFile())
+        val dispatcher = Dispatcher(storeTestScheduler("ready-expressions"))
+        val deck = ObservationDeck()
+        val guilds = StoreGuilds(StoreUser(dispatcher = dispatcher, observationDeck = deck), dispatcher, deck)
+        val channels = StoreChannels(dispatcher, deck)
+        val emoji = StoreEmojiCustom(guilds)
+        val stickers = StoreGuildStickers(dispatcher, deck) {}
+        dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(guilds, channels, emoji, stickers), deck))
+        val cached = gson.fromJson(CACHED_READY, ModelPayload::class.java)
+        dispatcher.schedule {
+            guilds.handleConnectionOpen(cached)
+            channels.handleConnectionOpen(cached)
+        }
+        dispatcher.schedule {
+            guilds.handleEmojiUpdate(gson.fromJson(
+                """{"guild_id":1,"emojis":[{"id":9001,"name":"new","roles":[],"available":true}]}""",
+                GuildEmojisUpdate::class.java,
+            ))
+        }
+        assertEquals(9001L, guilds.getGuild(1)!!.emojis.single().id)
+        dispatcher.schedule {
+            guilds.handleStickersUpdate(gson.fromJson(
+                """{"guild_id":1,"stickers":[{"id":42,"guild_id":1,"name":"new","format_type":1,"tags":"","type":2}]}""",
+                GuildStickersUpdate::class.java,
+            ))
+        }
+        assertEquals(42L, guilds.getGuild(1)!!.stickers.single().id)
+
+        val rename = gson.fromJson("""{"id":1,"name":"Renamed"}""", Guild::class.java)
+        val partial = gson.fromJson(
+            """{"v":9,"user":{"id":2,"username":"u","discriminator":"0"},"guilds":[{"id":1,"data_mode":"partial","version":5,"partial_updates":{}}]}""",
+            ModelPayload::class.java,
+        )
+        dispatcher.schedule {
+            guilds.handleGuildAdd(rename)
+            val result = ReadyPayloadHydrator(guilds, channels).hydrateReadyPayload(partial)
+                as ReadyPayloadHydrator.HydrateResult.Success
+            guilds.handleConnectionOpen(result.payload)
+            emoji.handleConnectionOpen(result.payload)
+            stickers.handleConnectionOpen(result.payload)
+            stickers.handleGuildCreateOrUpdate(rename)
+        }
+        assertEquals(setOf(9001L), emoji.getEmojiForGuild(1).keys)
+        assertEquals(setOf(42L), stickers.getStickersForGuild(1).keys)
+
+        val clear = gson.fromJson("""{"id":1,"name":"Renamed","emojis":[],"stickers":[]}""", Guild::class.java)
+        dispatcher.schedule {
+            guilds.handleGuildAdd(clear)
+            emoji.handleGuildAdd(clear)
+            stickers.handleGuildCreateOrUpdate(clear)
+        }
+        assertTrue(guilds.getGuild(1)!!.emojis.isEmpty())
+        assertTrue(guilds.getGuild(1)!!.stickers.isEmpty())
+        assertTrue(emoji.getEmojiForGuild(1).isEmpty())
+        assertTrue(stickers.getStickersForGuild(1).isEmpty())
     }
 
     private fun stores(): Pair<StoreGuilds, StoreChannels> {

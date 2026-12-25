@@ -122,7 +122,7 @@ class StoreClientDataStateTest {
             if (method.name == "getString") values[args[0] as String] ?: args[1] else null
         } as SharedPreferences
 
-        val fastConnectKey = "STORE_CLIENT_DATA_STATE_V3_FAST_CONNECT_TX3"
+        val fastConnectKey = StoreClientDataState.FAST_CONNECT_CACHE_KEY
         // Legacy upgrade: no layout signature saved yet.
         assertNull(StoreClientDataState.readFastConnectState(prefs(mapOf(fastConnectKey to json))))
         // Schema bump: stale layout signature.

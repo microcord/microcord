@@ -34,8 +34,6 @@ class StoreGuildStickers(
     private var allGuildStickersSnapshot: Map<Long, Map<Long, Sticker>> = emptyMap()
     private var allGuildStickersFlattenedSnapshot: List<Sticker> = emptyList()
 
-    private var me: Long = 0
-
     // region reads
 
     override fun getAllGuildStickers(): Map<Long, Map<Long, Sticker>> = allGuildStickersSnapshot
@@ -64,19 +62,13 @@ class StoreGuildStickers(
 
     @StoreThread
     fun handleConnectionOpen(payload: ModelPayload) {
-        me = payload.me?.id ?: 0
         payload.guilds.orEmpty().forEach(::handleGuildCreateOrUpdate)
     }
 
-    /**
-     * Ignores a guild whose payload does not include our own member. That is the lazy/unavailable
-     * `GUILD_CREATE` shape, and treating it as "this guild has no stickers" would blank the
-     * picker's guild section until a full guild update arrived.
-     */
     @StoreThread
     fun handleGuildCreateOrUpdate(guild: Guild) {
-        guild.members?.firstOrNull { it.user.id == me } ?: return
-        updateStickers(guild.id, guild.stickers.orEmpty())
+        if (guild.unavailable || guild.geoRestricted) return
+        guild.stickers?.let { updateStickers(guild.id, it) }
     }
 
     @StoreThread

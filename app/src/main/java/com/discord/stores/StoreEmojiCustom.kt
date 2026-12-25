@@ -1,5 +1,6 @@
 package com.discord.stores
 
+import com.discord.api.emoji.GuildEmoji
 import com.discord.api.emoji.GuildEmojisUpdate
 import com.discord.api.guild.Guild
 import com.discord.api.guildmember.GuildMember
@@ -67,12 +68,9 @@ class StoreEmojiCustom(
 
     @StoreThread
     fun handleGuildAdd(guild: Guild) {
-        // No member object for us means the payload is a lazy/unavailable guild: leaving the
-        // previous state alone is right, because we cannot tell which emoji our roles grant.
-        val meMember = guild.members?.firstOrNull { it.user.id == me } ?: return
-        val emojis = guild.emojis.orEmpty().map { ModelEmojiCustom(it, guild.id) }
-        updateGlobalEmojis(guild.id, emojis)
-        updateAllowedGuildEmojis(guild.id, meMember.roles, emojis)
+        if (guild.unavailable || guild.geoRestricted) return
+        val emojis = guild.emojis ?: return
+        updateEmojis(guild.id, emojis, guild.members?.firstOrNull { it.user.id == me }?.roles)
     }
 
     @StoreThread
@@ -99,15 +97,16 @@ class StoreEmojiCustom(
     }
 
     @StoreThread
-    fun handleEmojiUpdate(emojiUpdate: GuildEmojisUpdate) {
-        val guildId = emojiUpdate.guildId
-        val emojis = emojiUpdate.emojis.map { ModelEmojiCustom(it, guildId) }
-        // Our roles come from the member store, and without them the allowed set cannot be
-        // recomputed — so the reference drops the whole update rather than publishing a global
-        // list the user might not be able to use.
-        val meMember = storeGuilds.getGuildMembersComputedInternal()[guildId]?.get(me) ?: return
+    fun handleEmojiUpdate(update: GuildEmojisUpdate) = updateEmojis(update.guildId, update.emojis)
+
+    @StoreThread
+    private fun updateEmojis(guildId: Long, source: List<GuildEmoji>, roles: List<Long>? = null) {
+        // The emoji sheet needs the full list even before our member arrives. Until then
+        // only unrestricted emoji may be offered for sending.
+        val myRoles = roles ?: storeGuilds.getGuildMembersComputedInternal()[guildId]?.get(me)?.getRoles()
+        val emojis = source.map { ModelEmojiCustom(it, guildId) }
         updateGlobalEmojis(guildId, emojis)
-        updateAllowedGuildEmojis(guildId, meMember.getRoles(), emojis)
+        updateAllowedGuildEmojis(guildId, myRoles.orEmpty(), emojis)
     }
 
     // endregion
@@ -156,12 +155,9 @@ class StoreEmojiCustom(
             val roles = emoji.roles
             val grantingRole = if (roles.isEmpty()) NO_ROLE else myRoles.firstOrNull(roles::contains)
             if (grantingRole == null) continue
-            val bucket = allowed.getOrPut(grantingRole, ::LinkedHashMap)
-            if (bucket[emoji.id] != emoji) {
-                bucket[emoji.id] = emoji
-                markChanged()
-            }
+            allowed.getOrPut(grantingRole, ::LinkedHashMap)[emoji.id] = emoji
         }
+        markChanged()
     }
 
     companion object {

@@ -244,6 +244,10 @@ coverage and passing builds do not establish complete behavioral parity.
   screenshot. Padding clears the bubble outline and the avatar barrier includes the status
   so long text wraps above the name. Settings opens the status sheet on tap. Saved status
   survives game-only session updates, and explicit clears preserve other activities.
+- `StoreGuilds` persists emoji and sticker updates across partial READY. Omitted lists
+  preserve the cache, explicit empty lists clear it. Memberless guilds retain emoji lookup
+  and unrestricted picker entries until roles arrive. `STORE_CLIENT_DATA_STATE_V4`
+  requests one full refresh to repair older caches.
 - Withdrawing an application before joining uses DELETE and clears the request on success.
   Pending and rejected applications stay accessible in the sidebar. Drafts, joined guilds
   and stale guild metadata stay out. `JoinRequestWithdrawalTest` and `GuildListItemBuilderTest`

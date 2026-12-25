@@ -65,22 +65,21 @@ class EmojiStoresTest {
         assertEquals(setOf(1L, 2L, 3L), store.getEmojiForGuild(GUILD_ID).keys)
     }
 
-    @Test fun emojiUpdateWithoutAMemberRecordIsDroppedRatherThanPublished() {
+    @Test fun missingMemberDoesNotHideEmojiOrGrantRestrictedOnes() {
         val store = newCustomStore()
         register(store)
-        dispatcher.schedule { store.handleConnectionOpen(readyPayload()) }
-        scheduler.triggerActions()
-
-        // Nothing taught StoreGuilds about this guild, so our roles are unknown and the update
-        // cannot be evaluated. Publishing the global list anyway would offer emoji we may not send.
+        val guild = readyPayload().guilds!!.single()
         dispatcher.schedule {
-            store.handleEmojiUpdate(
-                GuildEmojisUpdate(GUILD_ID, listOf(apiEmoji(9, "new")), GuildHashes(null, null, null, 0)),
-            )
+            store.handleConnectionOpen(readyPayload())
+            store.handleEmojiUpdate(GuildEmojisUpdate(GUILD_ID, guild.emojis!!, GuildHashes(null, null, null, 0)))
         }
         scheduler.triggerActions()
-
         assertEquals(setOf(1L, 2L, 3L), store.getEmojiForGuild(GUILD_ID).keys)
+        assertEquals(setOf(1L), allowedIdsFor(store, GUILD_ID))
+
+        dispatcher.schedule { store.handleGuildMemberAdd(guild.members!!.single()) }
+        scheduler.triggerActions()
+        assertEquals(setOf(1L, 2L), allowedIdsFor(store, GUILD_ID))
     }
 
     @Test fun guildRemoveDropsBothMaps() {
@@ -94,6 +93,48 @@ class EmojiStoresTest {
 
         assertTrue(store.getEmojiForGuild(GUILD_ID).isEmpty())
         assertTrue(allowedIdsFor(store, GUILD_ID).isEmpty())
+    }
+
+    @Test fun guildAddWithoutMembersFallsBackToCachedRolesAndOmittedEmojisPreserveExisting() {
+        val users = StoreUser(dispatcher = dispatcher, observationDeck = deck)
+        val guilds = StoreGuilds(users, dispatcher, deck)
+        val store = StoreEmojiCustom(guilds)
+        register(users, guilds, store)
+
+        val initial = readyPayload()
+        dispatcher.schedule {
+            users.handleConnectionOpen(initial)
+            guilds.handleConnectionOpen(initial)
+            store.handleConnectionOpen(initial)
+        }
+        scheduler.triggerActions()
+        assertEquals(setOf(1L, 2L, 3L), store.getEmojiForGuild(GUILD_ID).keys)
+
+        // Partial GUILD_UPDATE omitting emojis (null) keeps existing emojis intact.
+        val noEmojisUpdate = gson.fromJson(
+            """{"id": $GUILD_ID, "name": "Guild", "unavailable": false, "features": []}""",
+            com.discord.api.guild.Guild::class.java,
+        )
+        dispatcher.schedule { store.handleGuildAdd(noEmojisUpdate) }
+        scheduler.triggerActions()
+        assertEquals(setOf(1L, 2L, 3L), store.getEmojiForGuild(GUILD_ID).keys)
+
+        // Background sync carrying updated emojis without members uses our cached roles from StoreGuilds.
+        val updatedEmojis = gson.fromJson(
+            """
+            {
+              "id": $GUILD_ID, "name": "Guild", "unavailable": false, "features": [],
+              "emojis": [
+                {"id": 9, "name": "synced", "roles": [$ROLE_ID], "require_colons": true, "managed": false, "animated": false, "available": true}
+              ]
+            }
+            """.trimIndent(),
+            com.discord.api.guild.Guild::class.java,
+        )
+        dispatcher.schedule { store.handleGuildAdd(updatedEmojis) }
+        scheduler.triggerActions()
+        assertEquals(setOf(9L), store.getEmojiForGuild(GUILD_ID).keys)
+        assertEquals(setOf(9L), allowedIdsFor(store, GUILD_ID))
     }
 
     // endregion

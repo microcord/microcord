@@ -2197,11 +2197,13 @@ class StoreStream private constructor(
         }
         dispatchSubscribe(events.deletedEntityIds, "streamDeletedEntityIds", ::handleDeletedEntityIdsInternal)
         dispatchSubscribe(events.guildEmojisUpdate, "streamEmojisUpdate") { update ->
+            guilds.handleEmojiUpdate(update)
             clientDataState.handleEmojiUpdate(update)
             emojiCustom.handleEmojiUpdate(update)
             emojiGuild.handleEmojiUpdate(update)
         }
         dispatchSubscribe(events.guildStickersUpdate, "streamStickersUpdate") { update ->
+            guilds.handleStickersUpdate(update)
             clientDataState.handleStickersUpdate(update)
             guildStickers.handleStickerUpdate(update)
         }
@@ -3846,9 +3848,10 @@ class StoreStream private constructor(
                 val user = runCatching { member.user }.getOrNull()?.takeIf { it.id != 0L }
                     ?: member.userId?.let(readyUsers::get)
                     ?: return@forEach
-                val hydrated = member.copy(user = user)
+                val hydrated = member.copy(user = user, guildId = guild.id)
                 users.handleGuildMemberAdd(hydrated)
                 guilds.handleGuildMember(hydrated, guild.id, isFullGuildMember = true)
+                emojiCustom.handleGuildMemberAdd(hydrated)
             }
             guild.voiceStates?.let { states ->
                 voiceStates.handleVoiceStateUpdates(states, guild.id)
