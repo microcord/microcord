@@ -400,13 +400,16 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
                 }
                 imeVisible = nowImeVisible
             }
-            if (smoothKeyboard == null) {
+            val helper = smoothKeyboard
+            if (helper == null) {
                 applyBottomInset(composerBottomInset(
                     insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
                     insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
                 ))
+            } else {
+                helper.refresh()
             }
-            insets
+            WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(view)
         windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
@@ -517,14 +520,12 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
         if (active) {
             val helper = SmoothKeyboardReactionHelper.install(requireView(), ::applyBottomInset) ?: return
             smoothKeyboard = helper
-            (parentFragment as? WidgetHome)?.onChatInsetsChanged = helper::refresh
             val window = requireActivity().window
             previousSoftInputMode = window.attributes.softInputMode
             window.setSoftInputMode(smoothKeyboardMode(previousSoftInputMode))
             helper.refresh()
             ViewCompat.requestApplyInsets(requireView())
         } else {
-            (parentFragment as? WidgetHome)?.onChatInsetsChanged = null
             smoothKeyboard?.uninstall()
             smoothKeyboard = null
             requireActivity().window.setSoftInputMode(previousSoftInputMode)

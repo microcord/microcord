@@ -1,7 +1,12 @@
 package com.discord.widgets.home
 
 import android.content.Intent
+import android.view.View
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.ViewModelProvider
@@ -11,6 +16,7 @@ import com.discord.app.AppActivity
 import com.discord.panels.OverlappingPanelsLayout
 import com.discord.stores.AuthNavigationState
 import com.discord.stores.StoreStream
+import com.discord.utilities.feature.FeatureFlags
 import com.discord.widgets.chat.input.AppFlexInputViewModel
 import com.discord.widgets.tabs.NavigationTab
 import com.discord.widgets.tabs.WidgetTabsHost
@@ -61,8 +67,35 @@ class HomeBackPressTest {
     }
 
     @Test
-    fun toolbarNavigationButtonOpensTheChannelList() {
+    @SdkSuppress(minSdkVersion = 30)
+    fun keyboardLiftsChatAndClearsTheSpacerWithoutSmoothAnimations() {
+        val smooth = FeatureFlags.smoothKeyboardEnabled()
+        FeatureFlags.setSmoothKeyboardEnabled(false)
         val activity = launchLoggedInShell()
+        try {
+            val home = selectChat(activity)
+            instrumentation.runOnMainSync {
+                val host = activity.findViewById<View>(R.id.widget_tabs_host_container)
+                val panel = home.requireView().findViewById<View>(R.id.panel_center)
+                val spacer = requireNotNull(home.chatBottomSpace)
+                for (height in listOf(808, 0)) {
+                    val insets = WindowInsetsCompat.Builder()
+                        .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 96))
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height))
+                        .setVisible(WindowInsetsCompat.Type.ime(), height > 0)
+                        .build()
+                    ViewCompat.dispatchApplyWindowInsets(host, insets)
+                    assertEquals(96, panel.paddingBottom)
+                    assertEquals(if (height == 0) 0 else 712, spacer.layoutParams.height)
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync(activity::finish)
+            FeatureFlags.setSmoothKeyboardEnabled(smooth)
+        }
+    }
+
+    private fun selectChat(activity: AppActivity): WidgetHome {
         StoreStream.getChannels().onGroupCreated(
             Gson().fromJson(
                 """{"type":3,"guild_id":0,"name":"Toolbar test","id":$CHANNEL_ID}""",
@@ -70,15 +103,23 @@ class HomeBackPressTest {
             ),
         )
         await { StoreStream.getChannels().getChannel(CHANNEL_ID) != null }
-        StoreStream.getChannels().javaClass.getDeclaredField("initializedForAuthedUser").run {
+        val stream = StoreStream::class.java.getDeclaredField("instance").run {
             isAccessible = true
-            setBoolean(StoreStream.getChannels(), true)
+            get(null) as StoreStream
         }
+        stream.dispatcher.schedule { StoreStream.getChannels().setInitializedForAuthedUser(true) }
         StoreStream.selectChannel(0L, CHANNEL_ID)
         await { StoreStream.getChannelsSelected().getId() == CHANNEL_ID }
         val home = homeFragment(activity)
+        await { home.chatBottomSpace != null }
+        return home
+    }
+
+    @Test
+    fun toolbarNavigationButtonOpensTheChannelList() {
+        val activity = launchLoggedInShell()
+        val home = selectChat(activity)
         val panels = home.requireView().findViewById<HomePanelsLayout>(R.id.overlapping_panels)
-        await { home.requireView().findViewById<android.view.View>(R.id.action_bar_toolbar_layout) != null }
         instrumentation.runOnMainSync {
             panels.setStartPanelLockState(OverlappingPanelsLayout.LockState.UNLOCKED)
             panels.closePanels()
