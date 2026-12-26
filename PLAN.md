@@ -83,13 +83,15 @@ that compatibility. This documentation cleanup does not change the SDK settings.
 
 ### UI and media
 
-- On Android 11+, smooth keyboard mode follows the Home tab and preserves the
-  window's keyboard visibility flags. Home forwards inset changes before
-  consuming them so the composer can reconcile the root IME height between
-  animations and after focus returns. A065 verified the composer aligned with
-  the keyboard in both modes, the spacer cleared on close, and returning from
-  Settings reapplied the mode without restarting. Automatic keyboard opening
-  after a reaction remains unconfirmed.
+- Home reserves navigation bar padding and forwards the separate keyboard and
+  navigation insets to the composer before consuming them. The default mode
+  adds only the keyboard height above the bar. A focused composer closes the
+  expression tray when the keyboard appears, including when the first tap only
+  gives the field focus. A065 verified the first tap and button swaps in default
+  mode (805 px for either surface) and zero spacer after Back. On Android 11+,
+  smooth mode follows the Home tab and reconciles root insets between animations
+  and on focus return. Recheck smooth mode, switching modes from Settings and
+  automatic keyboard opening after a reaction.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled

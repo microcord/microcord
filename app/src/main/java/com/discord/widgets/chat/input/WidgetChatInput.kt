@@ -94,6 +94,7 @@ import com.discord.utilities.messagesend.MessageSendLocation
 import com.discord.utilities.permissions.PermissionUtils
 import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.appSubscribe
+import com.discord.utilities.rx.bindToComponentLifecycle
 import com.discord.utilities.rx.filterNull
 import com.discord.utilities.rx.restSubscribeOn
 import com.discord.utilities.rx.takeSingleUntilTimeout
@@ -235,7 +236,6 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     private var imeVisible = false
     private val bottomSpace get() = (parentFragment as? WidgetHome)?.chatBottomSpace
     private var panelSyncToken = 0
-    private var pendingKeyboardSwap = false
     private data class PanelSwap(val container: View, val target: Int)
     private var activePanelSwap: PanelSwap? = null
     private var voiceGestureStartX = 0f
@@ -441,6 +441,11 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
     }
 
     private fun applyBottomInset(bottom: Int) {
+        // The first tap can focus the editor and open the IME without firing onClick.
+        // A picker search field can also open the IME and must keep its own tray.
+        if (bottom > 0 && input?.isFocused == true && input?.hasWindowFocus() == true) {
+            flexInputViewModel.hideExpressionTray(switchingToKeyboard = true)
+        }
         bottomSpace?.takeIf { it.layoutParams.height != bottom }?.updateLayoutParams { height = bottom }
         activePanelSwap?.let { swap ->
             val remaining = (swap.target - bottom).coerceIn(0, swap.target)
@@ -460,21 +465,16 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
             .ui(this)
             .subscribe({ configureUI(it) }, { /* a render failure must not kill the composer */ })
         autocomplete?.onViewBoundOrOnResume()
+        // Tray mutations run on the main thread. Apply them in the same layout pass as the IME.
         flexInputViewModel.observeViewState()
-            .ui(this)
-            .subscribe({ renderExpressionTray(it.expressionTrayShown) }, { /* leave the tray as-is */ })
+            .bindToComponentLifecycle(this)
+            .subscribe({ renderExpressionTray(it) }, { /* leave the tray as-is */ })
         flexInputViewModel.observeEvents()
             .ui(this)
             .subscribe(
                 { event ->
                     when (event) {
                         AppFlexInputViewModel.Event.ShowKeyboard -> {
-                            input?.requestFocus()
-                            inputMethodManager().showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-                        }
-
-                        AppFlexInputViewModel.Event.ShowKeyboardAfterExpressionTray -> {
-                            pendingKeyboardSwap = true
                             input?.requestFocus()
                             inputMethodManager().showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
                         }
@@ -1231,16 +1231,14 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private fun renderExpressionTray(shown: Boolean) {
+    private fun renderExpressionTray(state: AppFlexInputViewModel.ViewState) {
         val flexBinding = flexInputBinding ?: return
+        val shown = state.expressionTrayShown
         val button = flexBinding.emojiBtn
         val container = flexBinding.emojiContainer
 
         configureExpressionTrayButton(button, shown)
         flexBinding.defaultWindowInsetsHandler.visibility = if (shown) View.GONE else View.VISIBLE
-
-        val swapWithKeyboard = pendingKeyboardSwap
-        pendingKeyboardSwap = false
 
         if (!FeatureFlags.smoothKeyboardEnabled()) {
             panelAnimator?.cancel()
@@ -1273,7 +1271,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
                 val current = container.height.takeIf { it in 1 until target } ?: 0
                 animatePanelHeight(container, from = current, to = target)
             }
-        } else if (swapWithKeyboard) {
+        } else if (state.switchingToKeyboard && container.visibility == View.VISIBLE) {
             syncPanelToKeyboard(container, bottomSpace, target, opening = false)
         } else {
             val current = container.height.takeIf { it > 0 } ?: target

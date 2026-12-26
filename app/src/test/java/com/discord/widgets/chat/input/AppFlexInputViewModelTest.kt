@@ -7,6 +7,34 @@ import org.junit.Test
 
 class AppFlexInputViewModelTest {
     @Test
+    fun keyboardOpenedByFirstFocusClosesTheTrayWithoutRequestingAnotherKeyboard() {
+        val viewModel = AppFlexInputViewModel()
+        viewModel.showExpressionTray()
+        val events = mutableListOf<AppFlexInputViewModel.Event>()
+        viewModel.observeEvents().subscribe(events::add)
+
+        assertTrue(viewModel.hideExpressionTray(switchingToKeyboard = true))
+        assertFalse(viewModel.hideExpressionTray(switchingToKeyboard = true))
+        assertFalse(viewModel.requireViewState().expressionTrayShown)
+        assertTrue(viewModel.requireViewState().switchingToKeyboard)
+        assertTrue(events.isEmpty())
+
+        viewModel.showExpressionTray()
+        viewModel.hideExpressionTray()
+        assertFalse(viewModel.requireViewState().switchingToKeyboard)
+    }
+
+    @Test
+    fun explicitKeyboardRequestClosesTheTrayBeforeShowingTheKeyboard() {
+        val viewModel = AppFlexInputViewModel()
+        viewModel.showExpressionTray()
+        val statesAtRequest = mutableListOf<AppFlexInputViewModel.ViewState>()
+        viewModel.observeEvents().subscribe { statesAtRequest.add(viewModel.requireViewState()) }
+        viewModel.showKeyboardAndHideExpressionTray()
+        assertEquals(listOf(AppFlexInputViewModel.ViewState(switchingToKeyboard = true)), statesAtRequest)
+    }
+
+    @Test
     fun lifecycleKeyboardHideDoesNotLoseTheOpenTrayState() {
         val viewModel = AppFlexInputViewModel()
 
