@@ -49,7 +49,7 @@ object FrecencySettings {
         fromProto: (FrecencyUserSettings) -> T,
         delay: UserSettingsDelay = UserSettingsDelay.INFREQUENT_USER_ACTION,
         toProto: FrecencyUserSettings.Builder.(T) -> Unit,
-    ) = UserSettingsProtoSetting(store, writer, fromProto, delay, toProto = toProto)
+    ) = UserSettingsProtoSetting(::store, ::writer, fromProto, delay, toProto = toProto)
 
     /** Written by the periodic flush, never on the gesture that changed them. */
     private fun <K> frecency(

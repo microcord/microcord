@@ -243,7 +243,7 @@ object UserSettings {
      * theme it sits on, and writing `null` clears both kinds, as RN's `saveClientTheme` does.
      */
     val clientTheme = UserSettingsProtoSetting(
-        store, writer, ::clientThemeOf,
+        ::store, ::writer, ::clientThemeOf,
         areEqual = { a: ClientTheme?, b: ClientTheme? -> if (a == null) b == null else a.sameAs(b) },
     ) { theme: ClientTheme? ->
         appearanceBuilder.clearClientThemeSettings()
@@ -381,7 +381,7 @@ object UserSettings {
         fromProto: (PreloadedUserSettings) -> T,
         delay: UserSettingsDelay = UserSettingsDelay.INFREQUENT_USER_ACTION,
         toProto: PreloadedUserSettings.Builder.(T) -> Unit,
-    ) = UserSettingsProtoSetting(store, writer, fromProto, delay, toProto = toProto)
+    ) = UserSettingsProtoSetting(::store, ::writer, fromProto, delay, toProto = toProto)
 
     private fun bool(
         default: Boolean,

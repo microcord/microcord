@@ -17,25 +17,28 @@ enum class UserSettingsDelay(val seconds: Long) {
  * [fromProto] owns the app's default rather than the proto.
  */
 class UserSettingsProtoSetting<P : Message, B : Message.Builder, T>(
-    private val store: StoreUserSettingsProto<P>,
-    private val writer: UserSettingsProtoWriter<P, B>,
+    // The setting definitions are singletons. Resolve their backing stores from the active graph.
+    private val store: () -> StoreUserSettingsProto<P>,
+    private val writer: () -> UserSettingsProtoWriter<P, B>,
     private val fromProto: (P) -> T,
     private val delay: UserSettingsDelay = UserSettingsDelay.INFREQUENT_USER_ACTION,
     private val areEqual: (T, T) -> Boolean = { a, b -> a == b },
     private val toProto: B.(T) -> Unit,
 ) {
-    fun get(): T = fromProto(store.getSettings())
+    fun get(): T = fromProto(store().getSettings())
 
     /** For store-thread code running ahead of the snapshot. */
     fun get(settings: P): T = fromProto(settings)
 
-    fun observe(): Observable<T> = store.observeSettings().map(fromProto)
-        .distinctUntilChanged { a, b -> areEqual(a, b) }
-        .doOnSubscribe { store.loadIfNecessary() }
+    fun observe(): Observable<T> = Observable.defer {
+        val current = store()
+        current.loadIfNecessary()
+        current.observeSettings().map(fromProto).distinctUntilChanged { a, b -> areEqual(a, b) }
+    }
 
     fun set(value: T) {
         if (areEqual(get(), value)) return
-        writer.write(delay) { toProto(value) }
+        writer().write(delay) { toProto(value) }
     }
 
     fun update(transform: (T) -> T) = set(transform(get()))
