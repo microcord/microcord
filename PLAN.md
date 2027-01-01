@@ -108,6 +108,7 @@ that compatibility. This documentation cleanup does not change the SDK settings.
 - Settings extends the profile header's surface behind the active presence card and
   uses the profile palette for its contents. A065 verified the themed YouTube Music
   card and action.
+- Profile bubbles and status lines use bundled Twemoji.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled
@@ -260,8 +261,14 @@ coverage and passing builds do not establish complete behavioral parity.
   cross-device takeover and rapid rejoin on hardware.
 - `UserProfileHeaderView` places the status beside the avatar per the requested Settings
   screenshot. Padding clears the bubble outline and the avatar barrier includes the status
-  so long text wraps above the name. Settings opens the status sheet on tap. Saved status
-  survives game-only session updates, and explicit clears preserve other activities.
+  so long text wraps above the name. Settings opens the status sheet on tap. Local edits
+  and PATCH replies refresh the profile and status sheet without a Gateway echo
+  (`StoreStreamTest`). READY loads guild emoji before resolving the saved status
+  (`StoreStreamWiringTest`, A065 cold start). Account settings own the current
+  user's custom status, including clears. Older session and presence activities
+  cannot restore a removed status or replace a newer one (`ReadyUserSocialStoresTest`).
+  A065 verified that the profile bubble and status sheet both show the empty prompt
+  after a clear.
 - `StoreGuilds` persists emoji and sticker updates across partial READY. Omitted lists
   preserve the cache, explicit empty lists clear it. Memberless guilds retain emoji lookup
   and unrestricted picker entries until roles arrive. `STORE_CLIENT_DATA_STATE_V4`

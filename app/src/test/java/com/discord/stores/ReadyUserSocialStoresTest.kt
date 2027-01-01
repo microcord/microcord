@@ -3,6 +3,7 @@ package com.discord.stores
 import android.util.Log
 import com.discord.api.activity.Activity
 import com.discord.api.activity.ActivityAssets
+import com.discord.api.activity.ActivityEmoji
 import com.discord.api.activity.ActivityParty
 import com.discord.api.activity.ActivityType
 import com.discord.api.presence.ClientStatus
@@ -20,6 +21,8 @@ import com.discord.models.user.CoreUser
 import com.discord.nullserializable.NullSerializable
 import com.discord.stores.updates.ObservationDeck
 import com.discord.utilities.persister.Persister
+import com.discord.utilities.presence.PresenceUtils.customStatusActivity
+import com.discord.utilities.presence.createCustomStatusActivity
 import com.discord.utilities.time.Clock
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
@@ -283,6 +286,41 @@ class ReadyUserSocialStoresTest {
         assertEquals(listOf(game), activities())
         dispatcher.schedule { store.handleSessionsReplace(listOf(session)) }
         assertEquals(listOf(game), activities())
+    }
+
+    @Test
+    fun staleSelfActivitiesCannotRestoreAClearedStatusOrReplaceANewOne() {
+        val deck = ObservationDeck()
+        val dispatcher = Dispatcher(storeTestScheduler("custom-status"))
+        val store = StoreUserPresence(Clock { 10L }, deck)
+        dispatcher.registerDispatchHandlers(StoreV2DispatchHandler(listOf(store), deck))
+        val payload = readyPayload()
+        val me = requireNotNull(payload.me).id
+        val old = createCustomStatusActivity("old", ActivityEmoji("905", "wave", true), 1L)
+        val game = activity("game", 2L)
+        val music = activity("music", 3L).copy(type = ActivityType.LISTENING)
+        val staleSession = ModelSession(active = true, activities = listOf(old, game))
+        fun self() = store.getPresences().getValue(me)
+
+        dispatcher.schedule {
+            store.handleConnectionOpen(payload, ClientStatus.ONLINE, ModelCustomStatusSetting("old", null, null, null))
+            store.handleUserSettingsUpdate(null, ModelCustomStatusSetting.CLEAR)
+        }
+        dispatcher.schedule { store.handleSessionsReplace(listOf(staleSession)) }
+        assertNull(store.getLocalPresence().customStatusActivity)
+        assertEquals(listOf(game), self().activities)
+
+        dispatcher.schedule { store.handlePresenceUpdate(0L, me, ClientStatus.ONLINE, null, listOf(old, music)) }
+        assertEquals(listOf(music), self().activities)
+        dispatcher.schedule {
+            store.handleUserSettingsUpdate(null, ModelCustomStatusSetting("new", null, null, null))
+        }
+        dispatcher.schedule { store.handleSessionsReplace(listOf(staleSession)) }
+        assertEquals("new", self().customStatusActivity?.state)
+        assertEquals(listOf(game), self().activities.orEmpty().filterNot { it.type == ActivityType.CUSTOM_STATUS })
+
+        dispatcher.schedule { store.handlePresenceUpdate(0L, 912L, ClientStatus.ONLINE, null, listOf(old)) }
+        assertEquals(old, store.getPresences().getValue(912L).customStatusActivity)
     }
 
     @Test

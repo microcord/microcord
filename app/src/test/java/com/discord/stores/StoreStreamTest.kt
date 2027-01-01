@@ -1,9 +1,12 @@
 package com.discord.stores
 
 import android.content.SharedPreferences
+import com.discord.api.presence.ClientStatus
+import com.discord.api.user.User
 import com.discord.api.stageinstance.StageInstance
 import com.discord.api.stageinstance.StageInstancePrivacyLevel
 import com.discord.models.domain.ModelCustomStatusSetting
+import com.discord.models.domain.ModelPayload
 import com.discord.models.domain.ModelUserSettings
 import com.discord.gateway.io.IncomingParser
 import com.discord.models.deserialization.gson.registerDiscordApiTypeAdapters
@@ -11,6 +14,7 @@ import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonParser
 import com.discord.utilities.persister.Persister
+import com.discord.utilities.presence.PresenceUtils.customStatusActivity
 import com.discord.restapi.RestAPIBuilder
 import okhttp3.CookieJar
 import okhttp3.mockwebserver.MockResponse
@@ -47,6 +51,34 @@ class StoreStreamTest {
 
         stream.dispatcher.schedule { store.handleStageInstanceCreate(stage(1)) }
         assertEquals(1L, store.getStageInstanceForChannel(1)?.channelId)
+    }
+
+    @Test
+    fun customStatusSaveUpdatesOpenProfileAndStatusSheetWithoutGatewayEcho() {
+        val settings = StoreStream.getUserSettings()
+        val presence = StoreStream.getPresences()
+        val payload = ModelPayload().apply { me = User(42L, "tester") }
+        stream.dispatcher.schedule { presence.handleConnectionOpen(payload, ClientStatus.ONLINE, null) }
+
+        val profile = mutableListOf<String?>()
+        val sheet = mutableListOf<String?>()
+        val profileSubscription = presence.observePresenceForUser(42L)
+            .subscribe { profile.add(it?.customStatusActivity?.state) }
+        val sheetSubscription = presence.observeLocalPresence()
+            .subscribe { sheet.add(it.customStatusActivity?.state) }
+        try {
+            for (text in listOf("first", "second", null)) {
+                val status = text?.let { ModelCustomStatusSetting(it, null, null, null) }
+                settings.updateCustomStatus(status).toBlocking().single()
+                assertEquals(status ?: ModelCustomStatusSetting.CLEAR, settings.getCustomStatus())
+            }
+            val expected = listOf(null, "first", "second", null)
+            assertEquals(expected, profile)
+            assertEquals(expected, sheet)
+        } finally {
+            profileSubscription.unsubscribe()
+            sheetSubscription.unsubscribe()
+        }
     }
 
     @Test

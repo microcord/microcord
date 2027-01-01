@@ -1,6 +1,7 @@
 package com.discord.stores
 
 import android.content.SharedPreferences
+import com.discord.api.activity.ActivityEmoji
 import com.discord.api.activity.ActivityType
 import com.discord.api.channel.Channel
 import com.discord.api.embeddedactivities.EmbeddedActivity
@@ -18,9 +19,13 @@ import com.discord.models.domain.ModelReadState
 import com.discord.models.domain.ModelReadySupplemental
 import com.discord.utilities.analytics.AnalyticsSink
 import com.discord.utilities.analytics.AnalyticsTracker
+import com.discord.utilities.presence.PresenceUtils.customStatusActivity
 import com.discord.utilities.time.Clock
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
+import discord_protos.discord_users.v1.PreloadedUserSettingsOuterClass.PreloadedUserSettings
+import okio.ByteString.Companion.toByteString
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 import java.nio.file.Files
@@ -46,6 +51,26 @@ class StoreStreamWiringTest {
         override fun deliver(token: String?, events: List<Science.Event>, onFailure: () -> Unit) {
             this.events += events
         }
+    }
+
+    @Test
+    fun readyResolvesSavedCustomStatusEmojiBeforePublishingPresence() {
+        val settings = PreloadedUserSettings.newBuilder().apply {
+            statusBuilder.customStatusBuilder.setText("hello").setEmojiId(905L)
+        }.build()
+        val ready = JsonParser.parseString(READY_JSON).asJsonObject
+        ready.addProperty("user_settings_proto", settings.toByteArray().toByteString().base64())
+        ready.getAsJsonArray("guilds")[0].asJsonObject.add(
+            "emojis",
+            JsonParser.parseString("""[{"id":"905","name":"wave","animated":true,"roles":[]}]"""),
+        )
+        val payload = gson.fromJson(ready, ModelPayload::class.java)
+        stream.handleConnectionOpen(payload)
+
+        val presence = StoreStream.getPresences()
+        val expected = ActivityEmoji("905", "wave", true)
+        assertEquals(expected, presence.getLocalPresence().customStatusActivity?.emoji)
+        assertEquals(expected, presence.getPresences().getValue(payload.me!!.id).customStatusActivity?.emoji)
     }
 
     @Test

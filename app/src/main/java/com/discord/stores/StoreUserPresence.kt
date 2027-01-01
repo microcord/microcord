@@ -13,7 +13,8 @@ import com.discord.models.domain.ModelSession
 import com.discord.models.presence.Presence
 import com.discord.models.user.MeUser
 import com.discord.stores.updates.ObservationDeck
-import com.discord.utilities.presence.PresenceUtils
+import com.discord.utilities.presence.PresenceUtils.ACTIVITY_COMPARATOR
+import com.discord.utilities.presence.PresenceUtils.customStatusActivity
 import com.discord.utilities.presence.createCustomStatusActivity
 import com.discord.utilities.time.Clock
 import com.discord.utilities.time.TimeUtils
@@ -139,9 +140,16 @@ class StoreUserPresence(
     ) {
         StoreThreadScheduler.assertCurrentThread()
         val normalizedGuildId = guildId.takeUnless { it == 0L } ?: ME_GUILD_ID
-        if (meUser?.id == userId && normalizedGuildId != ME_GUILD_ID) return
+        val resolvedActivities = if (meUser?.id == userId) {
+            if (normalizedGuildId != ME_GUILD_ID) return
+            // Session and presence snapshots can still contain a status we just cleared.
+            // Account settings own our custom status, including its absence.
+            activities.withCustomStatus(localPresence.customStatusActivity)
+        } else {
+            activities
+        }
         userGuildPresences.getOrPut(userId, ::HashMap)[normalizedGuildId] =
-            TimestampedPresence(Presence(status, clientStatuses, activities), clock.currentTimeMillis())
+            TimestampedPresence(Presence(status, clientStatuses, resolvedActivities), clock.currentTimeMillis())
         flattenPresence(userId)
     }
     @StoreThread fun handleSessionsReplace(sessions: List<ModelSession>) = updateSelfPresence(null, null, sessions, true)
@@ -249,7 +257,7 @@ class StoreUserPresence(
         val flattened = latest.copy(
             clientStatuses = latest.clientStatuses ?: offlineClientStatuses(),
             activities = latest.activities
-                ?.sortedWith(PresenceUtils.ACTIVITY_COMPARATOR)
+                ?.sortedWith(ACTIVITY_COMPARATOR)
                 ?.reversed(),
         )
         if (presences.put(userId, flattened) != flattened) markChanged()
@@ -268,32 +276,20 @@ class StoreUserPresence(
         val remote = sessions?.firstOrNull(ModelSession::active)?.activities
             ?: presences[userId]?.activities
             ?: localPresence.activities
-        val custom = customStatusSetting?.let(::getCustomStatusActivityFromSetting)
-        fun applySetting(activities: List<Activity>?): List<Activity>? = when {
-            customStatusSetting == null -> activities
-            custom != null -> replaceActivityInList(custom, activities)
-            else -> removeActivityInList(ActivityType.CUSTOM_STATUS, activities)
-        }
-
-        val localActivities = applySetting(localPresence.activities)
-        // An active session may report just a game. Keep the saved status alongside it,
-        // but respect a custom status explicitly supplied by another session.
-        val remoteActivities = when {
-            customStatusSetting != null -> applySetting(remote)
-            remote.orEmpty().any { it.type == ActivityType.CUSTOM_STATUS } -> remote
-            else -> localActivities?.firstOrNull { it.type == ActivityType.CUSTOM_STATUS }
-                ?.let { remote.orEmpty() + it } ?: remote
+        val localActivities = if (customStatusSetting == null) {
+            localPresence.activities
+        } else {
+            localPresence.activities.withCustomStatus(getCustomStatusActivityFromSetting(customStatusSetting))
         }
         if (localPresence.status != status || localPresence.activities != localActivities) {
             localPresence = Presence(status, null, localActivities)
             markChanged(LocalPresenceUpdateSource)
         }
-        handlePresenceUpdate(ME_GUILD_ID, userId, status, null, remoteActivities)
+        handlePresenceUpdate(ME_GUILD_ID, userId, status, null, remote)
         // The test is on the *resulting* presence, not the incoming settings: a settings payload
         // carrying a status that resolved to null (expired, or an emoji we cannot resolve) leaves
         // nothing worth republishing to the gateway.
-        val resolvedCustomStatus = with(PresenceUtils) { localPresence.customStatusActivity }
-        if (!markLocal && resolvedCustomStatus == null) markUnchanged(LocalPresenceUpdateSource)
+        if (!markLocal && localPresence.customStatusActivity == null) markUnchanged(LocalPresenceUpdateSource)
     }
 
     /**
@@ -307,8 +303,12 @@ class StoreUserPresence(
         return activities
     }
 
-    private fun replaceActivityInList(newActivity: Activity, oldActivities: List<Activity>?): List<Activity> =
-        removeActivityInList(newActivity.type, oldActivities).apply { add(newActivity) }
+    private fun List<Activity>?.withCustomStatus(status: Activity?): List<Activity>? {
+        if (status == null && orEmpty().none { it.type == ActivityType.CUSTOM_STATUS }) return this
+        val activities = orEmpty().filterNotTo(mutableListOf()) { it.type == ActivityType.CUSTOM_STATUS }
+        if (status != null) activities.add(status)
+        return activities
+    }
 
     /**
      * @return the local `CUSTOM_STATUS` activity for [setting], or null when the status is

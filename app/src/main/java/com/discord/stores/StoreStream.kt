@@ -1279,6 +1279,16 @@ class StoreStream private constructor(
         observationDeck.connect(permissions, channels, guilds, updateOnConnect = false) {
             savedMessages.invalidateUnavailable()
         }
+        // READY and Gateway updates already mirror settings. Local edits and PATCH replies
+        // also change the proto, but may never produce a Gateway event.
+        observationDeck.connect(userSettingsProto, updateOnConnect = false) {
+            val status = UserSettings.customStatus.get(userSettingsProto.getSettings())
+            if (status != userSettings.getCustomStatus()) dispatcher.schedule {
+                if (status != UserSettings.customStatus.get(userSettingsProto.getSettings())) return@schedule
+                userSettings.updateCustomStatusLocal(status)
+                presences.handleUserSettingsUpdate(null, status)
+            }
+        }
         StageStoreAccess.install(lurking)
         WidgetHomeViewModel.storeLurking = lurking
         WidgetHomeViewModel.storeGuildsNsfw = guildsNsfw
@@ -1697,9 +1707,6 @@ class StoreStream private constructor(
         )
         BootLog.record(BootLogEvent.GATEWAY_READY)
         PhoneCountryCodes.store = phone
-        userSettings.observeCustomStatus().subscribe { status ->
-            dispatcher.schedule { presences.handleUserSettingsUpdate(null, status) }
-        }
         BootLog.record(BootLogEvent.CACHE_RESTORE_STARTED)
         dispatcher.schedule {
             StartupMetrics.restoreStep("users.restore") { users.restore() }
@@ -3723,6 +3730,8 @@ class StoreStream private constructor(
         collapsedChannelCategories.handleConnectionOpen(payload)
         collapsedVoiceChannels.handleConnectionOpen(payload)
         stageInstances.handleConnectionOpen(payload.guilds.orEmpty())
+        // A saved custom status may contain only an emoji ID. Resolve it on the first presence.
+        emojiCustom.handleConnectionOpen(payload)
         presences.handleConnectionOpen(
             payload,
             UserSettings.status.get(settingsProto),
@@ -3751,7 +3760,6 @@ class StoreStream private constructor(
         SessionHeartbeat.handleConnectionOpen()
         guildScheduledEvents.handleConnectionOpen(payload)
         stageChannels.handleConnectionOpen()
-        emojiCustom.handleConnectionOpen(payload)
         guildStickers.handleConnectionOpen(payload)
         contactSync.handleConnectionOpen()
         changeLog.handleConnectionOpen()

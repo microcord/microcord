@@ -478,8 +478,9 @@ class StoreUserSettings(
         dispatcher.schedule { accessibilityStore.updateDetectionAllowed(allowed) }
     }
 
-    @Synchronized
-    private fun updateCustomStatusLocal(status: ModelCustomStatusSetting) {
+    @StoreThread
+    internal fun updateCustomStatusLocal(status: ModelCustomStatusSetting) {
+        StoreThreadScheduler.assertCurrentThread()
         customStatusExpiration?.unsubscribe()
         customStatusExpiration = null
         customStatus = status
@@ -491,9 +492,10 @@ class StoreUserSettings(
             TimeUnit.MILLISECONDS,
         ).subscribe(
             {
-                customStatus = ModelCustomStatusSetting.CLEAR
-                customStatusSubject.onNext(customStatus)
-                expireCustomStatus()
+                dispatcher.schedule {
+                    // A later edit may have replaced this status while the timer was queued.
+                    if (customStatus == status) expireCustomStatus()
+                }
             },
             {},
         )

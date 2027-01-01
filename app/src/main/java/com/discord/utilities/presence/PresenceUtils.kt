@@ -1,6 +1,5 @@
 package com.discord.utilities.presence
 
-import com.discord.utilities.rest.ClientBackend
 import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
@@ -9,6 +8,7 @@ import android.text.style.StyleSpan
 import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.core.content.res.ResourcesCompat
 import com.discord.R
 import com.discord.api.activity.Activity
 import com.discord.api.activity.ActivityEmoji
@@ -17,12 +17,17 @@ import com.discord.api.activity.ActivityPlatform
 import com.discord.api.activity.ActivityType
 import com.discord.api.presence.ClientStatus
 import com.discord.api.presence.ClientStatuses
+import com.discord.models.domain.emoji.ModelEmojiUnicode
 import com.discord.models.presence.Presence
+import com.discord.stores.StoreStream
 import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.images.setVitoSpan
+import com.discord.utilities.rest.ClientBackend
+import com.discord.utilities.textprocessing.Rules
 import com.discord.utilities.view.text.SimpleDraweeSpanTextView
 import com.facebook.drawee.drawable.ScalingUtils
 import com.facebook.drawee.span.DraweeSpanStringBuilder
+import com.facebook.widget.text.span.BetterImageSpan
 
 /**
  * Renders a presence as the one line of text shown under a username, and exposes the
@@ -202,13 +207,8 @@ object PresenceUtils {
     ): DraweeSpanStringBuilder {
         val builder = DraweeSpanStringBuilder()
         val emoji = if (hideEmoji) null else presence?.customStatusActivity?.emoji
-        val renderedEmoji = emoji != null &&
-            builder.appendCustomStatusEmoji(context, emoji, animateCustomStatusEmoji)
         val statusText = getStatusText(context, presence, isStreamingApplication, showFallbackStatusText)
-        if (statusText != null) {
-            if (renderedEmoji) builder.append(EMOJI_TEXT_SEPARATOR)
-            builder.append(statusText)
-        }
+        builder.appendStatus(context, emoji, statusText, animateCustomStatusEmoji)
         return builder
     }
 
@@ -234,13 +234,7 @@ object PresenceUtils {
         val builder = DraweeSpanStringBuilder()
         val customText = custom?.state?.takeIf { it.isNotEmpty() }
         if (custom != null && (customText != null || custom.emoji != null)) {
-            val renderedEmoji = custom.emoji?.let {
-                builder.appendCustomStatusEmoji(textView.context, it, false)
-            } == true
-            customText?.let {
-                if (renderedEmoji) builder.append(EMOJI_TEXT_SEPARATOR)
-                builder.append(it)
-            }
+            builder.appendStatus(textView.context, custom.emoji, customText, false)
         } else if (isApplicationStreaming) {
             builder.append(presence?.playingActivity?.name.orEmpty())
         } else {
@@ -292,13 +286,7 @@ object PresenceUtils {
     ) {
         val builder = DraweeSpanStringBuilder()
         val custom = presence?.customStatusActivity
-        val renderedEmoji = custom?.emoji?.let {
-            builder.appendCustomStatusEmoji(textView.context, it, animateCustomStatusEmoji)
-        } == true
-        custom?.state?.takeIf { it.isNotEmpty() }?.let {
-            if (renderedEmoji) builder.append(EMOJI_TEXT_SEPARATOR)
-            builder.append(it)
-        }
+        builder.appendStatus(textView.context, custom?.emoji, custom?.state, animateCustomStatusEmoji)
         textView.setDraweeSpanStringBuilder(builder)
         textView.visibility = if (builder.isNotEmpty()) View.VISIBLE else View.GONE
     }
@@ -344,11 +332,46 @@ object PresenceUtils {
         -> null
     }
 
+    /** Keep the original Unicode text under the images for accessibility and copying. */
+    private fun DraweeSpanStringBuilder.appendStatus(
+        context: Context,
+        emoji: ActivityEmoji?,
+        status: CharSequence?,
+        animate: Boolean,
+    ) {
+        val hasEmoji = emoji != null && appendCustomStatusEmoji(context, emoji, animate)
+        if (!status.isNullOrEmpty()) {
+            if (hasEmoji) append(EMOJI_TEXT_SEPARATOR)
+            append(status)
+        }
+        if (all { it.code < 128 || it == EMOJI_TEXT_SEPARATOR }) return
+        val sizePx = (context.resources.displayMetrics.density * CUSTOM_STATUS_EMOJI_SIZE_DP).toInt()
+        forEachStatusEmoji(this, StoreStream.getEmojis()) { model, start, end ->
+            val resId = ModelEmojiUnicode.imageResource(model.codePoints, context)
+            if (resId == 0) return@forEachStatusEmoji
+            val drawable = ResourcesCompat.getDrawable(context.resources, resId, null)?.mutate() ?: return@forEachStatusEmoji
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            setSpan(BetterImageSpan(drawable, BetterImageSpan.ALIGN_CENTER), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    internal inline fun forEachStatusEmoji(
+        text: CharSequence,
+        emojis: Rules.EmojiDataProvider,
+        render: (ModelEmojiUnicode, Int, Int) -> Unit,
+    ) {
+        val matcher = emojis.unicodeEmojisPattern.matcher(text)
+        while (matcher.find()) {
+            val model = emojis.unicodeEmojiSurrogateMap[matcher.group()] ?: continue
+            render(model, matcher.start(), matcher.end())
+        }
+    }
+
     /**
      * Appends the custom-status emoji, returning whether anything was drawn.
      *
-     * Custom emoji become a Fresco image span; unicode emoji are appended as text
-     * because the emoji-sprite renderer (`EmojiNode`) has not been reconstructed yet.
+     * Custom emoji become a Fresco image span; unicode emoji are appended as text, which
+     * [appendStatus] then draws along with any in the status itself.
      */
     private fun DraweeSpanStringBuilder.appendCustomStatusEmoji(
         context: Context,

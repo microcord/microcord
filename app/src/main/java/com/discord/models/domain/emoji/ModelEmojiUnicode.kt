@@ -79,11 +79,12 @@ class ModelEmojiUnicode(
         override fun createFromParcel(parcel: Parcel) = ModelEmojiUnicode(parcel)
         override fun newArray(size: Int) = arrayOfNulls<ModelEmojiUnicode>(size)
 
-        @SuppressLint("DiscouragedApi", "DefaultLocale")
-        fun getImageUri(codePoints: String, context: Context): String {
-            val id = context.resources.getIdentifier("emoji_$codePoints", "raw", context.packageName)
-            return String.format("res:///%d", id)
-        }
+        @SuppressLint("DiscouragedApi")
+        internal fun imageResource(codePoints: String, context: Context): Int =
+            context.resources.getIdentifier("emoji_$codePoints", "raw", context.packageName)
+
+        fun getImageUri(codePoints: String, context: Context): String =
+            "res:///${imageResource(codePoints, context)}"
     }
 }
 

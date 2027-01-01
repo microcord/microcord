@@ -11,6 +11,7 @@ import com.discord.models.domain.emoji.ModelEmojiCustom
 import com.discord.models.domain.emoji.ModelEmojiUnicode
 import com.discord.stores.updates.ObservationDeck
 import com.discord.utilities.persister.Persister
+import com.discord.utilities.presence.PresenceUtils
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
 import java.nio.file.Files
@@ -153,6 +154,27 @@ class EmojiStoresTest {
         // A ZWJ sequence must keep its selectors, so no stripped alias is registered for it.
         assertEquals(3, store.unicodeEmojiSurrogateMap.size)
         assertEquals(heart, store.unicodeEmojisNamesMap["heart"])
+    }
+
+    @Test fun statusBubbleCoversLeadingAndInlineEmojiWithWholeImageSpans() {
+        val store = newEmojiStore()
+        val toned = unicode(listOf("thumbsup_tone1"), THUMBS_UP_TONED)
+        val heart = unicode(listOf("heart"), HEART_WITH_SELECTOR)
+        val family = unicode(listOf("family"), FAMILY_ZWJ_SEQUENCE)
+        store.handleLoadedUnicodeEmojis(mapOf(EmojiCategory.PEOPLE to listOf(toned, heart, family)))
+        val text = "$THUMBS_UP_TONED hello $HEART_WITHOUT_SELECTOR$FAMILY_ZWJ_SEQUENCE"
+        val matches = mutableListOf<Pair<String, String>>()
+        PresenceUtils.forEachStatusEmoji(text, store) { emoji, start, end ->
+            matches.add(text.substring(start, end) to emoji.codePoints)
+        }
+        assertEquals(
+            listOf(
+                THUMBS_UP_TONED to toned.codePoints,
+                HEART_WITHOUT_SELECTOR to heart.codePoints,
+                FAMILY_ZWJ_SEQUENCE to family.codePoints,
+            ),
+            matches,
+        )
     }
 
     @Test fun surrogatePatternMatchesTheLongestSequenceFirst() {
