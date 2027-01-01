@@ -103,6 +103,8 @@ that compatibility. This documentation cleanup does not change the SDK settings.
 - Home and forums share `StoreGuildsNsfw` consent. A065 verified the gate covers
   chat and declining returns to navigation. Loading after consent and the blocked
   account variant still need device coverage.
+- Guild and thread member lists show role icons only before role headings, including
+  sticky headings. Verify live role icons on device.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled

@@ -10,6 +10,7 @@ import com.discord.databinding.WidgetChannelMembersListItemHeaderBinding
 import com.discord.databinding.WidgetChannelMembersListItemLoadingBinding
 import com.discord.databinding.WidgetChannelMembersListItemPlaceholderHeaderBinding
 import com.discord.databinding.WidgetChannelMembersListItemUserBinding
+import com.discord.api.role.GuildRole
 import com.discord.api.role.GuildRoleColors
 import com.discord.api.user.AvatarDecorationData
 import com.discord.api.user.DisplayNameStyles
@@ -46,7 +47,7 @@ class ChannelMembersListAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>(
 
     override fun getItemId(position: Int): Long = when (val item = memberList[position]) {
         is Item.Member -> item.userId
-        is Item.RoleHeader -> item.roleId
+        is Item.RoleHeader -> item.role.id
         is Item.Header -> when (item.headerType) {
             Item.Header.Type.ONLINE -> -2L
             Item.Header.Type.OFFLINE -> -3L
@@ -170,8 +171,8 @@ class ChannelMembersListAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>(
         ) : Item(ViewType.MEMBER, userId)
         data class PlaceholderHeader(val listId: String) : Item(ViewType.PLACEHOLDER_HEADER, "placeholder:$listId")
         data class PlaceholderMember(private val placeholderSize: Float) : Item(ViewType.LOADING, "")
-        data class RoleHeader(val roleId: Long, val roleName: String, val memberCount: Int, val guildId: Long?) :
-            Item(ViewType.ROLE_HEADER, roleId)
+        data class RoleHeader(val role: GuildRole, val memberCount: Int, val guildId: Long?) :
+            Item(ViewType.ROLE_HEADER, role.id)
     }
 
     enum class ViewType {

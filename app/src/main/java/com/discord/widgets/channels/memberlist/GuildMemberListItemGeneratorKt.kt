@@ -73,7 +73,7 @@ internal fun ChannelMemberListRow.toAdapterItem(guildId: Long? = null): ChannelM
         },
         count,
     )
-    is ChannelMemberListRow.RoleHeader -> ChannelMembersListAdapter.Item.RoleHeader(role.id, role.name, count, guildId)
+    is ChannelMemberListRow.RoleHeader -> ChannelMembersListAdapter.Item.RoleHeader(role, count, guildId)
     is ChannelMemberListRow.Member -> ChannelMembersListAdapter.Item.Member(
         user.id,
         guildMember?.guildId,

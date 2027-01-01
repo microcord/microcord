@@ -77,6 +77,29 @@ class ChannelMemberListRowsTest {
         assertEquals(rows.map { it.stableId }.distinct().size, rows.size)
     }
 
+    @Test fun changingTheGroupIconRebindsOnlyTheRoleHeader() {
+        val mods = role(10, "Mods").copy(icon = "badge")
+        val users = mapOf(1L to CoreUser(1, "Ada"), 2L to CoreUser(2, "Bob"))
+        val members = users.keys.associateWith { member(it, mods.id) }
+        fun rows(role: GuildRole) = ChannelMemberListRows.thread(
+            "thread", 99, users.keys, users, members, users.keys.associateWith { online },
+            mapOf(role.id to role),
+        ).map { it.toAdapterItem(1L) }
+
+        val original = rows(mods)
+        val header = original.first() as ChannelMembersListAdapter.Item.RoleHeader
+        assertEquals(mods, header.role)
+        assertEquals(2, header.memberCount)
+        assertEquals(1L, header.guildId)
+        for (replacement in listOf(mods.copy(icon = null, unicodeEmoji = "⭐"), mods.copy(icon = null))) {
+            val updated = rows(replacement)
+            assertEquals(header.rowId, updated.first().rowId)
+            assertEquals(header.copy(role = replacement), updated.first())
+            assertTrue(header != updated.first())
+            assertEquals(original.drop(1), updated.drop(1))
+        }
+    }
+
     @Test fun loadedGuildUsesRoleOnlineAndOfflineGroups() {
         val role = role(20, "Staff")
         val users = mapOf(1L to CoreUser(1, "Zed"), 2L to CoreUser(2, "Amy"), 3L to CoreUser(3, "Bob"))
