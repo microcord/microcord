@@ -232,6 +232,10 @@ open class OverlappingPanelsLayout @JvmOverloads constructor(
         if (centerPanel == null) {
             pendingUpdate = { openStartPanel(fromGesture) }
         } else if (startPanelLockState == LockState.OPEN) {
+            // Clearing the selection can lock the list open during a chat-close animation.
+            // Its remaining frames would otherwise slide the empty center back over the list.
+            centerPanelXAnimator?.cancel()
+            centerPanelAnimationEndX = startPanelOpenedCenterPanelX
             updateCenterPanelX(startPanelOpenedCenterPanelX)
         } else {
             animateCenterPanel(startPanelOpenedCenterPanelX, fromGesture, 250L)

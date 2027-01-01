@@ -3,21 +3,28 @@ package com.discord.stores
 import android.content.SharedPreferences
 import com.discord.stores.updates.ObservationDeck
 import com.discord.utilities.cache.SharedPreferencesProvider
+import com.discord.utilities.persister.Persister
 import java.lang.reflect.Proxy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import rx.Observable
 import rx.schedulers.TestScheduler
 
 class StoreGuildsNsfwTest {
+    @get:Rule val temporary = TemporaryFolder()
+
     @After fun tearDown() = SharedPreferencesProvider.setInstanceForTesting(null)
 
     @Test fun initAllowSnapshotObservationAndPersistenceMatchReference() {
         val preferences = memoryPreferences()
         preferences.edit().putStringSet("GUILDS_ALLOWED_KEY", setOf("7", "invalid")).commit()
         SharedPreferencesProvider.setInstanceForTesting(preferences)
+        Persister.init(temporary.newFolder(), Observable.never())
 
         val scheduler = TestScheduler()
         val dispatcher = Dispatcher(scheduler)

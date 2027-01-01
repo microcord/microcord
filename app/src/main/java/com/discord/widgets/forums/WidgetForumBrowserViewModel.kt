@@ -68,7 +68,8 @@ class WidgetForumBrowserViewModel(
         val loaded = state as? StoreState.Loaded ?: return
         maybeAckForum(loaded)
         val nsfw = NsfwPanelState(
-            isNsfwUnconsented = loaded.channel.nsfw && !ForumUtils.isGuildNsfwGateAgreed(loaded.channel.guildId),
+            isNsfwUnconsented = loaded.channel.nsfw &&
+                !StoreStream.getGuildsNsfw().isGuildNsfwGateAgreed(loaded.channel.guildId),
             isChannelNsfw = loaded.channel.nsfw,
             nsfwAllowed = loaded.meUser.nsfwAllowance,
             guildId = loaded.channel.guildId,

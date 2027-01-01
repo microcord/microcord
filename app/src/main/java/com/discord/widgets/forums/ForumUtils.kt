@@ -86,15 +86,6 @@ object ForumUtils {
         SharedPreferencesProvider.get().edit().putInt("$key$channelId", value).apply()
     }
 
-    fun isGuildNsfwGateAgreed(guildId: Long): Boolean = guildId.toString() in
-        SharedPreferencesProvider.get().getStringSet(NSFW_GUILDS_ALLOWED_KEY, emptySet()).orEmpty()
-
-    fun allowGuildNsfw(guildId: Long) {
-        val prefs = SharedPreferencesProvider.get()
-        val allowed = prefs.getStringSet(NSFW_GUILDS_ALLOWED_KEY, emptySet()).orEmpty() + guildId.toString()
-        prefs.edit().putStringSet(NSFW_GUILDS_ALLOWED_KEY, allowed).apply()
-    }
-
     fun observeSelectedPostChannel(
         channels: StoreChannels = StoreStream.getChannels(),
         selected: StoreChannelsSelected = StoreStream.getChannelsSelected(),
@@ -145,7 +136,6 @@ object ForumUtils {
     private const val HOUR = 3_600_000L
     private const val DAY = 86_400_000L
     private const val THIRTY_DAYS = 2_592_000_000L
-    private const val NSFW_GUILDS_ALLOWED_KEY = "GUILDS_ALLOWED_KEY"
     private const val SORT_ORDER_KEY = "forum_sort_order_"
     private const val LAYOUT_KEY = "forum_layout_"
     private const val TAG_SETTING_KEY = "forum_tag_setting_"

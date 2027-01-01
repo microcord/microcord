@@ -25,7 +25,6 @@ import com.discord.stores.StoreStream
 import com.discord.utilities.channel.ChannelSelector
 import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.rx.appSubscribe
-import com.discord.utilities.rx.takeSingleUntilTimeout
 import com.discord.utilities.rx.ui
 import com.discord.utilities.toolbar.positionUnreadCountView
 import com.discord.widgets.home.WidgetHomePanelNsfw
@@ -59,17 +58,6 @@ class WidgetForumBrowser : AppFragment(R.layout.widget_forum_browser) {
         super.onViewBound(view)
         _binding = WidgetForumBrowserBinding.bind(view)
         nsfwPanel = WidgetHomePanelNsfw(this)
-        WidgetHomePanelNsfw.onGuildNsfwGateAllowed = ForumUtils::allowGuildNsfw
-        WidgetHomePanelNsfw.onGuildNsfwGateDenied = { guildId ->
-            StoreStream.getChannels().observeDefaultChannel(guildId).takeSingleUntilTimeout()
-                .appSubscribe(javaClass) { channel ->
-                    if (channel != null && !channel.nsfw) {
-                        ChannelSelector.getInstance().selectChannel(channel)
-                    } else {
-                        ChannelSelector.getInstance().selectChannel(0L, 0L)
-                    }
-                }
-        }
 
         adapter = WidgetForumBrowserAdapter(::openForumPost, ::openForumPostActions)
         layoutManager = ForumBrowserLayoutManager(binding.recyclerView)

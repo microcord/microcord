@@ -97,6 +97,9 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
     private var selectedChannelSubscription: Subscription? = null
     private var spoilerGateSubscription: Subscription? = null
     private val spoilerPanel = WidgetHomePanelSpoiler()
+    private var nsfwPanel: WidgetHomePanelNsfw? = null
+    private var nsfwGated = false
+    private var spoilerGated = false
     private var activeThreadsSubscription: Subscription? = null
     private var voiceChannelSubscription: Subscription? = null
     private var mentionSubscription: Subscription? = null
@@ -312,12 +315,34 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
             gatingChannel = gatingChannel,
             viewStub = chat.homePanelCenterSpoiler,
             onToggleGate = { gated ->
-                chat.widgetChatList.visibility = if (gated) View.GONE else View.VISIBLE
-                chat.widgetChatInput.visibility = if (gated) View.GONE else View.VISIBLE
+                spoilerGated = gated
+                updateGatedChatVisibility(chat)
             },
             onAgree = spoilerAgree::agree,
             onDeny = { ChannelSelector.getInstance().selectChannel(0L, 0L) },
         )
+    }
+
+    private fun configureNsfwGate(state: WidgetHomeViewModel.ViewState) {
+        val chat = chatBinding ?: return
+        nsfwPanel?.configureUI(
+            guildId = state.guildId,
+            isChannelNsfw = state.isChannelNsfw,
+            isNsfwUnconsented = state.isNsfwUnconsented,
+            nsfwAllowed = state.nsfwAllowed,
+            viewStub = chat.homePanelCenterNsfw,
+            onToggleNsfw = { gated ->
+                nsfwGated = gated
+                updateGatedChatVisibility(chat)
+            },
+        )
+    }
+
+    /** Both gates cover the same chat, so lifting one must not reveal it under the other. */
+    private fun updateGatedChatVisibility(chat: WidgetHomePanelCenterChatBinding) {
+        val visibility = if (nsfwGated || spoilerGated) View.GONE else View.VISIBLE
+        chat.widgetChatList.visibility = visibility
+        chat.widgetChatInput.visibility = visibility
     }
 
     override fun onStop() {
@@ -349,6 +374,9 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         WidgetChannelSidebarActions.onSearch = null
         WidgetUserSheet.onCall = null
         panelLoading = null
+        nsfwPanel = null
+        nsfwGated = false
+        spoilerGated = false
         chatBinding = null
         userPanel = null
         _binding = null
@@ -434,6 +462,9 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         chatBinding = WidgetHomePanelCenterChatBinding.bind(
             binding.panelCenter.widgetHomePanelCenterChatStub.inflate(),
         )
+        nsfwPanel = WidgetHomePanelNsfw(this)
+        // The view state may have arrived while there was no chat to cover.
+        viewModel.viewState?.let(::configureNsfwGate)
     }
 
     private fun ensureStartPanelFragments() {
@@ -603,6 +634,9 @@ class WidgetHome : AppFragment(R.layout.widget_home), WidgetChatList.Host {
         viewModel.observeEvents()
             .bindToComponentLifecycle(this)
             .appSubscribe(WidgetHome::class.java, onNext = ::handleEvent)
+        viewModel.observeViewState()
+            .ui(this)
+            .appSubscribe(WidgetHome::class.java, onNext = ::configureNsfwGate)
         StoreStream.getUsers().observeMe()
             .filter { it.hasUnreadUrgentMessages }
             .ui(this)

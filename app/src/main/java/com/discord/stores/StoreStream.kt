@@ -144,7 +144,6 @@ import com.discord.widgets.home.WidgetHomeViewModel
 import com.discord.widgets.home.WidgetHome
 import com.discord.widgets.home.WidgetHomeModel
 import com.discord.widgets.home.WidgetHomePanelLoading
-import com.discord.widgets.home.WidgetHomePanelNsfw
 import com.discord.widgets.servers.member_verification.MemberVerificationSuccessDialog
 import com.discord.widgets.stage.StageStoreAccess
 import com.discord.models.domain.emoji.ModelEmojiUnicode
@@ -1284,8 +1283,6 @@ class StoreStream private constructor(
         WidgetHomeViewModel.storeLurking = lurking
         WidgetHomeViewModel.storeGuildsNsfw = guildsNsfw
         WidgetHomeModel.guildNsfwGateAgreed = guildsNsfw::isGuildNsfwGateAgreed
-        WidgetHomePanelNsfw.onGuildNsfwGateAllowed = guildsNsfw::allow
-        WidgetHomePanelNsfw.onGuildNsfwGateDenied = guildsNsfw::deny
         WidgetHomePanelLoading.onHomeShown = { analytics.appUiViewed(WidgetHome::class.java) }
         com.discord.widgets.directories.DirectoryStores.install(directories)
         ChatInputStoreBindings.chatEvents = chat::observeEvents
