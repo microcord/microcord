@@ -638,6 +638,7 @@ class WidgetChatInput : AppFragment(R.layout.widget_chat_input), WidgetEmojiPick
         })
         val editText = flexBinding.textInput
         input = editText
+        editText.isSaveEnabled = false // See AppFlexInputFragment.onSaveInstanceState.
         editText.addOnLayoutChangeListener(inputGestureRegionUpdater)
         // The field can be rebuilt without this fragment resuming, so it is set here as well.
         applyCapitalizeSentences(editText)

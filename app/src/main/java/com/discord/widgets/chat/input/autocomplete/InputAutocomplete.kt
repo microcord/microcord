@@ -612,6 +612,7 @@ class InputAutocomplete(
      */
     private fun replaceMentionPills() {
         val editable = editText.editableText ?: return
+        if (editable.length > AutocompleteModelUtils.MAX_SCANNED_LENGTH) return
         val spans = buildMap<IntRange, List<CharacterStyle>> {
             EMOJI_TOKEN.findAll(editable).forEach { match ->
                 if (!isKnownEmoji(match.groupValues[1])) return@forEach

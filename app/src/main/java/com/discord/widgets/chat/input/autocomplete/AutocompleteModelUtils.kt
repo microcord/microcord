@@ -25,6 +25,15 @@ import java.util.regex.Pattern
  */
 object AutocompleteModelUtils {
 
+    /**
+     * Composer text longer than this is neither scanned for tokens nor styled. It is past any
+     * message limit (4000) with room for mentions that shrink on send, so it can only go out as a
+     * file. The scans are not safe on unbounded text: Android's regex engine has a fixed
+     * backtracking stack and throws `StackOverflowError` on a long link, and some input takes
+     * seconds. The draft is saved first, so either one came back on every launch.
+     */
+    const val MAX_SCANNED_LENGTH = 6000
+
     private val COMPLETED_MENTION = Regex("<(?:@&|@!?|#)\\d+>")
 
     /**

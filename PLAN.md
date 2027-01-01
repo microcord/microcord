@@ -97,6 +97,9 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   attachment removal and readable checked/unchecked controls on a dark theme.
   Dynamic fields restore by custom ID because repeated layouts share Android IDs.
   A065 retained two distinct inputs and a checked box across landscape and portrait.
+- The ordinary composer skips token scans and styling above 6,000 characters and
+  restores text from drafts outside saved instance state. A065 restored a 20,224-character
+  draft after backgrounding and relaunch without a crash.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled

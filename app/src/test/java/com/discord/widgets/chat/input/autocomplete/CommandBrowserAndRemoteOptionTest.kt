@@ -227,6 +227,27 @@ class CommandBrowserAndRemoteOptionTest {
         assertEquals(listOf("private", "public"), loaded.autocompletables.map { it.getInputReplacement() })
     }
 
+    @Test fun `text too long to send is not scanned for tokens`() {
+        val viewModel = AutocompleteViewModel(
+            channelId = 7L,
+            memberChunkNonces = { Observable.never() },
+            autocompletablesSource = { Observable.just(emptyMap()) },
+            commandStateSource = { Observable.never() },
+            commandIndexRequest = {},
+        )
+        var state: AutocompleteViewState = AutocompleteViewState.Hidden
+        viewModel.observeViewState().subscribe { state = it }
+        viewModel.onInputChanged("/", 1..1)
+        assertTrue(state is AutocompleteViewState.LoadingItems)
+
+        // Long enough that the slash-command regex alone overflows the stack.
+        val pasted = "/shrug " + "a ".repeat(100_000)
+        viewModel.onInputChanged(pasted, pasted.length..pasted.length)
+
+        assertEquals(AutocompleteViewState.Hidden, state)
+        assertEquals(pasted, viewModel.replaceAutocompletableDataWithServerValues(pasted))
+    }
+
     @Test
     fun slashPrefixBrowserContainsRemoteCommands() {
         val application = Application(10L, "Tools", commandCount = 1)

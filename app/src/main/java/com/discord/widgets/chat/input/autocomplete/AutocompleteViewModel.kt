@@ -279,6 +279,13 @@ class AutocompleteViewModel(
         selectedCommand?.takeUnless { text.startsWith("/${it.command.name}") }?.let {
             clearSelectedCommand()
         }
+        if (selectedCommand == null && text.length > AutocompleteModelUtils.MAX_SCANNED_LENGTH) {
+            currentToken = null
+            mentionTokens.onNext(null)
+            inputMentionsMap = ChatInputMentionsMap("", emptyMap())
+            publish()
+            return
+        }
         currentToken = selectedCommandOption?.let { option ->
             AutocompleteModelUtils.getCommandOptionAutocompleteToken(
                 input,

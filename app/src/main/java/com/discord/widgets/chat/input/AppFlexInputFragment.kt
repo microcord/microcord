@@ -121,6 +121,15 @@ class AppFlexInputFragment : FlexInputFragmentCompat() {
         super.onInflate(context, attrs, savedInstanceState)
     }
 
+    /**
+     * The composer's text is restored from its saved draft, so it stays out of the saved state,
+     * where a huge paste would exceed the Binder limit and crash the app as it is backgrounded.
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(EXTRA_TEXT, "")
+    }
+
     override fun onDestroyView() {
         inflatedFromXml = false
         onAttachmentsCleared = {}
