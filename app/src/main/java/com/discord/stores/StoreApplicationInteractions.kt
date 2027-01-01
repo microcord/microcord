@@ -639,7 +639,11 @@ class StoreApplicationInteractions(
         onError: () -> Unit,
     ) {
         dispatcher.schedule {
-            val sent = sentInteractions[modal.nonce] ?: return@schedule
+            val sent = sentInteractions[modal.nonce]
+            if (sent == null) {
+                onError()
+                return@schedule
+            }
             val nonce = nonceGenerator.nonce()
             sentInteractions.put(nonce.toString(), sent)
             val api = restApi()

@@ -3,7 +3,6 @@ package com.discord.widgets.botuikit.views.select
 import android.os.Bundle
 import android.content.DialogInterface
 import android.view.View
-import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModel
@@ -12,10 +11,10 @@ import com.discord.R
 import com.discord.api.botuikit.ComponentType
 import com.discord.api.botuikit.SelectItem
 import com.discord.app.AppBottomSheet
+import com.discord.databinding.WidgetSelectComponentBottomSheetBinding
 import com.discord.i18n.FormatUtils
 import com.discord.utilities.rx.ui
 import com.discord.utilities.view.extensions.setEnabledAlpha
-import com.discord.utilities.view.recycler.MaxHeightRecyclerView
 import java.io.Serializable
 
 /**
@@ -35,6 +34,7 @@ import java.io.Serializable
 class SelectComponentBottomSheet : AppBottomSheet() {
 
     private lateinit var viewModel: SelectComponentBottomSheetViewModel
+    private var binding: WidgetSelectComponentBottomSheetBinding? = null
 
     private val adapter = SelectComponentBottomSheetAdapter { item, selected ->
         viewModel.selectItem(item, selected)
@@ -66,7 +66,16 @@ class SelectComponentBottomSheet : AppBottomSheet() {
             ),
         ).get(SelectComponentBottomSheetViewModel::class.java)
 
-        view.findViewById<MaxHeightRecyclerView>(R.id.widget_sheet_component_bottom_sheet_recycler).adapter = adapter
+        binding = WidgetSelectComponentBottomSheetBinding.bind(view).also {
+            it.widgetSheetComponentBottomSheetRecycler.adapter = adapter
+            it.widgetSheetComponentBottomSheetSelect.setOnClickListener { viewModel.onClickSelect() }
+        }
+    }
+
+    override fun onDestroyView() {
+        binding?.widgetSheetComponentBottomSheetRecycler?.adapter = null
+        binding = null
+        super.onDestroyView()
     }
 
     override fun onResume() {
@@ -85,23 +94,22 @@ class SelectComponentBottomSheet : AppBottomSheet() {
     }
 
     private fun configureUI(viewState: SelectComponentBottomSheetViewModel.ViewState) {
-        val root = requireView()
-        root.findViewById<TextView>(R.id.widget_sheet_component_bottom_sheet_placeholder).text = viewState.title
+        val binding = binding ?: return
+        binding.widgetSheetComponentBottomSheetPlaceholder.text = viewState.title
 
-        val subtitle = root.findViewById<TextView>(R.id.widget_sheet_component_bottom_sheet_subtitle)
-        subtitle.visibility = if (viewState.isMultiSelect) View.VISIBLE else View.GONE
-        if (viewState.isMultiSelect) {
+        val subtitle = binding.widgetSheetComponentBottomSheetSubtitle
+        subtitle.visibility = if (viewState.isMultiSelect && viewState.minSelections > 0) View.VISIBLE else View.GONE
+        if (subtitle.visibility == View.VISIBLE) {
             subtitle.text = FormatUtils.format(
                 getString(R.string.message_select_component_select_requirement),
                 "count" to viewState.minSelections,
             )
         }
 
-        val select = root.findViewById<TextView>(R.id.widget_sheet_component_bottom_sheet_select)
+        val select = binding.widgetSheetComponentBottomSheetSelect
         // INVISIBLE rather than GONE: the header is a constraint chain anchored to this button, and
         // removing it would re-flow the title on every single-select sheet.
         select.visibility = if (viewState.showSelectButton) View.VISIBLE else View.INVISIBLE
-        select.setOnClickListener { viewModel.onClickSelect() }
         select.setEnabledAlpha(viewState.isValidSelection, DISABLED_ALPHA)
         select.isClickable = viewState.isValidSelection
 

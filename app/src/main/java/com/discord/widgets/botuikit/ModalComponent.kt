@@ -9,7 +9,11 @@ import android.os.Parcelable
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
+import androidx.core.view.isVisible
 import com.discord.R
 import com.discord.api.botuikit.ActionRowComponent
 import com.discord.api.botuikit.CheckboxComponent
@@ -29,6 +33,7 @@ import com.discord.api.interaction.InteractionModalCreate
 import com.discord.app.AppFragment
 import com.discord.app.AppScreenRouter
 import com.discord.databinding.BotUikitModalCheckboxBinding
+import com.discord.databinding.BotUikitModalFileUploadBinding
 import com.discord.databinding.BotUikitModalLabelBinding
 import com.discord.databinding.BotUikitModalSelectBinding
 import com.discord.databinding.BotUikitModalTextDisplayBinding
@@ -40,7 +45,9 @@ import com.discord.models.message.Message
 import com.discord.restapi.RestAPIParams
 import com.discord.stores.StoreApplicationInteractions
 import com.discord.stores.StoreStream
+import com.discord.utilities.attachments.AttachmentLimits
 import com.discord.utilities.attachments.UploadAttachment
+import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.dimen.dpToPixels
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.rest.FileUpload
@@ -53,8 +60,10 @@ import com.discord.utilities.textprocessing.MessageTextRenderer
 import com.discord.utilities.view.extensions.addBindedTextWatcher
 import com.discord.widgets.botuikit.views.select.ComponentContext
 import com.discord.widgets.botuikit.views.select.SelectComponentBottomSheet
+import com.discord.widgets.botuikit.views.select.SnowflakeSelectOptions
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
+import rx.subscriptions.CompositeSubscription
 
 class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
 
@@ -63,12 +72,17 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
     private val fields = mutableListOf<ModalField>()
     private val selections = mutableMapOf<String, SelectionField>()
     private val fileFields = mutableMapOf<String, FileField>()
+    // Opening a picker pauses the fragment. Keep other file reads alive until the view is destroyed.
+    private val fileReads = CompositeSubscription()
     private var activeFileField: FileField? = null
     private var restoredState: Bundle? = null
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val field = activeFileField ?: return@registerForActivityResult
-        if (uris.isNotEmpty()) loadFiles(field, uris.take(field.max))
+        activeFileField = null
+        val free = (field.max - field.attachments.size).coerceAtLeast(0)
+        val added = uris.distinct().filterNot { uri -> field.attachments.any { it.uri == uri } }.take(free)
+        if (added.isNotEmpty()) loadFiles(field, added)
     }
 
     @Suppress("DEPRECATION")
@@ -84,6 +98,8 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         super.onViewBound(view)
         val binding = ViewInteractionModalBinding.bind(view).also { this.binding = it }
         val modal = options.modal
+        // Every instance of a field layout shares view IDs. Restore only by component custom_id.
+        binding.components.isSaveFromParentEnabled = false
 
         binding.title.text = modal.title
         binding.icon.contentDescription = modal.application.name
@@ -115,7 +131,11 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
 
         binding.close.setOnClickListener { activity?.finish() }
         binding.submit.setOnClickListener {
-            if (!fields.map(ModalField::validate).all { it }) return@setOnClickListener
+            val invalid = fields.filterNot(ModalField::validate)
+            if (invalid.isNotEmpty()) {
+                binding.componentsScroll.smoothScrollTo(0, invalid.first().root.top)
+                return@setOnClickListener
+            }
             submit(fields, modal)
         }
     }
@@ -139,6 +159,7 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
     }
 
     override fun onDestroyView() {
+        fileReads.clear()
         fields.clear()
         selections.clear()
         fileFields.clear()
@@ -158,7 +179,7 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
                 is FileField -> outState.putStringArrayList(
                     stateKey(field.component.customId),
                     ArrayList(
-                        (field.attachments.map(UploadAttachment::uri).ifEmpty { field.pendingUris })
+                        (field.attachments.map(UploadAttachment::uri) + field.pendingUris)
                             .map(Uri::toString),
                     ),
                 )
@@ -179,10 +200,15 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         }
         is LabelComponent -> createField(component.component)?.let { child ->
             val label = BotUikitModalLabelBinding.inflate(LayoutInflater.from(requireContext()))
-            label.label.text = component.label
+            label.label.text = labelText(component.label, child.required)
             label.description.text = component.description
             label.description.visibility = if (component.description.isNullOrBlank()) View.GONE else View.VISIBLE
             if (child is TextField) child.input.label.visibility = View.GONE
+            if (child is CheckboxField) {
+                child.checkbox.text = component.label
+                label.label.visibility = View.GONE
+            }
+            child.errorView = label.error
             label.component.addView(child.root)
             LayoutField(component, label.root, child, wrapsSingleComponent = true)
         }
@@ -206,11 +232,10 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
             CheckboxField(component, checkbox.root, checkbox.checkbox)
         }
         is FileUploadComponent -> {
-            val select = BotUikitModalSelectBinding.inflate(LayoutInflater.from(requireContext()))
-            FileField(component, select.root, select.select).also { field ->
+            val upload = BotUikitModalFileUploadBinding.inflate(LayoutInflater.from(requireContext()))
+            FileField(component, upload).also { field ->
                 fileFields[component.customId] = field
-                select.select.setText(R.string.select_image_modal_upload_file)
-                select.select.setOnClickListener {
+                upload.upload.setOnClickListener {
                     activeFileField = field
                     filePicker.launch(field.mimeTypes())
                 }
@@ -219,9 +244,17 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         else -> null
     }
 
+    /** Required fields carry Discord's red asterisk. */
+    private fun labelText(label: String?, required: Boolean): CharSequence = buildSpannedString {
+        append(label.orEmpty())
+        if (required) {
+            color(ColorCompat.getThemedColor(requireContext(), R.attr.colorTextDanger)) { append(" *") }
+        }
+    }
+
     private fun createInput(component: TextComponent): BotUikitTextInputBinding =
         BotUikitTextInputBinding.inflate(LayoutInflater.from(requireContext())).apply {
-            label.text = component.label
+            label.text = labelText(component.label, component.required == true)
             layout.counterMaxLength = component.maxLength ?: MAX_TEXT_LENGTH
             layout.addBindedTextWatcher(this@ModalComponent) { layout.error = null }
             editText.setText(component.value)
@@ -241,7 +274,8 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         id = component.id,
         customId = component.customId,
         placeholder = component.placeholder ?: getString(R.string.select),
-        min = if (component.required == false) 0 else component.minValues ?: 1,
+        required = component.required == true,
+        min = component.minValues ?: 1,
         max = component.maxValues ?: 1,
         options = selectOptions(component),
         values = component.defaultValues.orEmpty().map { it.id.toString() }
@@ -254,7 +288,8 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         id = component.id,
         customId = component.customId,
         placeholder = getString(R.string.select),
-        min = if (component.required == false) 0 else 1,
+        required = component.required == true,
+        min = 1,
         max = 1,
         options = component.options.map { it.toSelectItem() },
         values = component.options.filter { it.default == true }.map(ComponentOption::value),
@@ -266,7 +301,8 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         id = component.id,
         customId = component.customId,
         placeholder = getString(R.string.select),
-        min = if (component.required == false) 0 else component.minValues ?: 1,
+        required = component.required == true,
+        min = component.minValues ?: 1,
         max = component.maxValues ?: component.options.size,
         options = component.options.map { it.toSelectItem() },
         values = component.options.filter { it.default == true }.map(ComponentOption::value),
@@ -294,50 +330,45 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
             componentIndex = field.id ?: 0,
             customId = field.customId,
             placeholder = field.placeholder,
-            min = field.min,
+            min = if (field.required) field.min.coerceAtLeast(1) else 0,
             max = field.max,
             options = field.options,
             selectedItems = field.options.filter { it.value in field.values },
             emojiAnimationsEnabled = false,
+            componentType = field.type,
         )
     }
 
     private fun selectOptions(component: SelectComponent): List<SelectItem> {
         if (component.type == ComponentType.SELECT) return component.options.orEmpty()
-        val guildId = StoreStream.getInteractions().getSentInteraction(options.modal.nonce)?.guildId
-        val defaults = component.defaultValues.orEmpty().mapTo(hashSetOf()) { it.id }
-        val items = mutableListOf<SelectItem>()
-        if (component.type == ComponentType.USER_SELECT || component.type == ComponentType.MENTIONABLE_SELECT) {
-            val users = StoreStream.getUsers().getUsers()
-            val userIds = guildId?.let { StoreStream.getGuilds().getMembers()[it]?.keys }
-                ?: StoreStream.getChannels().getChannel(
-                    StoreStream.getInteractions().getSentInteraction(options.modal.nonce)?.channelId ?: 0,
-                )?.recipientIds.orEmpty()
-            userIds.mapNotNull(users::get).forEach { user ->
-                items += SelectItem(user.username, user.id.toString(), null, null, user.id in defaults)
+        val sent = StoreStream.getInteractions().getSentInteraction(options.modal.nonce)
+        val guildId = sent?.guildId
+        if (guildId == null) {
+            if (component.type != ComponentType.USER_SELECT && component.type != ComponentType.MENTIONABLE_SELECT) return emptyList()
+            val recipients = StoreStream.getChannels().getChannel(sent?.channelId ?: 0)?.recipientIds.orEmpty()
+            return SnowflakeSelectOptions.users(recipients + StoreStream.getUsers().getMe().id)
+        }
+        return when (component.type) {
+            ComponentType.USER_SELECT -> SnowflakeSelectOptions.members(guildId)
+            ComponentType.ROLE_SELECT -> SnowflakeSelectOptions.roles(guildId)
+            ComponentType.MENTIONABLE_SELECT ->
+                SnowflakeSelectOptions.members(guildId) + SnowflakeSelectOptions.roles(guildId)
+            ComponentType.CHANNEL_SELECT -> SnowflakeSelectOptions.channels(guildId) {
+                component.channelTypes.isNullOrEmpty() || it.type in component.channelTypes
             }
+            else -> emptyList()
         }
-        if (guildId != null && (component.type == ComponentType.ROLE_SELECT || component.type == ComponentType.MENTIONABLE_SELECT)) {
-            StoreStream.getGuilds().getRoles()[guildId].orEmpty().values.forEach { role ->
-                items += SelectItem(role.name, role.id.toString(), null, null, role.id in defaults)
-            }
-        }
-        if (guildId != null && component.type == ComponentType.CHANNEL_SELECT) {
-            StoreStream.getChannels().getChannelsForGuild(guildId).values
-                .filter { component.channelTypes.isNullOrEmpty() || it.type in component.channelTypes }
-                .forEach { channel ->
-                    items += SelectItem(channel.name ?: channel.id.toString(), channel.id.toString(), null, null, channel.id in defaults)
-                }
-        }
-        return items
     }
 
     private fun loadFiles(field: FileField, uris: List<Uri>) {
+        val resolver = requireContext().contentResolver
         field.pendingUris = uris
+        field.refresh()
+        binding?.submit?.isEnabled = false
         rx.Observable.from(uris)
             .map { uri ->
                 UploadAttachment.from(
-                    requireContext().contentResolver,
+                    resolver,
                     id = 0,
                     uri = uri,
                     displayName = uri.lastPathSegment ?: "attachment",
@@ -345,15 +376,24 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
             }
             .toList()
             .restSubscribeOn(false)
-            .ui(this)
+            .ui()
             .appSubscribe(
                 ModalComponent::class.java,
-                errorHandler = { showSubmissionError() },
+                subscriptionHandler = fileReads::add,
+                errorHandler = {
+                    finishLoading(field)
+                    binding?.error?.isVisible = true
+                },
             ) { attachments ->
-                field.attachments = attachments
-                field.pendingUris = emptyList()
-                field.refresh()
+                field.attachments = field.attachments + attachments
+                finishLoading(field)
             }
+    }
+
+    private fun finishLoading(field: FileField) {
+        field.pendingUris = emptyList()
+        field.refresh()
+        binding?.submit?.isEnabled = fileFields.values.all { it.pendingUris.isEmpty() }
     }
 
     private fun restoreFields() {
@@ -392,11 +432,13 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
             send(modal, components, emptyList())
             return
         }
-        rx.Observable.fromCallable { SendUtils.buildUploads(requireContext().contentResolver, attachments) }
+        val resolver = requireContext().contentResolver
+        rx.Observable.fromCallable { SendUtils.buildUploads(resolver, attachments) }
             .restSubscribeOn(false)
-            .ui(this)
+            .ui()
             .appSubscribe(
                 ModalComponent::class.java,
+                subscriptionHandler = fileReads::add,
                 errorHandler = { showSubmissionError() },
             ) { uploads -> send(modal, components, uploads) }
     }
@@ -432,7 +474,19 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
 
     private sealed class ModalField(open val component: Component, open val root: View) {
         abstract fun payload(): RestAPIParams.ModalInteractionDataComponent
+        open val required: Boolean = false
+        /** Where a label shows this field's error; a bare button can only show an icon for it. */
+        var errorView: TextView? = null
         open fun validate() = true
+        protected fun showError(button: TextView, message: String?) {
+            val view = errorView
+            if (view == null) {
+                button.error = message
+            } else {
+                view.text = message
+                view.isVisible = message != null
+            }
+        }
         open fun flatten(): List<ModalField> = listOf(this)
     }
 
@@ -462,6 +516,7 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         override val component: TextComponent,
         val input: BotUikitTextInputBinding,
     ) : ModalField(component, input.root) {
+        override val required = component.required == true
         override fun payload() = RestAPIParams.ModalInteractionDataText(
             component.type,
             component.customId,
@@ -470,11 +525,16 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         override fun validate(): Boolean {
             val value = input.editText.text?.toString().orEmpty()
             val valid = accepts(component, value)
-            input.layout.error = if (valid) null else input.root.context.i18nFormat(
-                R.string.form_length_error,
-                "min" to (component.minLength ?: 0),
-                "max" to (component.maxLength ?: MAX_TEXT_LENGTH),
-            )
+            val context = input.root.context
+            input.layout.error = when {
+                valid -> null
+                value.isEmpty() -> context.getString(R.string.member_verification_form_required_item)
+                else -> context.i18nFormat(
+                    R.string.form_length_error,
+                    "min" to (component.minLength ?: 0),
+                    "max" to (component.maxLength ?: MAX_TEXT_LENGTH),
+                )
+            }
             return valid
         }
     }
@@ -484,6 +544,7 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         val id: Int?,
         val customId: String,
         val placeholder: String,
+        override val required: Boolean,
         val min: Int,
         val max: Int,
         val options: List<SelectItem>,
@@ -496,20 +557,33 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         val button: MaterialButton = root as MaterialButton
 
         override fun payload(): RestAPIParams.ModalInteractionDataComponent = if (singleValue) {
-            RestAPIParams.ModalInteractionDataText(type, customId, values.firstOrNull().orEmpty())
+            RestAPIParams.ModalInteractionDataText(type, customId, values.firstOrNull())
         } else {
             RestAPIParams.ModalInteractionDataValues(type, customId, values)
         }
 
         override fun validate(): Boolean {
-            val valid = values.size in min..max
-            button.error = if (valid) null else getString(R.string.component_modal_selection_required, min, max)
+            val valid = acceptsCount(values.size, required, min, max)
+            showError(
+                button,
+                when {
+                    valid -> null
+                    values.isEmpty() -> getString(R.string.member_verification_form_required_item)
+                    else -> getString(R.string.component_modal_selection_required, min.coerceAtLeast(1), max)
+                },
+            )
             return valid
         }
 
         fun refresh() {
-            button.text = if (values.isEmpty()) placeholder
-            else getString(R.string.component_modal_selection_count, values.size)
+            val labels = options.filter { it.value in values }.map(SelectItem::label)
+            button.text = when {
+                values.isEmpty() -> placeholder
+                labels.size == values.size -> labels.joinToString()
+                // A default can name someone this client has not loaded.
+                else -> getString(R.string.component_modal_selection_count, values.size)
+            }
+            showError(button, null)
         }
     }
 
@@ -532,10 +606,10 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
 
     private inner class FileField(
         override val component: FileUploadComponent,
-        override val root: View,
-        private val button: MaterialButton,
-    ) : ModalField(component, root) {
-        val min = if (component.required == true) component.minValues ?: 1 else component.minValues ?: 0
+        private val binding: BotUikitModalFileUploadBinding,
+    ) : ModalField(component, binding.root) {
+        override val required = component.required == true
+        val min = component.minValues ?: 1
         val max = component.maxValues ?: 10
         var attachments: List<UploadAttachment> = emptyList()
         var pendingUris: List<Uri> = emptyList()
@@ -547,21 +621,47 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
         )
 
         override fun validate(): Boolean {
-            val validCount = attachments.size in min..max
-            val validTypes = attachments.all(::accepts)
-            button.error = when {
-                !validTypes -> getString(R.string.component_modal_file_type_invalid)
-                !validCount -> getString(R.string.component_modal_files_required, min, max)
-                else -> null
+            val error = if (!acceptsCount(attachments.size, required, min, max)) {
+                if (attachments.isEmpty()) getString(R.string.member_verification_form_required_item)
+                else getString(R.string.component_modal_files_required, min.coerceAtLeast(1), max)
+            } else {
+                attachmentError()
             }
-            return validCount && validTypes
+            showError(binding.upload, error)
+            return error == null
         }
 
         fun refresh() {
-            button.text = if (attachments.isEmpty()) getString(R.string.select_image_modal_upload_file)
-            else getString(R.string.component_modal_files_count, attachments.size)
-            button.error = if (attachments.all(::accepts)) null
-            else getString(R.string.component_modal_file_type_invalid)
+            binding.upload.isEnabled = pendingUris.isEmpty() && attachments.size < max
+            binding.files.removeAllViews()
+            attachments.forEach { attachment ->
+                BotUikitModalSelectBinding.inflate(layoutInflater, binding.files, true).select.apply {
+                    text = attachment.fileName
+                    setIconResource(R.drawable.ic_close_24dp)
+                    contentDescription = "${getString(R.string.remove)} ${attachment.fileName}"
+                    setOnClickListener {
+                        attachments = attachments - attachment
+                        refresh()
+                    }
+                }
+            }
+            showError(binding.upload, attachmentError())
+        }
+
+        private fun attachmentError(): String? {
+            val guildId = StoreStream.getInteractions().getSentInteraction(options.modal.nonce)?.guildId
+            val maxSize = AttachmentLimits.maxFileSize(
+                StoreStream.getUsers().getMe(),
+                guildId?.let(StoreStream.getGuilds()::getGuild),
+            )
+            return when {
+                !attachments.all(::accepts) -> getString(R.string.component_modal_file_type_invalid)
+                attachments.any { it.size > maxSize } -> requireContext().i18nFormat(
+                    R.string.upload_area_too_large_help,
+                    "maxSize" to "${maxSize / (1024 * 1024)} MB",
+                ).toString()
+                else -> null
+            }
         }
 
         fun mimeTypes(): Array<String> {
@@ -627,9 +727,19 @@ class ModalComponent : AppFragment(R.layout.view_interaction_modal) {
                 }
         }
 
-        internal fun accepts(component: TextComponent, value: String): Boolean =
-            if (value.isEmpty()) component.required == false
-            else value.length in (component.minLength ?: 0)..(component.maxLength ?: MAX_TEXT_LENGTH)
+        /**
+         * As in React Native, a field is optional unless `required` is `true` (the gateway can leave
+         * it out), and the minimum only applies once something has been filled in.
+         */
+        internal fun accepts(component: TextComponent, value: String): Boolean = acceptsCount(
+            value.length,
+            component.required == true,
+            component.minLength ?: 0,
+            component.maxLength ?: MAX_TEXT_LENGTH,
+        )
+
+        internal fun acceptsCount(count: Int, required: Boolean, min: Int, max: Int): Boolean =
+            if (count == 0) !required else count in min..max
 
         internal fun completion(
             nonce: String?,

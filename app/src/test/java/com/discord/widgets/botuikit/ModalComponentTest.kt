@@ -13,10 +13,11 @@ import org.junit.Test
 class ModalComponentTest {
 
     @Test
-    fun validatesRequiredAndBoundedTextLikeTheReference() {
+    fun validatesRequiredAndBoundedText() {
         assertFalse(ModalComponent.accepts(text(required = true), ""))
         assertTrue(ModalComponent.accepts(text(required = false), ""))
-        assertFalse(ModalComponent.accepts(text(required = true).copy(required = null), ""))
+        assertTrue(ModalComponent.accepts(text(required = true).copy(required = null), ""))
+        assertFalse(ModalComponent.accepts(text(required = false), "a"))
         assertFalse(ModalComponent.accepts(text(required = true), "a"))
         assertTrue(ModalComponent.accepts(text(required = true), "ab"))
         assertTrue(ModalComponent.accepts(text(required = true), "abcd"))
@@ -27,6 +28,15 @@ class ModalComponentTest {
                 "current modal defaults",
             ),
         )
+    }
+
+    @Test
+    fun optionalFieldsMayBeLeftEmptyWhateverTheirMinimum() {
+        assertTrue(ModalComponent.acceptsCount(0, required = false, min = 1, max = 10))
+        assertFalse(ModalComponent.acceptsCount(0, required = true, min = 0, max = 10))
+        assertFalse(ModalComponent.acceptsCount(1, required = false, min = 2, max = 10))
+        assertTrue(ModalComponent.acceptsCount(2, required = false, min = 2, max = 10))
+        assertFalse(ModalComponent.acceptsCount(11, required = false, min = 1, max = 10))
     }
 
     @Test

@@ -37,6 +37,14 @@ class SelectComponentBottomSheetViewModelTest {
     }
 
     @Test
+    fun tappingTheCurrentChoiceClearsAnOptionalSingleSelectOnly() {
+        val submitted = mutableListOf<List<String>>()
+        viewModel(min = 0, max = 1, onSubmit = { submitted += it }).selectItem(two, false)
+        viewModel(min = 1, max = 1, onSubmit = { submitted += it }).selectItem(two, false)
+        assertEquals(listOf(emptyList(), listOf("2")), submitted)
+    }
+
+    @Test
     fun multiSelectAccumulatesAndOnlySendsOnConfirm() {
         val submitted = mutableListOf<List<String>>()
         val viewModel = viewModel(min = 2, max = 3, onSubmit = { submitted += it })

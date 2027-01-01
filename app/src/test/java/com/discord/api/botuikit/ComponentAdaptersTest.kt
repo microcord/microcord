@@ -56,6 +56,16 @@ class ComponentAdaptersTest {
     }
 
     @Test
+    fun unselectedRadioOmitsValueWhileBlankTextAndUncheckedCheckboxKeepTheirs() {
+        val radio = RestAPIParams.ModalInteractionDataText(ComponentType.RADIO_GROUP, "choice", null)
+        val text = RestAPIParams.ModalInteractionDataText(ComponentType.TEXT, "note", "")
+        val checkbox = RestAPIParams.ModalInteractionDataBoolean(ComponentType.CHECKBOX, "terms", false)
+        assertEquals("""{"type":21,"custom_id":"choice"}""", gson.toJson(radio))
+        assertEquals("""{"type":4,"custom_id":"note","value":""}""", gson.toJson(text))
+        assertEquals("""{"type":23,"custom_id":"terms","value":false}""", gson.toJson(checkbox))
+    }
+
+    @Test
     fun currentModalComponentsDeserializeAndSubmitWithTypedValues() {
         val label = gson.fromJson(
             """{"type":18,"id":7,"label":"Terms","description":"Required","component":{"type":23,"id":8,"custom_id":"terms","default":true}}""",

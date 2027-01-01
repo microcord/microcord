@@ -62,8 +62,9 @@ class SelectComponentBottomSheetViewModel(
     @MainThread
     fun selectItem(selectItem: SelectItem, selected: Boolean) {
         if (!isMultiSelect) {
-            // A single-select menu has no confirm step: the tap is the answer.
-            sendSelectInteraction(setOf(selectItem))
+            // A single-select menu has no confirm step: the tap is the answer. Tapping the current
+            // choice clears it when nothing has to be chosen.
+            sendSelectInteraction(if (selected || min > 0) setOf(selectItem) else emptySet())
             return
         }
         if (selected) selectedItems.add(selectItem) else selectedItems.remove(selectItem)

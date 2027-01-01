@@ -92,6 +92,11 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   smooth mode follows the Home tab and reconciles root insets between animations
   and on focus return. Recheck smooth mode, switching modes from Settings and
   automatic keyboard opening after a reaction.
+- Modal fields are optional unless `required` is true. Nonempty fields enforce their
+  minimums. A065 verified required-only submission, picking and clearing choices,
+  attachment removal and readable checked/unchecked controls on a dark theme.
+  Dynamic fields restore by custom ID because repeated layouts share Android IDs.
+  A065 retained two distinct inputs and a checked box across landscape and portrait.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled

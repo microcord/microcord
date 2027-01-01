@@ -797,7 +797,7 @@ object RestAPIParams {
     data class ModalInteractionDataText(
         override val type: ComponentType,
         val customId: String,
-        val value: String,
+        val value: String?,
     ) : ModalInteractionDataComponent
 
     data class ModalInteractionDataBoolean(

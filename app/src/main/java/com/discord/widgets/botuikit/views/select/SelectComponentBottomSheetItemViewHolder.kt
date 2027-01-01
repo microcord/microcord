@@ -1,11 +1,11 @@
 package com.discord.widgets.botuikit.views.select
 
 import android.view.View
-import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.discord.R
 import com.discord.api.botuikit.ComponentType
 import com.discord.api.botuikit.SelectItem
+import com.discord.databinding.WidgetSelectComponentBottomSheetItemBinding
 import com.discord.stores.StoreStream
 import com.discord.utilities.dimen.dpToPixels
 import com.discord.utilities.guilds.RoleUtils
@@ -13,9 +13,7 @@ import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.view.extensions.setEnabledAlpha
 import com.discord.utilities.view.extensions.setTextAndVisibilityBy
 import com.discord.widgets.botuikit.views.ComponentViewUtils
-import com.discord.views.VitoImageView
 import com.facebook.drawee.generic.RoundingParams
-import com.google.android.material.checkbox.MaterialCheckBox
 
 /**
  * One selectable option.
@@ -30,13 +28,8 @@ class SelectComponentBottomSheetItemViewHolder(
     private val onItemSelected: (SelectItem, Boolean) -> Unit,
 ) : RecyclerView.ViewHolder(itemView) {
 
-    private val title: TextView = itemView.findViewById(R.id.select_component_sheet_item_title)
-    private val description: TextView = itemView.findViewById(R.id.select_component_sheet_item_description)
-    private val icon: VitoImageView = itemView.findViewById(R.id.select_component_sheet_item_icon)
-    private val checkbox: MaterialCheckBox = itemView.findViewById(R.id.select_component_sheet_item_selected)
-    private val divider: View = itemView.findViewById(R.id.select_component_sheet_item_divider)
-    private val dividerIcon: View = itemView.findViewById(R.id.select_component_sheet_item_divider_icon)
-    private val defaultTitleColors = title.textColors
+    private val binding = WidgetSelectComponentBottomSheetItemBinding.bind(itemView)
+    private val defaultTitleColors = binding.selectComponentSheetItemTitle.textColors
 
     fun bind(
         data: SelectComponentBottomSheetItem,
@@ -63,6 +56,10 @@ class SelectComponentBottomSheetItemViewHolder(
             ?.let(StoreStream.getUsers().getUsers()::get)
         val role = entityId?.takeIf { componentType == ComponentType.ROLE_SELECT || componentType == ComponentType.MENTIONABLE_SELECT }
             ?.let { roleId -> guildId?.let { StoreStream.getGuilds().getRoles()[it]?.get(roleId) } }
+        val title = binding.selectComponentSheetItemTitle
+        val description = binding.selectComponentSheetItemDescription
+        val icon = binding.selectComponentSheetItemIcon
+        val checkbox = binding.selectComponentSheetItemSelected
         title.text = data.selectItem.label
         if (role == null) title.setTextColor(defaultTitleColors) else title.setTextColor(RoleUtils.getRoleColor(role, title.context))
         description.setTextAndVisibilityBy(data.selectItem.description)
@@ -70,7 +67,7 @@ class SelectComponentBottomSheetItemViewHolder(
         checkbox.isChecked = data.selected
         // INVISIBLE, not GONE: the checkbox reserves its column so single- and multi-select rows
         // wrap their text identically.
-        checkbox.visibility = if (isMultiSelect) View.VISIBLE else View.INVISIBLE
+        checkbox.visibility = if (isMultiSelect || data.selected) View.VISIBLE else View.INVISIBLE
         checkbox.isEnabled = enabled
 
         if (user != null) {
@@ -88,8 +85,8 @@ class SelectComponentBottomSheetItemViewHolder(
         title.setPadding(startPadding, verticalPadding, 0, bottomPadding)
         description.setPadding(startPadding, 0, 0, dpToPixels(12))
 
-        dividerIcon.visibility = if (hasIcons && !lastItem) View.VISIBLE else View.GONE
-        divider.visibility = if (!hasIcons && !lastItem) View.VISIBLE else View.GONE
+        binding.selectComponentSheetItemDividerIcon.visibility = if (hasIcons && !lastItem) View.VISIBLE else View.GONE
+        binding.selectComponentSheetItemDivider.visibility = if (!hasIcons && !lastItem) View.VISIBLE else View.GONE
 
         itemView.minimumHeight = dpToPixels(if (hasDescriptions) 62 else 46)
     }
