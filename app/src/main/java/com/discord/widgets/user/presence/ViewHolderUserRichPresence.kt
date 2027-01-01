@@ -20,6 +20,8 @@ import com.discord.app.AppComponent
 import com.discord.i18n.i18nFormat
 import com.discord.models.user.User
 import com.discord.stores.StoreUserConnections
+import com.discord.utilities.rx.restSubscribeOn
+import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.icon.IconUtils
 import com.discord.utilities.images.MGImages
 import com.discord.utilities.color.ColorCompat
@@ -401,6 +403,8 @@ open class ViewHolderUserRichPresence(
                     label
                 }
                 button.visibility = View.VISIBLE
+                // The same music card may previously have disabled Spotify's listen-along action.
+                button.isEnabled = true
                 button.setOnClickListener {
                     handleActivityCustomButtonClick(applicationContext, user, activity, index)
                 }
@@ -498,8 +502,29 @@ open class ViewHolderUserRichPresence(
         ): ViewHolderUserRichPresence {
             val type = getRPViewHolderType(activity, streamContext)
             if (oldViewHolder != null && type == oldViewHolder.richPresenceType) return oldViewHolder
+            oldViewHolder?.disposeSubscriptions()
             parent.removeAllViews()
             return createRPView(parent, type, storeUserConnections)
+        }
+
+        /** Resolves and opens the link behind a button the activity declared. */
+        fun openActivityButton(
+            appComponent: AppComponent,
+            restAPI: RestAPI,
+            context: Context,
+            userId: Long,
+            sessionId: String,
+            applicationId: Long,
+            buttonIndex: Int,
+        ) {
+            restAPI.api.getActivityMetadata(userId, sessionId, applicationId)
+                .restSubscribeOn()
+                .ui(appComponent)
+                .appSubscribe(ViewHolderUserRichPresence::class.java, context) { metadata ->
+                    val url = metadata.buttonUrls?.getOrNull(buttonIndex) ?: return@appSubscribe
+                    // The URL comes from the activity's own payload, so it is never trusted.
+                    UriHandler.handleOrUntrusted(context, url)
+                }
         }
 
         private fun getRPViewHolderType(activity: Activity?, streamContext: StreamContext?): Int = when {

@@ -64,7 +64,14 @@ data class ModelRichPresence(
             observeApplication: (Long) -> Observable<Application?> = { StoreStream.getApplication().observeApplication(it) },
             activityType: ActivityType? = null,
         ): Observable<ModelRichPresence?> =
-            storeUserPresence.observePresenceForUser(userId)
+            resolve(storeUserPresence.observePresenceForUser(userId), observeApplication, activityType)
+
+        internal fun resolve(
+            presences: Observable<out Presence?>,
+            observeApplication: (Long) -> Observable<Application?> = { StoreStream.getApplication().observeApplication(it) },
+            activityType: ActivityType? = null,
+        ): Observable<ModelRichPresence?> =
+            presences
                 .map { presence ->
                     if (activityType == null) presence
                     else presence?.copy(activities = presence.activities?.filter { it.type == activityType })

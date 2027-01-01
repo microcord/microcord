@@ -46,6 +46,7 @@ import com.discord.utilities.textprocessing.MessagePreprocessor
 import com.discord.utilities.textprocessing.MessageRenderContext
 import com.discord.utilities.textprocessing.node.SpoilerNode
 import com.discord.widgets.user.presence.ModelRichPresence
+import com.discord.widgets.user.presence.ViewHolderUserRichPresence
 import com.discord.widgets.user.profile.UserProfileAdminView
 import com.discord.widgets.user.profile.UserProfileConnectionsView
 import com.discord.widgets.stage.StageChannelAPI
@@ -615,17 +616,7 @@ class WidgetUserSheetViewModel(
         applicationId: Long,
         buttonIndex: Int,
     ) {
-        restAPI.api.getActivityMetadata(userId, sessionId, applicationId)
-            .restSubscribeOn()
-            .ui(this)
-            .appSubscribe(
-                errorClass = WidgetUserSheetViewModel::class.java,
-                context = context,
-            ) { metadata ->
-                val url = metadata.buttonUrls?.getOrNull(buttonIndex) ?: return@appSubscribe
-                // The URL comes from the game's own presence payload, so it is never trusted.
-                com.discord.utilities.uri.UriHandler.handleOrUntrusted(context, url)
-            }
+        ViewHolderUserRichPresence.openActivityButton(this, restAPI, context, userId, sessionId, applicationId, buttonIndex)
     }
 
     // ---------------------------------------------------------------------------------------

@@ -10,8 +10,26 @@ import com.discord.utilities.presence.createPlayingActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import rx.subjects.BehaviorSubject
+import rx.subjects.PublishSubject
 
 class ModelRichPresenceTest {
+    @Test fun settingsFollowActivityChangesAndIgnoreLateArtworkAfterPlaybackStops() {
+        val song = requireNotNull(createPlayingActivity("Music", 1L))
+            .copy(type = ActivityType.LISTENING, applicationId = 100L)
+        val status = song.copy(type = ActivityType.CUSTOM_STATUS, applicationId = null)
+        val idle = Presence(ClientStatus.ONLINE, null, listOf(status))
+        val states = BehaviorSubject.create(idle)
+        val applications = PublishSubject.create<Application?>()
+        val seen = mutableListOf<ActivityType?>()
+        ModelRichPresence.resolve(states, { applications }).subscribe { seen.add(it?.primaryActivity?.type) }
+        states.onNext(idle.copy(activities = listOf(status, song)))
+        applications.onNext(null)
+        states.onNext(idle)
+        applications.onNext(Application(100L, "Music", null, null, null, "icon", null, null, null, null, null))
+        assertEquals(listOf(null, ActivityType.LISTENING, null), seen)
+    }
+
     @Test
     fun applicationIconReplacesOnlyTheGenericPlaceholderNotActivityArtwork() {
         val application = Application(100L, "Game", null, null, null, "icon", null, null, null, null, null)

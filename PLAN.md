@@ -105,6 +105,9 @@ that compatibility. This documentation cleanup does not change the SDK settings.
   account variant still need device coverage.
 - Guild and thread member lists show role icons only before role headings, including
   sticky headings. Verify live role icons on device.
+- Settings extends the profile header's surface behind the active presence card and
+  uses the profile palette for its contents. A065 verified the themed YouTube Music
+  card and action.
 - Use existing Discord-themed components, generated bindings and lifecycle-aware
   subscriptions. Dynamic profile children consume the resolved profile palette.
 - Preserve toolbar Up/Back behavior, touch targets, RTL, large fonts and recycled

@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import com.discord.R
 import com.discord.app.AppFragment
@@ -14,7 +15,9 @@ import com.discord.app.appViewModels
 import com.discord.databinding.WidgetSettingsBinding
 import com.discord.models.user.MeUser
 import com.discord.stores.StoreStream
+import com.discord.utilities.color.ColorCompat
 import com.discord.utilities.presence.PresenceUtils
+import com.discord.utilities.rest.RestAPI
 import com.discord.utilities.rx.ui
 import com.discord.utilities.uri.UriHandler
 import com.discord.utilities.user.UserUtils.displayName
@@ -27,6 +30,9 @@ import com.discord.widgets.notice.WidgetNoticeDialog
 import com.discord.widgets.user.Badge
 import com.discord.widgets.user.WidgetUserStatusSheet
 import com.discord.widgets.settings.profile.WidgetEditUserOrGuildMemberProfile
+import com.discord.widgets.user.presence.ModelRichPresence
+import com.discord.widgets.user.presence.ViewHolderUserRichPresence
+import com.discord.widgets.user.profile.ProfileThemeColors
 import com.discord.widgets.user.profile.UserProfileHeaderViewModel
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -54,6 +60,8 @@ class WidgetSettings : AppFragment(R.layout.widget_settings) {
 
     private val viewModel: SettingsViewModel by appViewModels { SettingsViewModel() }
     private var _binding: WidgetSettingsBinding? = null
+    private var richPresenceViewHolder: ViewHolderUserRichPresence? = null
+    private var profileColors: ProfileThemeColors? = null
     private val binding get() = requireNotNull(_binding)
 
     override fun onViewBound(view: View) {
@@ -118,6 +126,8 @@ class WidgetSettings : AppFragment(R.layout.widget_settings) {
     }
 
     override fun onDestroyView() {
+        richPresenceViewHolder = null
+        profileColors = null
         _binding = null
         super.onDestroyView()
     }
@@ -128,13 +138,58 @@ class WidgetSettings : AppFragment(R.layout.widget_settings) {
         // here. `widgets/tabs` has no listener registry yet, so the refresh runs on every resume.
         viewModel.refreshSubscriptions()
         viewModel.observeViewState().ui(this).subscribe(::configureUI)
+        viewModel.observeRichPresence().ui(this).subscribe(::configureRichPresence)
         viewModel.observeProfileHeaderViewState().ui(this).subscribe { state ->
             // `UserProfileHeaderView` only renders the loaded state; there is nothing to show for
             // any other one.
             if (state is UserProfileHeaderViewModel.ViewState.Loaded) {
-                _binding?.userSettingsProfileHeaderView?.updateViewState(state)
+                val binding = _binding ?: return@subscribe
+                binding.userSettingsProfileHeaderView.updateViewState(state)
+                profileColors = state.profileThemeColors(StoreStream.getUserSettingsSystem().isDarkTheme())
+                binding.richPresenceContainer.setBackgroundColor(
+                    profileColors?.headerSurface ?: ColorCompat.getThemedColor(binding.root, R.attr.toolbarColor),
+                )
+                applyActivityColors()
             }
         }
+    }
+
+    // The profile can load after playback starts, and a new activity can replace the card.
+    private fun applyActivityColors() {
+        val colors = profileColors
+        richPresenceViewHolder?.applyProfileTheme(
+            colors,
+            ProfileThemeColors.surfaceOverlay(colors),
+            colors?.borderOverlay ?: ColorCompat.getThemedColor(this, R.attr.colorBackgroundModifierAccent),
+        )
+    }
+
+    private fun configureRichPresence(richPresence: ModelRichPresence?) {
+        val container = _binding?.richPresenceContainer ?: return
+        val activity = richPresence?.primaryActivity
+        container.isVisible = activity != null
+        if (activity == null) {
+            richPresenceViewHolder?.disposeSubscriptions()
+            return
+        }
+        val holder = ViewHolderUserRichPresence.setRichPresence(container, activity, null, richPresenceViewHolder)
+        richPresenceViewHolder = holder
+        holder.setOnActivityCustomButtonClicked { context, userId, sessionId, applicationId, index ->
+            ViewHolderUserRichPresence.openActivityButton(
+                this, RestAPI, context, userId, sessionId, applicationId, index,
+            )
+        }
+        holder.configureUi(
+            fragmentManager = parentFragmentManager,
+            streamContext = null,
+            isMe = true,
+            user = StoreStream.getUsers().getMe(),
+            applicationContext = requireContext().applicationContext,
+            richPresence = richPresence,
+            userInSameVoiceChannel = false,
+        )
+        applyActivityColors()
+        holder.configureUiTimestamp(activity, this)
     }
 
     private fun configureToolbar() {

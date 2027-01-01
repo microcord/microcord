@@ -7,6 +7,7 @@ import com.discord.models.user.MeUser
 import com.discord.stores.StoreStream
 import com.discord.utilities.rx.ui
 import com.discord.utilities.user.UserUtils.isStaff
+import com.discord.widgets.user.presence.ModelRichPresence
 import com.discord.widgets.user.profile.UserProfileHeaderViewModel
 import rx.Observable
 import rx.subjects.BehaviorSubject
@@ -89,6 +90,11 @@ class SettingsViewModel(
             }
         }.distinctUntilChanged()
 
+    /** What the account is doing right now, as its profile shows it. */
+    fun observeRichPresence(): Observable<ModelRichPresence?> = ModelRichPresence.resolve(
+        observeViewState().map { (it as? ViewState.Loaded)?.presence }.distinctUntilChanged(),
+    )
+
     fun dismissPushNotificationUpsell() = StoreStream.getNotificationUpsells().dismissPushNotificationsUpsell()
 
     /** Reference: `UserProfileHeaderViewModel.toggleAllowAnimationInReducedMotion()`. */
@@ -146,6 +152,7 @@ class SettingsViewModel(
         fun observeProfileHeaderState(): Observable<UserProfileHeaderViewModel.ViewState> {
             val users = StoreStream.getUsers()
             val settings = StoreStream.getUserSettings()
+            val accessibility = StoreStream.getAccessibility()
             return users.observeMe().switchMap { meUser ->
                 // Badges live on the profile, not the user, so the header renders empty until it
                 // is fetched. Cached afterwards, so re-opening settings does not re-request.
@@ -156,8 +163,9 @@ class SettingsViewModel(
                     StoreStream.getUserProfiles().observeUserProfile(meUser.id, null),
                     observeSelfPresence(meUser.id),
                     settings.observeIsAnimatedEmojisEnabled(),
-                    StoreStream.getAccessibility().observeReducedMotionEnabled(),
-                ) { profile: UserProfile, presence: Presence, animatedEmojis: Boolean, reducedMotion: Boolean ->
+                    accessibility.observeReducedMotionEnabled(),
+                    accessibility.observeSyncProfileThemeWithUserTheme(),
+                ) { profile: UserProfile, presence: Presence, animatedEmojis: Boolean, reducedMotion: Boolean, syncTheme: Boolean ->
                     UserProfileHeaderViewModel.ViewState.Loaded(
                         user = meUser,
                         banner = meUser.banner,
@@ -176,6 +184,7 @@ class SettingsViewModel(
                         reducedMotionEnabled = reducedMotion,
                         allowAnimationInReducedMotion = false,
                         isMe = true,
+                        syncProfileThemeWithUserTheme = syncTheme,
                     )
                 }
             }
